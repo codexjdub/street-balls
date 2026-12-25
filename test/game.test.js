@@ -122,6 +122,12 @@ test('computer games always finish, stay in bounds, and harder levels win more',
   assert.ok(wins[0] >= 18, `legend won ${wins[0]} of 24`);
 });
 
+test('players who end up inside each other ease apart instead of jumping', () => {
+  const g = live(); put(g.p[0], 1, 5); put(g.p[1], 1.1, 5);
+  let widest = 0; for (let i = 0; i < 40; i++) { const was = g.p.map(p => [p.x, p.z]); g.update(DT, [{}, {}]); g.p.forEach((p, j) => { widest = Math.max(widest, Math.hypot(p.x - was[j][0], p.z - was[j][1])); }); }
+  assert.ok(widest <= 0.07, `moved ${widest} m in one step`); assert.ok(Math.hypot(g.p[0].x - g.p[1].x, g.p[0].z - g.p[1].z) > C.move.bodyR * 2 - 0.02);
+});
+
 test('the same seed and inputs replay the same game', () => {
   const play = () => { const g = new Game({ seed: 7 }), ai = [new AI(0, 'baller', 1), new AI(1, 'baller', 2)]; for (let i = 0; i < 3600; i++) g.update(DT, ai.map(a => a.think(g, DT))); return JSON.stringify([g.p.map(p => [p.x, p.z, p.score, p.style]), g.ball.x]); };
   assert.equal(play(), play());

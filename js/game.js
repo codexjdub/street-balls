@@ -145,8 +145,8 @@
     collide() {
       const [a, b] = this.p;
       if (a.down || b.down || a.y > 0.35 || b.y > 0.35) return;
-      const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz) || 0.001, gap = C.move.bodyR * 2 - d;
-      if (gap <= 0) return;
+      const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz) || 0.001, deep = C.move.bodyR * 2 - d, gap = Math.min(deep, 0.06); // ease apart, never jump
+      if (deep <= 0) return;
       // The man with the ball gives more ground than a set defender.
       const wa = (this.has(a) ? 1.5 : 1) / a.stats.strength, wb = (this.has(b) ? 1.5 : 1) / b.stats.strength, s = wa + wb, nx = dx / d, nz = dz / d;
       a.x -= nx * gap * wa / s; a.z -= nz * gap * wa / s; b.x += nx * gap * wb / s; b.z += nz * gap * wb / s;

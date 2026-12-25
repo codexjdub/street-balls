@@ -81,10 +81,10 @@
       }
       if (this.mode === 'podium') { const w = v.p[g.winner], o = v.p[1 - g.winner]; Object.assign(w, { x: 0, y: 0, z: 4.6, face: 0.1, spin: 0 }); Object.assign(o, { x: 1.45, y: 0, z: 3.3, face: -0.35, spin: 0 }); }
       const vb = v.ball; if (B) { vb.x = lerp(B.b[0], b.x, k); vb.y = lerp(B.b[1], b.y, k); vb.z = lerp(B.b[2], b.z, k); } else { vb.x = b.x; vb.y = b.y; vb.z = b.z; }
-      for (const a of this.anim) a.update(v, gdt, this.time);
+      { const i = b.mode === 'held' ? b.owner : 0; this.anim[i].update(v, gdt, this.time); this.anim[1 - i].update(v, gdt, this.time); } // the owner first: it places the ball
 
       // The ball follows the hand while gripped and eases back to its true path on release.
-      const own = b.mode === 'held' ? this.anim[b.owner] : null, grip = own && own.gripped, at = this.tmp.copy(grip ? own.held : this.tmp2.set(vb.x, vb.y, vb.z)); if (grip !== this.wasGrip) { if (!this.cut) this.off.copy(this.drawn).sub(at); if (this.off.length() > 0.5) this.off.set(0, 0, 0); this.wasGrip = grip; }
+      const own = b.mode === 'held' ? this.anim[b.owner] : null, grip = own && own.gripped, at = this.tmp.copy(grip ? own.held : this.tmp2.set(vb.x, vb.y, vb.z)); const key = grip ? 1 : own ? 0 : 2; if (key !== this.wasGrip) { if (!this.cut && !(this.wasGrip === 2 && !key)) this.off.copy(this.drawn).sub(at); if (this.off.length() > 0.9) this.off.set(0, 0, 0); this.wasGrip = key; }
       this.off.multiplyScalar(Math.exp(-13 * gdt)); const last = this.tmp2.copy(this.drawn); this.drawn.copy(at).add(this.off); const ball = this.W.ball; ball.position.copy(this.drawn); const mv = last.sub(this.drawn).negate(), dist = Math.hypot(mv.x, mv.z); if (!this.cut && dist > 0.0005 && dist < 1) { this.q.setFromAxisAngle(V(mv.z / dist, 0, -mv.x / dist), (b.mode === 'flight' ? -0.55 : 1) * dist / C.ballR * 0.7); ball.quaternion.premultiply(this.q); }
       if (own && g.p[b.owner].gb) for (let i = 0; i < 2; i++) this.sparks.add(ball.position.x, ball.position.y, ball.position.z, (Math.random() - 0.5) * 0.8, Math.random() * 1.2, (Math.random() - 0.5) * 0.8, 0.1, 0.45, [1, 0.55, 0.1]); if (b.shot && b.shot.gb) for (let i = 0; i < 3; i++) this.sparks.add(ball.position.x, ball.position.y, ball.position.z, (Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5, 0.14, 0.6, [1, 0.5, 0.08]);
       g.p.forEach(p => { const u = this.bodies[p.id].glow.value, w = p.gb ? 0.9 + 0.4 * Math.sin(this.time * 9) : 0; u.lerp(this.tmp2.set(w, w * 0.5, w * 0.08), damp(8, dt)); });

@@ -10,7 +10,7 @@
     board: { z: -0.4, halfW: 0.92, y0: 2.84, y1: 3.98 },
     ballR: 0.124,
 
-    move: { run: 4.3, turbo: 6.4, withBall: 0.93, accel: 24, turn: 12, bodyR: 0.45 },
+    move: { run: 4.3, turbo: 6.4, withBall: 0.93, accel: 18, turn: 12, bodyR: 0.45 },
     turbo: { drain: 0.3, regen: 0.2, idleRegen: 0.34 },
 
     shot: {

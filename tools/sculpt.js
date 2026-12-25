@@ -206,7 +206,8 @@ function sculpt(sp, fan = false) {
   const legs = Lg.map((l, side) => {
     if (b.jeans) {
       const e1 = l.end.clone().addScaledVector(l.SF.Y, -0.012), a1 = cone(l.j, l.mid, 0.125 * W * b.fit, 0.108 * b.fit), a2 = cone(l.mid, e1, 0.106 * b.fit, 0.128 * b.fit), L = l.mid.distanceTo(e1);
-      return (x, y, z) => { const p = l.SF.loc(V(x, y, z)), t = p.y, st = sst(0.1, 0.42, t), kn = exp(-t * t * 90), rg = ridge(p.x * 5 + p.z * 4, t * 15 + p.x * 4, p.z * 5 + 2), rg2 = ridge(x * 8 + 4, y * 4, z * 8), r = sqrt(p.x * p.x + p.z * p.z) / (0.128 * b.fit); return smax((smin(a1(x, y, z), a2(x, y, z), 0.05) - (rg * (0.012 + 0.026 * st + 0.014 * kn) + rg2 * 0.014) + 0.014) * 0.8, t - L + 0.04 * max(0, 1 - 1.15 * r * r), 0.018); };
+      return (x, y, z) => { const p = l.SF.loc(V(x, y, z)), t = p.y, st = sst(0.1, 0.42, t), kn = exp(-t * t * 90), rg = ridge(p.x * 5 + p.z * 4, t * 15 + p.x * 4, p.z * 5 + 2), rg2 = ridge(x * 8 + 4, y * 4, z * 8), r = sqrt(p.x * p.x + p.z * p.z) / (0.128 * b.fit); const split = -0.12 + 0.134 * sst(-0.36, -0.24, t); // two separate legs, or the cloth webs between them in a wide stance
+        return smax(smax((smin(a1(x, y, z), a2(x, y, z), 0.05) - (rg * (0.012 + 0.026 * st + 0.014 * kn) + rg2 * 0.014) + 0.014) * 0.8, split - (side ? -x : x), 0.03), t - L + 0.04 * max(0, 1 - 1.15 * r * r), 0.018); };
     }
     const kEnd = l.j.clone().addScaledVector(l.TFm.Y, shortEnd), a1 = cone(l.j, kEnd, 0.128 * W, 0.17 * b.fit);
     return (x, y, z) => {
