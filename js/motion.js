@@ -57,8 +57,6 @@
     }
     if (at < 0) return null; const w = rows[at]; return { c: w[0], t: w[1] / HZ, mir: w[2], cost: best, own };
   }
-  // The moment a clip has turned through a fraction f of all its turning.
-  function turned(c, f) { const a = D[c.start * W + 2], b = D[(c.start + c.n - 1) * W + 2]; let k = 0; while (k < c.n - 2 && (D[(c.start + k + 1) * W + 2] - a) / (b - a) < f) k++; const u = (D[(c.start + k) * W + 2] - a) / (b - a), v = (D[(c.start + k + 1) * W + 2] - a) / (b - a); return (k + max(0, min(1, (f - u) / (v - u || 1)))) / HZ; }
   const fits = (e, tags, hand) => { let bits = 0; for (const t of tags) bits |= BIT[t]; return !!(e.c.bits & bits) && !(hand && e.c.hand && e.c.hand * (e.mir ? -1 : 1) !== hand); };
-  SH.motion = { fits, clips: by, N, AHEAD, BACK, sample, motion, match, turned, rows: rows.length };
+  SH.motion = { fits, clips: by, N, AHEAD, BACK, sample, motion, match, rows: rows.length };
 })();

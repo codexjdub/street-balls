@@ -16,8 +16,26 @@ test('mirroring swaps the sides', () => {
 test('a search finds movement that goes the same way', () => {
   assert.ok(speed(M.match(ask(0, 5), 'db', 0, null))[1] > 3); assert.ok(speed(M.match(ask(3, 0), 'g', 0, null))[0] > 1.2); assert.ok(speed(M.match(ask(-3, 0), 'g', 0, null))[0] < -1.2); assert.ok(Math.hypot(...speed(M.match(ask(0, 0), 'i', 0, null)).slice(0, 2)) < 0.3);
 });
-test('two computer players can play a game through the animator without a broken pose', () => {
+// Two computer players, drawn by the animator without a screen.
+function game(seed) {
   const body = W => ({ frames: R.frames(), soft: { hem: new T.Vector3(), chain: new T.Vector3(), tail: [0, 1, 2].map(() => new T.Vector3()) }, meshes: {}, look: { value: new T.Vector2() }, face() {}, rig: { W }, draw(c, m, s) { R.solve(c, this.rig, this.frames, s); } });
-  const g = new SH.Game({ seed: 4, players: ['tempo', 'brick'], target: 11 }), ai = [new SH.AI(0, 'baller', 1), new SH.AI(1, 'baller', 2)], an = g.p.map((p, i) => new SH.Animator(body(i ? 1.22 : 1), p)), v = Object.create(g); v.ball = Object.create(g.ball);
-  for (let i = 0; i < 60 * 120 && g.phase !== 'over'; i++) { g.update(1 / 60, ai.map(a => a.think(g, 1 / 60))); for (const e of g.drain()) { if (e.type === 'score') g.scorer = e.who; if (e.type === 'swap') an.forEach(a => a.snap()); } Object.assign(v.ball, { x: g.ball.x, y: g.ball.y, z: g.ball.z }); an.forEach(a => a.update(v, 1 / 60)); for (const a of an) for (const m of a.body.frames) assert.ok(m.elements.every(Number.isFinite), `frame ${i}`); }
+  const g = new SH.Game({ seed, players: ['tempo', 'brick'], target: 11 }), ai = [new SH.AI(0, 'baller', 1), new SH.AI(1, 'baller', 2)], an = g.p.map((p, i) => new SH.Animator(body(i ? 1.22 : 1), p)), v = Object.create(g); v.ball = Object.create(g.ball);
+  return { play(secs, each) {
+    for (let i = 0; i < 60 * secs && g.phase !== 'over'; i++) {
+      g.update(1 / 60, ai.map(a => a.think(g, 1 / 60))); let swap = false; for (const e of g.drain()) { if (e.type === 'score') g.scorer = e.who; if (e.type === 'swap') { swap = true; an.forEach(a => a.snap()); } }
+      Object.assign(v.ball, { x: g.ball.x, y: g.ball.y, z: g.ball.z }); const q = g.ball.mode === 'held' ? g.ball.owner : 0; for (const k of [q, 1 - q]) an[k].update(v, 1 / 60); an.forEach((a, k) => each(a, k, g.p[k], swap, i));
+    }
+  } };
+}
+test('two computer players can play a game through the animator without a broken pose', () => {
+  game(4).play(120, (a, k, p, swap, i) => { for (const m of a.body.frames) assert.ok(m.elements.every(Number.isFinite), `frame ${i}`); });
+});
+test('feet that are down stay put, and limbs do not jump, through a whole game', () => {
+  const toe = new T.Vector3(), g = game(8), last = [{}, {}], n = { down: 0, slide: 0, frames: 0, jumps: 0 };
+  g.play(120, (a, i, p, swap) => ['L', 'R'].forEach(q => {
+    const hand = a.body.frames.joints['hand' + q].clone(), foot = a.body.frames.joints['foot' + q].clone(), t = toe.set(0, -0.085, 0.15).applyMatrix4(a.body.frames[R.B['foot' + q]]).applyMatrix4(a.world).clone(), o = last[i][q]; last[i][q] = { t, hand, foot }; if (!o || swap) return;
+    n.frames++; if (hand.distanceTo(o.hand) > 0.22 || foot.distanceTo(o.foot) > 0.22) n.jumps++;
+    if (p.y < 0.02 && p.state !== 'fall' && t.y < 0.035 && o.t.y < 0.035) { n.down++; n.slide += Math.hypot(t.x - o.t.x, t.z - o.t.z) * 60; }
+  }));
+  assert.ok(n.slide / n.down < 0.08, `planted feet slide ${(n.slide / n.down).toFixed(2)} m/s`); assert.ok(n.jumps / n.frames < 0.006, `${n.jumps} jumps in ${n.frames} frames`);
 });

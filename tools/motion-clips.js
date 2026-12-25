@@ -1,6 +1,6 @@
 // Which stretch of which recording is used for what.
 // tags: d dribbling slowly or on the spot, b running with the ball, r running, w walking, g defending, i standing.
-// hand: the one that dribbles or shoots (1 left, -1 right). jump: take the height out, the rules add it back.
+// hand: the one that dribbles or shoots, or for dunks the side the knee goes up (1 left, -1 right). jump: take the height out, the rules add it back.
 const c = (name, src, from, to, tags, o) => ({ name, src, from, to, tags, ...o });
 module.exports = { clips: [
   ...[['06_02', -1], ['06_03', -1], ['06_04', 1], ['06_05', -1], ['06_06', -1], ['06_07', -1], ['06_08', -1], ['06_09', -1], ['06_10', -1], ['06_11', -1], ['06_12', -1]].map(([f, hand]) => c('drib' + f.slice(3), f, 0, 12, 'd', { hand })),
@@ -14,4 +14,6 @@ module.exports = { clips: [
   c('spin', '102_15', 0, 9, ''), c('jumper', '124_05', 2.2, 4.6, '', { jump: 1, hand: -1 }), c('layup', '124_06', 2.4, 4.6, '', { jump: 1, hand: -1 }),
   c('slip', '90_18', 0.4, 1.6, ''), c('getup', '85_15', 8.7, 10.4, ''), c('stagger', '104_13', 0.5, 3.6, ''),
   c('sad', '79_71', 0.5, 9, '', { sway: 0.5 }),
+  c('soar', '127_25', 0.3, 1.25, '', { jump: 1, hand: -1 }), c('tuck', '127_27', 0.3, 1.25, '', { jump: 1, hand: 1 }), c('leap', '49_05', 0.15, 1.1, '', { jump: 1, hand: 1 }), // dunks
+  c('swing', '43_03', 2.4, 4.4, ''), c('drop', '16_03', 1.75, 3.2, '', { jump: 1 }), // on the rim, and down from it
 ] };
