@@ -47,8 +47,8 @@
 
   async function boot() {
     const tick = async k => { bar.style.transform = `scaleX(${k})`; await wait(); };
-    await Promise.all(['"Bowlby One"', '"Sedgwick Ave Display"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f.includes('px') ? f : `40px ${f}`))); await tick(0.25);
-    const phone = matchMedia('(pointer: coarse)').matches; stage = new SH.Stage($('#game'), { low: Q.has('low') || phone }); await tick(0.75); hud = new SH.Hud(); sound = new SH.Sound(); sound.on = set.sound; sound.music = set.music; input = new SH.Input(); input.bind($('#touch')); wire(); labels(); demo();
+    await Promise.all(['"Bowlby One"', '"Sedgwick Ave Display"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f.includes('px') ? f : `40px ${f}`))); await tick(0.88);
+    const phone = matchMedia('(pointer: coarse)').matches; stage = new SH.Stage($('#game'), { low: Q.has('low') || phone }); await tick(0.95); hud = new SH.Hud(); sound = new SH.Sound(); sound.on = set.sound; sound.music = set.music; input = new SH.Input(); input.bind($('#touch')); wire(); labels(); demo();
     if (Q.has('play')) start(); stage.render(0.016, 1, 0.016); await tick(1); load.classList.add('done'); last = performance.now(); requestAnimationFrame(frame); SH.app = { get game() { return game; }, get mode() { return mode; }, stage, hud, sound, input, start, step }; window.done = 1;
   }
   boot().catch(e => { console.error(e); load.innerHTML = '<span>The court would not load</span><p>This game needs a browser with 3D graphics (WebGL) turned on. Try a current version of Chrome, Edge, Firefox or Safari.</p>'; });
