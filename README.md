@@ -8,14 +8,14 @@ One-on-one streetball in the browser. Break ankles, dunk on people, first to 11.
 
 Download the project and open `index.html`. There is nothing to install or build. It needs a browser with WebGL, which every current one has.
 
-| | Keyboard | Gamepad | Touch |
-|---|---|---|---|
-| Move | WASD or arrows | Left stick | Drag on the left |
-| Turbo | Shift | Right trigger | Drag further |
-| Shoot, dunk, jump | Space or J | X or B | Shoot |
-| Trick, steal | K or E | A | Trick |
-| Gamebreaker | L or Q | Y | Break |
-| Pause | P or Esc | Start | Pause |
+| | Arrow keys | WASD keys | Gamepad | Touch |
+|---|---|---|---|---|
+| Move | Arrows | WASD | Left stick | Drag on the left |
+| Turbo | Shift | Shift | Right trigger | Drag further |
+| Shoot, dunk, jump | X or Space | J or Space | X or B | Shoot |
+| Trick, steal | Z | K or E | A | Trick |
+| Gamebreaker | C | L or Q | Y | Break |
+| Pause | P or Esc | P or Esc | Start | Pause |
 
 - **Shooting:** hold, then let go at the top of the jump.
 - **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for a fancier one, which is worth more style but easier to miss.

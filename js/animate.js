@@ -13,6 +13,15 @@
   const PARTS = { body: [0, O.aLt], L: [O.aLt, O.aRt], R: [O.aRt, O.lLt], legs: [O.lLt, N] };
   const DIRS = new Uint8Array(N); for (const f of ['hd', 'hu', 'aLp', 'aLn', 'aLd', 'aRp', 'aRn', 'aRd', 'lLp', 'lLd', 'lRp', 'lRd']) DIRS.fill(1, O[f], O[f] + 3);
   const OFFS = ['ox', 'oz', 'oy', 'oyaw'], HOLD = [1.5, 1.2]; // stay with a recording unless another is this much better
+  // How far a hand may turn and bend, in radians, and how quickly it follows: forearm turn (+ = palm towards the ground), bend towards the palm, bend towards the thumb.
+  const WRIST = { rest: { turn: [-0.2, 0.75], flex: [-0.35, 0.35], side: [-0.12, 0.2], rate: 9, ease: 0.5 }, free: { turn: [-1.0, 1.1], flex: [-0.7, 0.7], side: [-0.25, 0.25], rate: 16, ease: 1 }, ball: { turn: [-1.35, 1.5], flex: [-1.0, 1.0], side: [-0.3, 0.25], rate: 26, ease: 1 } };
+  // Dunks: moment, ball from the shoulders (out, up, ahead), palm (out, up, ahead), elbow (out, up, ahead).
+  const KEYS = {
+    one: [[0, 0.16, -0.42, 0.36, -0.6, 0.2, 0.7, 0.8, -0.5, -0.5], [0.2, 0.14, -0.2, 0.4, -0.7, 0.35, 0.6, 0.9, -0.5, -0.3], [0.36, 0.34, 0.16, 0.34, -0.4, 0.4, 0.8, 1, -0.4, 0], [0.54, 0.36, 0.42, -0.16, -0.1, 0.5, 0.85, 1, 0, 0.1], [0.74, 0.24, 0.68, 0.1, 0, 0.05, 1, 0.9, 0, 0.5], [1, 0.1, 0.5, 0.5, 0, -0.55, 0.85, 0.8, 0.3, 0.2]],
+    two: [[0, 0.06, -0.42, 0.36, 0, 0.1, 0.5, 0.9, -0.5, -0.4], [0.2, 0, -0.18, 0.42, 0, 0.2, 0.5, 1, -0.5, -0.2], [0.38, 0, 0.24, 0.42, 0, 0.2, 0.5, 0.8, -0.8, 0.3], [0.56, 0, 0.54, -0.04, 0, 0.25, 0.6, 0.6, -0.1, 0.9], [0.76, 0, 0.68, 0.14, 0, 0, 0.5, 0.6, -0.1, 0.8], [1, 0, 0.5, 0.5, 0, -0.4, 0.5, 0.9, 0.2, 0.2]],
+    mill: [[0, 0.16, -0.42, 0.36, -0.6, 0.2, 0.7, 0.8, -0.5, -0.5], [0.16, 0.14, -0.26, 0.4, -0.7, 0.2, 0.6, 0.9, -0.4, -0.4], [0.3, 0.4, -0.52, 0.16, -0.9, 0, 0.3, 0.7, 0.1, -0.7], [0.44, 0.52, -0.24, -0.4, -0.85, 0.15, -0.3, 0.8, 0.5, -0.2], [0.6, 0.5, 0.26, -0.38, -0.4, 0.5, 0.7, 1, 0.1, 0.1], [0.78, 0.28, 0.68, 0.06, 0, 0.05, 1, 0.9, 0, 0.4], [1, 0.1, 0.5, 0.5, 0, -0.55, 0.85, 0.8, 0.3, 0.2]],
+    whirl: [[0, 0.12, -0.4, 0.36, -0.6, 0.2, 0.7, 0.8, -0.5, -0.5], [0.2, 0.05, -0.2, 0.4, -0.7, 0.2, 0.6, 0.9, -0.5, -0.3], [0.4, 0.06, -0.16, 0.4, -0.7, 0.25, 0.6, 0.9, -0.5, -0.3], [0.54, 0.34, 0.16, 0.36, -0.4, 0.4, 0.8, 1, -0.4, 0], [0.67, 0.36, 0.46, -0.08, -0.1, 0.45, 0.85, 1, 0, 0.1], [0.82, 0.24, 0.68, 0.12, 0, 0.05, 1, 0.9, 0, 0.5], [1, 0.1, 0.5, 0.5, 0, -0.55, 0.85, 0.8, 0.3, 0.2]],
+  };
   const turnXZ = (p, o, c, s) => { const x = p[o], z = p[o + 2]; p[o] = x * c + z * s; p[o + 2] = z * c - x * s; };
 
   class Animator {
@@ -26,7 +35,11 @@
 
     // Put a hand on the ball: n is the way the palm faces, d the way the fingers point.
     grip(c, b, n, d, curl = 0.45, spread = 0.7) {
-      const p = this.tgt, nl = hypot(...n), dl = hypot(...d), pel = O.pel; for (let i = 0; i < 3; i++) { n[i] /= nl; d[i] /= dl; }
+      const p = this.tgt, nl = hypot(...n), pel = O.pel; for (let i = 0; i < 3; i++) n[i] /= nl;
+      if (!d[0] && !d[1] && !d[2]) { // no finger direction given: let the hand carry on from the forearm
+        const i = c === 'L' ? 0 : 1, F = this.fore || (this.fore = new Float32Array(6)), W = this.body.rig && this.body.rig.W || 1; d[1] = 1; for (let k = 0; k < 3; k++) { set(p, `a${c}t`, b.x - n[0] * BALL - d[0] * PALM - p[pel], b.y - n[1] * BALL - d[1] * PALM - p[pel + 1], b.z - n[2] * BALL - d[2] * PALM - p[pel + 2]); R.forearm(p, i, W, F); const q = F[0] * n[0] + F[1] * n[1] + F[2] * n[2]; const u = this.wr && this.wr[c].h || F; for (let j = 0; j < 3; j++) d[j] = F[j] - n[j] * q + 0.3 * u[j]; const w = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]; for (let j = 0; j < 3; j++) d[j] -= n[j] * w; const l = hypot(...d) || 1; for (let j = 0; j < 3; j++) d[j] /= l; }
+      }
+      const dl = hypot(...d); for (let i = 0; i < 3; i++) d[i] /= dl;
       set(p, `a${c}t`, b.x - n[0] * BALL - d[0] * PALM - p[pel], b.y - n[1] * BALL - d[1] * PALM - p[pel + 1], b.z - n[2] * BALL - d[2] * PALM - p[pel + 2]);
       set(p, `a${c}n`, ...n); set(p, `a${c}d`, ...d); this.fingers(c, curl, spread); this.uses[c] = 'ball';
     }
@@ -151,6 +164,7 @@
       else if (p.state === 'frozen') { this.frozen(p, a); yell = true; }
       if (['stumble', 'block'].includes(p.state) || (p.state === 'fall' && p.t < 1) || (p.gb && has)) yell = true; if (p.state === 'fall') for (const q of ['L', 'R']) this.fingers(q, 0.25, 0.6);
       if ((g.phase === 'scored' || g.phase === 'over') && g.scorer === p.i) { yell = true; if (S && S.key === 'win') this.party(p, g); }
+      if (p.state === 'move' && live) this.tuck(t, w + 1);
       const act = made ? p.state + (p.state === 'hang' && p.t >= C.dunk.hang ? 2 : '') : p.state === 'move' ? '' : p.state, top = (made ? 15 : 12) * dt;
       for (const q of ['L', 'R']) {
         const use = this.uses[q]; this.ease(q, use === 'ball' ? 'ball' + act : use === 'free' || use === 'rim' ? use + act : 'c' + use + act + P.id, use === 'ball' ? 0.05 : use ? 0.07 : half + 0.015, t, use ? null : dv);
@@ -159,11 +173,13 @@
       for (let i = O.aLt; i < O.lLt; i++) { this.preV[i] = dt ? (t[i] - this.pre[i]) / dt : 0; this.pre[i] = t[i]; }
 
       // 4. Draw.
-      const cur = this.cur, kf = this.fresh ? 1 : damp(18, dt); for (let i = 0; i < N; i++) cur[i] = t[i]; for (let i = N; i < R.SIZE; i++) cur[i] += (t[i] - cur[i]) * kf; this.clear(cur, w);
+      const cur = this.cur, kf = this.fresh ? 1 : damp(18, dt); for (let i = 0; i < N; i++) cur[i] = t[i]; for (let i = N; i < R.SIZE; i++) cur[i] += (t[i] - cur[i]) * kf; this.clear(cur, w); this.wrists(cur, dt);
       this.body.face(yell); this.cloth(dt, lx, lz, p); this.body.draw(cur, W, this.body.soft); t[O.pel + 1] = hip0;
       // In a shot the ball sits in the shooting hand.
-      this.gripped = has && g.phase !== 'check' && ['shoot', 'layup', 'dunk'].includes(p.state) && p.t > 0.1;
-      if (this.gripped) { const f = this.body.frames[R.B['hand' + c]], n = this.v1.setFromMatrixColumn(f, 2), d = this.v2.setFromMatrixColumn(f, 1); this.held.setFromMatrixPosition(f).addScaledVector(d, PALM).addScaledVector(n, BALL).applyMatrix4(W); }
+      this.gripped = has && g.phase !== 'check' && ['shoot', 'layup', 'dunk'].includes(p.state);
+      if (this.gripped) { const f = this.body.frames[R.B['hand' + c]], n = this.v1.setFromMatrixColumn(f, 2), d = this.v2.setFromMatrixColumn(f, 1); this.held.setFromMatrixPosition(f).addScaledVector(d, PALM).addScaledVector(n, BALL).applyMatrix4(W); this.v1.set(b.x, b.y, b.z);
+        if (this.holdKey !== p.act) { this.holdKey = p.act; this.holdT = clamp(0.06 + 0.16 * this.held.distanceTo(this.v1), 0.07, 0.17); } // a ball caught low takes longer to come up
+        this.held.lerp(this.v1, 1 - smooth(0, this.holdT, p.t)); } else this.holdKey = null;
       this.fresh = false;
     }
 
@@ -199,8 +215,33 @@
       if (p.state !== 'fall') { const h = hypot(s[H], s[H + 2]) || 1, x = -s[H + 2] / h, z = s[H] / h; for (const q of ['L', 'R']) { const k = O[`l${q}p`], e = 0.2 - s[k] * x - s[k + 2] * z; if (e > 0) { s[k] += x * e; s[k + 2] += z * e; } } } // knees never bend backwards
       this.drop += (clamp(need, 0, 0.22) - this.drop) * damp(need > this.drop ? 48 : 9, dt); s[E + 1] -= this.drop;
     }
+    // Recorded arms that swing wide are drawn in, so that elbows stay bent and hands stay beside the body.
+    tuck(t, w) {
+      const y = t[O.sho] || 1; for (const q of ['L', 'R']) { if (this.uses[q]) continue; const s = q === 'L' ? 1 : -1, o = O[`a${q}t`], e = O[`a${q}p`], sx = t[O.neck] * 0.9 + s * 0.205 * w * y, sz = t[O.neck + 2] * 0.9 + s * 0.205 * w * t[O.sho + 2], out = s * (t[o] - sx) - 0.1, back = sz - 0.2 - t[o + 2]; if (out > 0) t[o] -= s * out * 0.6; if (back > 0) t[o + 2] += back * 0.5; const l = hypot(t[e], t[e + 1], t[e + 2]) || 1, wide = s * t[e] / l - 0.45; if (wide > 0) { t[e] -= s * wide * 0.7 * l; t[e + 1] -= wide * 0.3 * l; } }
+    }
     // Hands do not pass through the hips or the belly.
     clear(s, w) { const a = 0.2 + 0.16 * w + 0.035, b = 0.17 + 0.12 * w; for (const q of ['L', 'R']) { const o = O[`a${q}t`], y = s[o + 1]; if (y > 0.5 || y < -0.35) continue; const n = s[O.neck] * y / 0.56, m = s[O.neck + 2] * y / 0.56, x = s[o] - n, z = s[o + 2] - m, r = hypot(x / a, z / b); if (r < 1 && r > 0.01) { s[o] = n + x / r; s[o + 2] = m + z / r; } } }
+    // Hands turn and bend only as far as a real forearm and wrist allow, and never twitch. A hand on the ball keeps its palm on it.
+    wrists(s, dt) {
+      const W = this.body.rig && this.body.rig.W || 1, F = this.fore || (this.fore = new Float32Array(6)), dot = (a, i, b, j) => a[i] * b[j] + a[i + 1] * b[j + 1] + a[i + 2] * b[j + 2];
+      ['L', 'R'].forEach((c, i) => {
+        const use = this.uses[c], on = use === 'ball', L = on || use === 'rim' ? WRIST.ball : use ? WRIST.free : WRIST.rest, sg = i ? -1 : 1, o = O[`a${c}t`], on_ = O[`a${c}n`], od = O[`a${c}d`], m = (this.wr = this.wr || {})[c] || (this.wr[c] = { a: [0, 0, 0] }), h = m.h || (m.h = [0, 0, 0]), n = m.n || (m.n = [0, 0, 0]), P = m.p || (m.p = [0, 0, 0]);
+        for (let pass = 0; pass < (on ? 3 : 1); pass++) {
+          R.forearm(s, i, W, F); // F: forearm direction, then the palm of an unturned hand
+          if (!pass) { // read the hand as three angles, hold them to what a wrist can do, and follow them smoothly
+            const dl = hypot(s[od], s[od + 1], s[od + 2]), k = max(0, 1 - dl); for (let j = 0; j < 3; j++) h[j] = F[j] * k + s[od + j]; const hl = hypot(...h) || 1; for (let j = 0; j < 3; j++) h[j] /= hl; const u = dot(s, on_, h, 0); for (let j = 0; j < 3; j++) n[j] = s[on_ + j] - h[j] * u; const nl = hypot(...n) || 1; for (let j = 0; j < 3; j++) { n[j] /= nl; P[j] = s[o + j] + h[j] * PALM + n[j] * BALL; }
+            const q = dot(n, 0, F, 0), z = [n[0] - F[0] * q, n[1] - F[1] * q, n[2] - F[2] * q], zl = hypot(...z) || 1; for (let j = 0; j < 3; j++) z[j] /= zl; const cx = F[4] * z[2] - F[5] * z[1], cy = F[5] * z[0] - F[3] * z[2], cz = F[3] * z[1] - F[4] * z[0], x = [sg * (z[1] * F[2] - z[2] * F[1]), sg * (z[2] * F[0] - z[0] * F[2]), sg * (z[0] * F[1] - z[1] * F[0])];
+            const want = [sg * atan2(cx * F[0] + cy * F[1] + cz * F[2], dot(z, 0, F, 3)), atan2(dot(h, 0, z, 0), dot(h, 0, F, 0)), Math.asin(clamp(dot(h, 0, x, 0), -1, 1))], mid = [L.turn, L.flex, L.side], r = this.fresh || !dt ? 1 : damp(L.rate, dt);
+            if (want[0] < -2.4) want[0] += TAU; for (let j = 0; j < 3; j++) { const [lo, hi] = mid[j], e = (lo + hi) / 2, to = clamp(e + (want[j] - e) * L.ease, lo, hi); m.a[j] += (to - m.a[j]) * r; }
+          }
+          const [turn, flex, side] = m.a, ct = cos(turn), st = sg * sin(turn), z = [0, 1, 2].map(j => F[3 + j] * ct + (F[(j + 1) % 3] * F[3 + (j + 2) % 3] - F[(j + 2) % 3] * F[3 + (j + 1) % 3]) * st), cf = cos(flex), sf = sin(flex), cs = cos(side), ss = sg * sin(side);
+          for (let j = 0; j < 3; j++) { const x = z[(j + 1) % 3] * F[(j + 2) % 3] - z[(j + 2) % 3] * F[(j + 1) % 3]; h[j] = (F[j] * cf + z[j] * sf) * cs + x * ss; n[j] = z[j] * cf - F[j] * sf; }
+          if (m.was && !this.fresh && dt) { const a = max(Math.acos(clamp(dot(h, 0, m.was, 0), -1, 1)), Math.acos(clamp(dot(n, 0, m.was, 3), -1, 1))), top = 24 * dt; if (a > top) { const e = top / a; for (let j = 0; j < 3; j++) { h[j] = lerp(m.was[j], h[j], e); n[j] = lerp(m.was[3 + j], n[j], e); } const hl = hypot(...h) || 1; for (let j = 0; j < 3; j++) h[j] /= hl; const u = dot(n, 0, h, 0); for (let j = 0; j < 3; j++) n[j] -= h[j] * u; const nl = hypot(...n) || 1; for (let j = 0; j < 3; j++) n[j] /= nl; } }
+          for (let j = 0; j < 3; j++) { s[od + j] = h[j]; s[on_ + j] = n[j]; if (on) s[o + j] = P[j] - h[j] * PALM - n[j] * BALL; }
+        }
+        m.was = m.was || [0, 0, 0, 0, 0, 0]; for (let j = 0; j < 3; j++) { m.was[j] = h[j]; m.was[3 + j] = n[j]; }
+      });
+    }
     toLocal(x, y, z) { const q = this.v2.set(x, y, z).applyMatrix4(this.inv); return [q.x, q.y, q.z]; }
     gaze(at, amount, dt) {
       const y = 1.62, x = clamp(at.x, -3, 3), z = at.z, d = hypot(x, z) || 1, a = clamp(atan2(x, z), -1.15, 1.15), up = clamp((at.y - y) / max(1, d), -0.45, 0.6), e = this.eye, k = this.fresh ? 1 : damp(9, dt), t = this.tgt, o = O.hd, n = hypot(t[o], t[o + 1], t[o + 2]) || 1; this.see = this.fresh ? amount : (this.see || 0) + (amount - (this.see || 0)) * k;
@@ -210,14 +251,14 @@
     // ------------------------------------------------- hands, and hand-made poses
     check(p, has, ball) { if (!has) return; this.grip('L', ball, [-1, 0.05, 0.1], [0.15, 0.35, 0.9], 0.4); this.grip('R', ball, [1, 0.05, 0.1], [-0.15, 0.35, 0.9], 0.4); set(this.tgt, 'aLp', 0.9, -0.6, -0.5); set(this.tgt, 'aRp', -0.9, -0.6, -0.5); }
     dribble(c, ball, sp) {
-      const s = c === 'L' ? 1 : -1, y = max(ball.y, 0.66 + sp * 0.012), w = smooth(0.45, 0.8, ball.y); this.grip(c, { x: ball.x, y, z: ball.z - 0.02 }, [-0.12 * s, -1, 0.12], [-0.1 * s, -0.25 - 0.25 * (1 - w), 0.9], 0.38, 0.75); set(this.tgt, `a${c}p`, s * 0.7, 0.15, -0.9);
+      const s = c === 'L' ? 1 : -1, y = max(ball.y, 0.66 + sp * 0.012), w = smooth(0.45, 0.8, ball.y); this.grip(c, { x: ball.x, y, z: ball.z - 0.02 }, [-0.12 * s, -1, 0.12], [-0.1 * s, -0.25 - 0.25 * (1 - w), 0.9], 0.38, 0.75); set(this.tgt, `a${c}p`, s * 0.45, 0.05, -0.9);
       // Running, the ball may be a little too far ahead for this body: remember by how much, and draw it closer.
       const t = this.tgt, o = O[`a${c}t`], W = this.body.rig && this.body.rig.W || 1, d = [0, 1, 2].map(i => t[o + i] - t[O.neck + i] * 0.9 - s * 0.205 * W * t[O.sho + i]), n = hypot(...d), over = ball.y > 0.62 ? max(0, n - 0.6) : 0, h = hypot(d[0], d[2]) || 1, pull = this.pull = this.pull || [0, 0], k = damp(over > 0 ? 16 : 2, this.dt); pull[0] += (d[0] / h * over * 1.15 - (over > 0 ? 0 : pull[0])) * k; pull[1] += (d[2] / h * over * 1.15 - (over > 0 ? 0 : pull[1])) * k; const m = hypot(...pull); if (m > 0.4) { pull[0] *= 0.4 / m; pull[1] *= 0.4 / m; }
     }
     // On defence, hands out and wide when the ball is close: the near one towards it, the other in the passing lane.
     ward(ball) {
-      const k = this.near * (1 - 0.7 * this.run), t = this.tgt; if (k < 0.02) return; const i = sin(this.time * 4.1) * 0.025, y = clamp(ball.y - 0.7, -0.4, 0.5) * 0.22; this.sideT = (this.sideT || 0) + (clamp(ball.x * 4, -1, 1) - (this.sideT || 0)) * damp(6, this.dt);
-      for (const c of ['L', 'R']) { const s = c === 'L' ? 1 : -1, m = 0.5 + 0.5 * s * this.sideT, to = [s * lerp(0.62, 0.42, m), lerp(0.08, 0.27, m) + i * s + y, lerp(0.24, 0.42, m)], n = [s * lerp(-0.35, -0.2, m), lerp(0.25, -0.15, m), 0.9], d = [s * 0.35, lerp(0.05, 0.7, m), 0.4], e = [s * 0.8, -0.5, -0.5], w = k * 0.8; for (let j = 0; j < 3; j++) { const o = O[`a${c}t`] + j, q = O[`a${c}n`] + j, r = O[`a${c}d`] + j, u = O[`a${c}p`] + j; t[o] = lerp(t[o], to[j], w); t[q] = lerp(t[q], n[j], w); t[r] = lerp(t[r], d[j], w); t[u] = lerp(t[u], e[j], w); } this.fingers(c, 0.16, 0.85); this.uses[c] = 'near'; }
+      const run = this.run, k = lerp(0.45, 1, this.near) * (1 - 0.25 * run), t = this.tgt; const i = sin(this.time * 4.1) * 0.025, y = clamp(ball.y - 0.7, -0.4, 0.5) * 0.22; this.sideT = (this.sideT || 0) + (clamp(ball.x * 4, -1, 1) - (this.sideT || 0)) * damp(6, this.dt);
+      for (const c of ['L', 'R']) { const s = c === 'L' ? 1 : -1, m = 0.5 + 0.5 * s * this.sideT, to = [s * lerp(lerp(0.56, 0.4, m), 0.42, run), lerp(lerp(0.1, 0.27, m), 0.14, run) + i * s + y, lerp(0.28, 0.42, m)], n = [s * lerp(-0.7, -0.45, m), lerp(-0.15, -0.3, m), lerp(0.5, 0.7, m)], d = [s * 0.35, lerp(0.05, 0.7, m), 0.4], e = [s * 0.8, -0.5, -0.5], w = k * 0.85; for (let j = 0; j < 3; j++) { const o = O[`a${c}t`] + j, q = O[`a${c}n`] + j, r = O[`a${c}d`] + j, u = O[`a${c}p`] + j; t[o] = lerp(t[o], to[j], w); t[q] = lerp(t[q], n[j], w); t[r] = lerp(t[r], d[j], w); t[u] = lerp(t[u], e[j], w); } this.fingers(c, 0.16, 0.85); this.uses[c] = 'near'; }
     }
     reach(ball, k) { for (const c of ['L', 'R']) { const s = c === 'L' ? 1 : -1, o = O[`a${c}t`], p = this.tgt, e = O.pel; for (let i = 0; i < 3; i++) p[o + i] = lerp(p[o + i], [ball.x + s * 0.13, ball.y, ball.z - 0.12][i] - p[e + i], k); set(p, `a${c}n`, -s, 0, 0.3); set(p, `a${c}d`, 0, 0, 0); this.fingers(c, 0.25, 0.8); this.uses[c] = 'near'; } }
     trick(p, a, ball, c, off) {
@@ -229,29 +270,42 @@
       if (from !== to && k > 0.2 && k < 0.5) { this.arm(to, [0.36, 0.0, b ? -0.12 : 0.3], [0.8, 0, -0.7], [-0.75, -0.5, 0.1], [0, -0.45, 0.6], 0.3); } // open hand waiting for it
       if (b && k >= 0.5 && k < 0.9) this.arm(from, [0.44, 0.02, lerp(-0.2, 0.1, smooth(0.5, 0.9, k))], [0.7, 0, -0.8], [-0.6, -0.4, 0.3], [0.1, -0.7, 0.3], 0.35); // and comes back round the hip
     }
-    // Bring the other hand to the ball while the shooting hand lifts it.
+    // The shooting hand takes the ball from the dribble up into the recorded shot; the other hand comes to meet it.
     gather(p, ball, c, off) {
-      const t = this.tgt, e = O.pel, h = O[`a${c}t`], n = O[`a${c}n`], d = O[`a${c}d`], nl = hypot(t[n], t[n + 1], t[n + 2]) || 1, dl = hypot(t[d], t[d + 1], t[d + 2]) || 1, B = [0, 1, 2].map(i => t[e + i] + t[h + i] + t[d + i] / dl * PALM + t[n + i] / nl * BALL); this.fingers(c, 0.36, 0.7);
-      const two = p.state === 'shoot' || p.t / p.act.time < 0.62; if (!two) return; const o = O[`a${off}t`], x = [0, 1, 2].map(i => B[i] - (t[e + i] + t[o + i])), dd = [t[O[`a${off}d`]], t[O[`a${off}d`] + 1], t[O[`a${off}d`] + 2]], pole = [0, 1, 2].map(i => t[O[`a${off}p`] + i]), s = off === 'L' ? 1 : -1, xl = hypot(...x) || 1;
-      this.grip(off, { x: B[0], y: B[1], z: B[2] }, [x[0] / xl - s * 0.7, x[1] / xl * 0.5, x[2] / xl * 0.6 + 0.1], dd, 0.3, 0.7); set(t, `a${off}p`, ...pole);
+      const t = this.tgt, e = O.pel, h = O[`a${c}t`], n = O[`a${c}n`], d = O[`a${c}d`], nl = hypot(t[n], t[n + 1], t[n + 2]) || 1, dl = hypot(t[d], t[d + 1], t[d + 2]) || 1, B = [0, 1, 2].map(i => t[e + i] + t[h + i] + t[d + i] / dl * PALM + t[n + i] / nl * BALL), g = this.gathered(p), s0 = c === 'L' ? 1 : -1;
+      const at = [ball.x, ball.y, ball.z], from = [-0.5 * s0, -0.45, 0.6]; for (let i = 0; i < 3; i++) { t[n + i] = lerp(from[i], t[n + i] / nl, g); B[i] = lerp(at[i], B[i], g); }
+      if (g < 1) this.grip(c, { x: B[0], y: B[1], z: B[2] }, [t[n], t[n + 1], t[n + 2]], g > 0.5 ? [t[d], t[d + 1], t[d + 2]] : [0, 0, 0], 0.36, 0.7); else { this.fingers(c, 0.36, 0.7); this.uses[c] = 'ball'; }
+      const two = p.state === 'shoot' || p.t / p.act.time < 0.62; if (!two) return; const o = O[`a${off}t`], x = [0, 1, 2].map(i => B[i] - (t[e + i] + t[o + i])), pole = [0, 1, 2].map(i => t[O[`a${off}p`] + i]), s = off === 'L' ? 1 : -1, xl = hypot(...x) || 1;
+      this.grip(off, { x: B[0], y: B[1], z: B[2] }, [x[0] / xl - s * 0.7, x[1] / xl * 0.5, x[2] / xl * 0.6 + 0.1], [0, 0, 0], 0.3, 0.7); set(t, `a${off}p`, ...pole);
     }
+    gathered(p) { return smooth(0.02, 0.2, p.t); } // how far the hand has gone from the dribbled ball to the recorded lift
     shift(x, y, z) { const t = this.tgt; for (const k of ['pel', 'lLt', 'lRt']) { const o = O[k]; t[o] += x; t[o + 1] += y; t[o + 2] += z; } }
-    // The jump is recorded; the ball arm winds up and slams, and the chest follows it down.
+    // The jump is recorded. The arms are drawn as keys around the shoulders: both hands gather the ball, it goes back behind the head, up, and down through the rim.
     dunk(p, a, ball, c, off) {
-      const k = p.t / a.time, s = c === 'L' ? 1 : -1, t = this.tgt, up = smooth(0.02, 0.3, k), slam = smooth(0.78, 1, k), two = a.two && a.level !== 1, wind = two ? 0 : -0.32 * s * (slam * 2 - 1) * up;
-      this.shift(0, lerp(min(0.95, t[O.pel + 1]), 1.03, smooth(0, 0.3, k)) - t[O.pel + 1], 0); for (const q of ['L', 'R']) { const o = O[`l${q}t`] + 1; t[o] = max(t[o], 0.105 - p.y); }
-      t[O.neck] += 0.04 * s * up; t[O.neck + 2] += (two ? -0.1 : -0.05) * up + 0.3 * slam; turnXZ(t, O.sho, cos(wind), sin(wind)); if (!two) t[O.sho + 1] += 0.25 * s * up;
-      const n = [0, lerp(0.1, -0.35, up) - 0.7 * slam, lerp(0.7, 0.95, up)], d = [-0.05 * s, lerp(0.4, 0.95, up) - 0.7 * slam, 0.3 + 0.3 * slam];
-      if (a.level === 1) { n[1] = -0.2; n[2] = 0.8; d[1] = ball.y > 1.7 ? 0.9 : -0.5; }
-      if (two) { this.grip('L', ball, [-0.75, n[1], 0.55], [0.1, d[1], d[2]], 0.35); this.grip('R', ball, [0.75, n[1], 0.55], [-0.1, d[1], d[2]], 0.35); set(t, 'aLp', 1, -0.1, -0.4); set(t, 'aRp', -1, -0.1, -0.4); }
-      else { this.grip(c, ball, n, d, 0.6); set(t, `a${c}p`, s * 0.8, -0.2, -0.6); this.fingers(off, 0.3, 0.6); }
+      const k = p.t / a.time, s = c === 'L' ? 1 : -1, t = this.tgt, up = smooth(0.02, 0.3, k), slam = smooth(0.74, 1, k), two = a.two && a.level !== 1, mill = a.level === 1, W = this.body.rig && this.body.rig.W || 1;
+      const rim = this.toLocal(0, C.rim.y, 0), cock = smooth(0.3, 0.52, k) * (1 - smooth(0.62, 0.86, k)), wind = two ? 0 : -0.34 * s * (slam * 2 - 1) * up;
+      // The hips drop as the arm goes over the top, so that the shoulders finish under the rim and the arm reaches it.
+      const tall = lerp(min(0.95, t[O.pel + 1]), 1.03, smooth(0, 0.3, k)); this.shift(0, lerp(tall, clamp(rim[1] - 0.88, 0.5, 1.03), smooth(0.66, 1, k)) - t[O.pel + 1], -0.06 * slam); for (const q of ['L', 'R']) { const o = O[`l${q}t`] + 1; t[o] = max(t[o], 0.105 - p.y); }
+      t[O.neck] += 0.04 * s * up; t[O.neck + 2] += -0.05 * up - 0.12 * cock + 0.12 * slam; turnXZ(t, O.sho, cos(wind), sin(wind)); if (!two) t[O.sho + 1] += 0.25 * s * up * (1 - 0.5 * cock);
+      const cx = t[O.pel] + t[O.neck] * 0.9, cy = t[O.pel + 1] + t[O.neck + 1] * 0.9, cz = t[O.pel + 2] + t[O.neck + 2] * 0.9, side = 0.205 * (W - 1);
+      // Keys: moment, where the ball is from the shoulders (out, up, ahead), which way the palm faces, which way the elbow points.
+      const K = KEYS[mill ? 'mill' : a.level >= 2 ? 'whirl' : two ? 'two' : 'one'], f = this.key(K, k, this.kf || (this.kf = [])), hit = smooth(0.8, 1, k), b = this.dk || (this.dk = [0, 0, 0]), from = 1 - smooth(0, 0.18, k), at = [cx + s * (f[0] + side * min(1, abs(f[0]) * 5)), cy + f[1], cz + f[2]], end = [rim[0], rim[1] + lerp(0.34, 0.05, smooth(0.86, 1, k)), rim[2]];
+      for (let i = 0; i < 3; i++) b[i] = lerp(lerp(at[i], end[i], hit), [ball.x, ball.y, ball.z][i], from); const B = { x: b[0], y: b[1], z: b[2] };
+      const hold = q => { const e = q === 'L' ? 1 : -1; this.grip(q, B, [-0.8 * e, f[4], f[5]], [0, 0, 0], 0.4, 0.8); set(t, `a${q}p`, e * f[6], f[7], f[8]); };
+      if (two) { hold('L'); hold('R'); return; }
+      this.grip(c, B, [s * f[3], f[4], f[5]], [0, 0, 0], 0.5, 0.85); set(t, `a${c}p`, s * f[6], f[7], f[8]);
+      // The other hand helps with the gather, then swings out and back for balance.
+      const help = 1 - smooth(...(a.level >= 2 ? [0.38, 0.5] : [0.2, 0.34]), k); if (help > 0.5) { this.grip(off, B, [s * 0.85, 0.15, 0.4], [0, 0, 0], 0.35, 0.7); set(t, `a${off}p`, -s, -0.6, -0.4); return; }
+      const r = smooth(0.3, 0.6, k); this.arm(off, [0.4 + 0.08 * r + side - 0.05 * slam, lerp(0.2, 0.34, r) - 0.3 * slam, lerp(0.34, 0.24, r) - 0.24 * slam], [0.75, -0.35, -0.75], [-0.7, -0.6, 0.2], [0, 0, 0], 0.42);
     }
+    // Smooth curve through keys: [moment, ...values].
+    key(K, k, out) { let i = 0; while (i < K.length - 2 && k > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], p = K[max(0, i - 1)], n = K[min(K.length - 1, i + 2)], d = b[0] - a[0], u = clamp((k - a[0]) / d, 0, 1), u2 = u * u, u3 = u2 * u; for (let j = 1; j < a.length; j++) { const m0 = i ? (b[j] - p[j]) / (b[0] - p[0]) * d : 0, m1 = n === b ? 0 : (n[j] - a[j]) / (n[0] - a[0]) * d; out[j - 1] = (2 * u3 - 3 * u2 + 1) * a[j] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[j] + (u3 - u2) * m1; } return out; }
     // A recorded swing on a bar, moved so that its hands are on the rim.
     hang(p, a, c, off) {
       const s = c === 'L' ? 1 : -1, t = this.tgt; if (p.t >= C.dunk.hang) { for (const q of ['L', 'R']) this.fingers(q, 0.3, 0.5); return; }
-      const r = this.toLocal(0, C.rim.y + 0.04, 0), L = hypot(r[0], r[2]) || 1, e = O.pel, one = a.level === 1; r[0] -= r[0] / L * C.rim.r; r[2] -= r[2] / L * C.rim.r; const at = u => [r[0] + (one ? 0 : u * 0.12), r[1], r[2] - 0.06];
+      const r = this.toLocal(0, C.rim.y - 0.115, 0), L = hypot(r[0], r[2]) || 1, e = O.pel, one = a.level === 1; r[0] -= r[0] / L * C.rim.r; r[2] -= r[2] / L * C.rim.r; const at = u => [r[0] + (one ? 0 : u * 0.12), r[1], r[2] - 0.06];
       const [l, m] = [O.aLt, O.aRt]; this.shift(r[0] - t[e] - (t[l] + t[m]) / 2, r[1] - t[e + 1] - (t[l + 1] + t[m + 1]) / 2, r[2] - 0.06 - t[e + 2] - (t[l + 2] + t[m + 2]) / 2);
-      for (const q of one ? [c] : ['L', 'R']) { const h = at(q === 'L' ? 1 : -1); set(t, `a${q}t`, h[0] - t[e], h[1] - t[e + 1], h[2] - t[e + 2]); set(t, `a${q}n`, 0, -0.7, 0.7); set(t, `a${q}d`, 0, 0.75, 0.8); this.fingers(q, 1.4, 0.1); this.uses[q] = 'rim'; }
+      for (const q of one ? [c] : ['L', 'R']) { const h = at(q === 'L' ? 1 : -1); set(t, `a${q}t`, h[0] - t[e], h[1] - t[e + 1], h[2] - t[e + 2]); set(t, `a${q}n`, 0, -0.25, 0.95); set(t, `a${q}d`, 0, 0.95, 0.25); set(t, `a${q}p`, q === 'L' ? 1 : -1, -0.2, 0.3); this.fingers(q, 1.4, 0.1); this.uses[q] = 'rim'; }
       if (one) this.arm(off, [0.52, 0.12, 0.1], [0.4, -0.5, -0.7], [-0.6, -0.6, 0.2], [0.4, -0.5, 0.3], 0.4);
     }
     // Lean in and stab at the ball.
@@ -267,7 +321,7 @@
       else if (kind === 1) { const b = 0.5 + 0.5 * sin(q * 7); for (const c of ['L', 'R']) this.arm(c, [0.43, 0.68 + 0.03 * b, 0.1], [1, 0.05, -0.1], [-0.6, 0, -0.8], [-0.4 - 0.1 * b, 0.8, 0], 1.5); t[O.neck + 2] -= 0.03; }
       else { this.arm('R', [0.24 + 0.05 * sin(q * 11), 0.62, 0.34], [0.8, -0.8, 0], [-0.3, 0, 0.9], [0.25 * sin(q * 11), 0.9, 0.1], 0.9); this.arm('L', [0.32, 0.02, 0.1], [1, 0, -0.7], [-1, 0, 0], [-0.5, -0.4, 0.3], 0.7); }
     }
-    frozen(p, a) { const k = smooth(0, 0.12, p.t) * (1 - smooth(a.time - 0.2, a.time, p.t)); for (const c of ['L', 'R']) this.arm(c, [0.3, 0.52 * k + 0.1, 0.32], [0.9, -0.5, -0.2], [-0.3, 0, -1], [-0.3, 0.7, 0], 0.4); }
+    frozen(p, a) { const k = smooth(0, 0.12, p.t) * (1 - smooth(a.time - 0.2, a.time, p.t)); for (const c of ['L', 'R']) this.arm(c, [0.3, 0.52 * k + 0.1, 0.32], [0.9, -0.5, -0.2], [-0.9, 0, -0.4], [0, 0, 0], 0.35); }
 
     // Jersey, chain and braids lag behind the body.
     cloth(dt, lx, lz, p) {

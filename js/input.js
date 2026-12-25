@@ -1,11 +1,12 @@
 // Keyboard, gamepad and touch, all reduced to the same few buttons.
 (function () {
   const SH = window.SH;
-  const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ShiftLeft: 'turbo', ShiftRight: 'turbo', Space: 'shoot', KeyJ: 'shoot', KeyK: 'trick', KeyE: 'trick', KeyL: 'gb', KeyQ: 'gb' };
+  const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ShiftLeft: 'turbo', ShiftRight: 'turbo', Space: 'shoot', KeyJ: 'shoot', KeyK: 'trick', KeyE: 'trick', KeyL: 'gb', KeyQ: 'gb', KeyZ: 'trick', KeyX: 'shoot', KeyC: 'gb' };
+  // With the right hand on the arrows, the left hand has Shift, Z, X and C. With the left hand on WASD, the right hand has J, K and L.
   class Input {
     constructor() {
-      this.down = {}; this.tap = {}; this.pad = {}; this.touch = { x: 0, y: 0 }; this.menu = () => {}; this.playing = false; this.kind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
-      addEventListener('keydown', e => { const k = KEYS[e.code]; if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) this.menu('pause'); return; } if (e.code === 'KeyM' && !e.repeat) this.menu('mute'); if (!this.playing || !k) return; e.preventDefault(); this.kind = 'keys'; if (!e.repeat) { this.down[k] = true; this.tap[k] = true; } });
+      this.down = {}; this.tap = {}; this.pad = {}; this.touch = { x: 0, y: 0 }; this.menu = () => {}; this.playing = false; this.kind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'; this.arrows = true;
+      addEventListener('keydown', e => { const k = KEYS[e.code]; if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) this.menu('pause'); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyM' && !e.repeat) this.menu('mute'); if (!this.playing && /^Arrow|^Enter$/.test(e.code) && this.menu(e.code)) e.preventDefault(); if (!this.playing || !k) return; e.preventDefault(); this.kind = 'keys'; if (/up|down|left|right/.test(k)) this.arrows = e.code.startsWith('Arrow'); if (!e.repeat) { this.down[k] = true; this.tap[k] = true; } });
       addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) this.down[k] = false; }); addEventListener('blur', () => { this.down = {}; this.menu('blur'); });
     }
     bind(root) { // on-screen stick and buttons

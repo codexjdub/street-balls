@@ -39,3 +39,12 @@ test('feet that are down stay put, and limbs do not jump, through a whole game',
   }));
   assert.ok(n.slide / n.down < 0.08, `planted feet slide ${(n.slide / n.down).toFixed(2)} m/s`); assert.ok(n.jumps / n.frames < 0.006, `${n.jumps} jumps in ${n.frames} frames`);
 });
+test('hands bend like real wrists, never whip round, and hold the ball they carry', () => {
+  const y = m => new T.Vector3().setFromMatrixColumn(m, 1).normalize(), z = m => new T.Vector3().setFromMatrixColumn(m, 2).normalize(), last = [{}, {}], g = game(21), deg = 180 / Math.PI, n = { frames: 0, bent: 0, held: 0 }; let turn = 0, gap = 0;
+  g.play(100, (a, i, p, swap) => {
+    if (swap) last[i] = {}; const F = a.body.frames;
+    for (const q of ['L', 'R']) { const h = F[R.B['hand' + q]], now = [y(h), z(h)], o = last[i][q]; last[i][q] = now; n.frames++; if (now[0].angleTo(y(F[R.B['fore' + q]])) * deg > 70) n.bent++; if (o && !swap) turn = Math.max(turn, now[0].angleTo(o[0]) * deg, now[1].angleTo(o[1]) * deg); }
+    if (a.gripped && p.t > 0.2) { const h = F[R.B['hand' + (p.hand > 0 ? 'L' : 'R')]]; n.held++; gap = Math.max(gap, new T.Vector3().setFromMatrixPosition(h).applyMatrix4(a.world).distanceTo(a.held)); }
+  });
+  assert.ok(n.bent / n.frames < 0.005, `${n.bent} bent wrists in ${n.frames}`); assert.ok(turn < 35, `a hand turned ${turn.toFixed(0)} degrees in one frame`); assert.ok(n.held > 50 && gap < 0.25, `the ball was ${gap.toFixed(2)} m from the wrist over ${n.held} frames`);
+});

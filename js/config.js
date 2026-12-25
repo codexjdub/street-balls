@@ -20,7 +20,7 @@
       contestRange: 1.9, contest: 0.26, contestAir: 0.4, moving: 0.07, gamebreaker: 0.3,
     },
     layup: { range: 2.7, time: 0.5, height: 0.62, base: 0.86, contest: 0.36 },
-    dunk: { range: 2, turboRange: 3.875, gbRange: 6.5, height: 1.666, miss: 0.04, missPerLevel: 0.08, block: 0.403, poster: 0.55, crowded: 0.3, hang: 0.5 },
+    dunk: { range: 2, turboRange: 3.875, gbRange: 6.5, height: 1.666, miss: 0.04, missPerLevel: 0.08, block: 0.403, poster: 0.77, crowded: 0.3, hang: 0.5 },
     jump: { v: 4.0, reach: 2.45 },
 
     steal: { time: 0.46, hitAt: 0.12, range: 1.3, chance: 0.26, idle: 0.1, turbo: 0.14 },
@@ -30,6 +30,7 @@
     meter: { trick: 0.03, fresh: 1.5, ankles: 0.15, steal: 0.12, block: 0.15, dunk: 0.08, dunkLevel: 0.06, poster: 0.1, two: 0.1, basket: 0.05, lose: 0.08 },
     gamebreaker: { time: 12, bonus: 1, penalty: 1 },
 
+    show: { slow: 1.35, impact: 1.8, near: 1.1 }, // big plays: slow motion, hit-stop and shake; how close the camera stays
     phase: { check: 0.85, scored: 2.125, swap: 1.7425 },
   };
   if (typeof module !== 'undefined') module.exports = SH.config;

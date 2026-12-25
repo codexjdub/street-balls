@@ -5,6 +5,8 @@
   const TRICK = { cross: 'Crossover', behind: 'Behind the back', legs: 'Between the legs', spin: 'Spin move', stepback: 'Step back', dome: 'Off the dome' };
   const DUNK = ['Dunk', 'Windmill', '360', '360 for the block'], HOT = { cloud: '#121016', cloud2: '#121016', deep: '#7a1020', halo: '#ffffff', ink: '#121016', fill: ['#fff3b0', '#ffb021', '#e2283a'] }, COOL = { cloud: '#121016', cloud2: '#121016', deep: '#10264d', halo: '#ffffff', ink: '#121016', fill: ['#ffffff', '#7fd4e8', '#2a62c4'] };
 
+  const TEACH = { arrows: '[X] shoot   [Z] trick   [Shift] turbo', keys: '[J] shoot   [K] trick   [Shift] turbo' }; // shown until both have been tried
+
   // A spray-can stroke with overspray and drips, filling the canvas.
   function spray(c, w, h, color, { drips = 2, thick = 0.62 } = {}) {
     const { rnd, rand } = P(), d = 2; c.width = w * d; c.height = h * d; const x = c.getContext('2d'); x.scale(d, d); const t = h * thick, y0 = t * 0.62, x0 = t * 0.42, x1 = w - t * 0.42; x.strokeStyle = x.fillStyle = color; x.lineCap = x.lineJoin = 'round';
@@ -29,16 +31,17 @@
     wipeArt(color) { const c = P().canvas(1520, 900), x = c.getContext('2d'), { rand } = P(); x.strokeStyle = x.fillStyle = color; x.lineCap = 'round'; for (let i = 0; i < 46; i++) { const y = i / 45 * 900; x.globalAlpha = 0.95; x.lineWidth = rand(34, 60); x.beginPath(); x.moveTo(rand(40, 260), y); x.bezierCurveTo(500, y + rand(-20, 20), 1000, y + rand(-20, 20), rand(1240, 1480), y + rand(-10, 10)); x.stroke(); } for (let i = 0; i < 900; i++) { x.globalAlpha = Math.random() * 0.8; x.beginPath(); const e = Math.random() < 0.5; x.arc(e ? rand(0, 260) : rand(1260, 1520), rand(0, 900), rand(1, 7), 0, 7); x.fill(); } return c; }
 
     begin(game, human) {
-      this.game = game; this.me = human; this.shown = [-1, -1]; this.el.calls.textContent = ''; this.el.big.textContent = ''; this.fill = -1; this.el.shot.className = '';
+      this.game = game; this.me = human; this.shown = [-1, -1]; this.el.calls.textContent = ''; this.el.big.textContent = ''; this.fill = -1; this.el.shot.className = ''; this.teach = this.taught ? 0 : 12; this.used = {};
       this.el.plates.forEach((d, k) => { const p = game.p[k ? 1 - human : human]; d.dataset.i = p.i; d.querySelector('.name').textContent = p.stats.name; spray(d.querySelector('canvas'), 340, 140, COLOR[p.id], { thick: 0.56 }); });
     }
     call(text, small, hot) { const d = document.createElement('div'); d.textContent = text; if (hot) d.className = 'hot'; if (small) { const s = document.createElement('small'); s.textContent = small; d.append(s); } this.el.calls.prepend(d); while (this.el.calls.children.length > 3) this.el.calls.lastChild.remove(); d.addEventListener('animationend', () => d.remove()); }
     slam(key) { const src = this.words[key], c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); this.el.big.replaceChildren(c); c.addEventListener('animationend', () => c.remove()); }
-    tip(text, nag) { const t = this.el.tip; if (text && text !== this.said) { this.said = text; t.replaceChildren(...text.split(/(\[.\])/).map(s => { if (!/^\[.\]$/.test(s)) return s; const k = document.createElement('kbd'); k.textContent = s[1]; return k; })); } t.classList.toggle('on', !!text); if (nag) { t.classList.remove('nag'); void t.offsetWidth; t.classList.add('nag'); } }
+    tip(text, nag, teach) { const t = this.el.tip; if (text) t.classList.toggle('teach', !!teach); if (text && text !== this.said) { this.said = text; t.replaceChildren(...text.split(/(\[\w+\])/).map(s => { if (!/^\[\w+\]$/.test(s)) return s; const k = document.createElement('kbd'); k.textContent = s.slice(1, -1); return k; })); } t.classList.toggle('on', !!text); if (nag) { t.classList.remove('nag'); void t.offsetWidth; t.classList.add('nag'); } }
     wipe(id) { const w = this.el.wipe, a = this.wipes[id]; w.width = a.width; w.height = a.height; w.getContext('2d').drawImage(a, 0, 0); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); }
 
     on(e) {
       const g = this.game, me = e.who === this.me, name = e.who >= 0 ? g.p[e.who].stats.name : '', plus = n => `+${n.toLocaleString('en-US')} style`;
+      if (me && (e.type === 'trick' || e.type === 'gather' || e.type === 'dunkStart')) { this.used[e.type === 'trick' ? 'trick' : 'shot'] = true; if (this.used.trick && this.used.shot) { this.taught = true; this.teach = 0; } }
       if (e.type === 'trick' && me) this.call(TRICK[e.kind], e.combo > 1 ? `${plus(e.pts)}  x${e.combo}` : plus(e.pts), e.kind === 'dome');
       if (e.type === 'ankles') { if (e.hard) this.slam('ankles'); this.call(me ? (e.hard ? 'On skates!' : 'Ankle breaker!') : 'Shook you!', me ? plus(e.pts) : '', true); }
       if (e.type === 'steal') this.call(me ? 'Picked it!' : `${name} stole it`, me ? plus(e.pts) : ''); if (e.type === 'block') { this.slam('block'); if (me) this.call('Get that out of here', plus(e.pts)); }
@@ -52,7 +55,7 @@
       E.plates.forEach((d, k) => { const p = g.p[+d.dataset.i]; if (this.shown[k] !== p.score) { const s = d.querySelector('.score'); s.textContent = p.score; if (this.shown[k] >= 0) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); } this.shown[k] = p.score; } d.classList.toggle('has', g.ball.mode === 'held' && g.ball.owner === p.i); d.querySelector('.mini b').style.transform = `scaleX(${p.gb ? p.gbT / C.gamebreaker.time : p.meter})`; });
       const f = me.gb ? me.gbT / C.gamebreaker.time : me.meter; if (Math.abs(f - this.fill) > 0.004) { this.fill = f; const x = E.bar.getContext('2d'); x.clearRect(0, 0, 960, 160); x.drawImage(this.barBack, 0, 0); x.save(); x.beginPath(); x.rect(0, 0, 40 + 880 * f, 160); x.clip(); x.globalAlpha = f > 0.01 ? 1 : 0; x.drawImage(this.barFill, 0, 7); x.restore(); }
       const full = me.meter >= 1 && !me.gb; E.meter.classList.toggle('full', full || me.gb); document.body.classList.toggle('full', full); E.turbo.firstElementChild.style.transform = `scaleX(${me.turbo})`; E.turbo.classList.toggle('low', !!me.spent); E.fx.classList.toggle('gb', g.p.some(p => p.gb));
-      if (g.needClear && g.ball.owner === this.me && g.phase === 'live') this.tip('Take it back past the arc'); else if (full && g.has(me)) this.tip({ keys: 'Press [L] to break the game', pad: 'Press [Y] to break the game', touch: 'Tap Break to break the game' }[inputKind]); else this.tip('');
+      if (g.needClear && g.ball.owner === this.me && g.phase === 'live') this.tip('Take it back past the arc'); else if (full && g.has(me)) this.tip({ arrows: 'Press [C] to break the game', keys: 'Press [L] to break the game', pad: 'Press [Y] to break the game', touch: 'Tap Break to break the game' }[inputKind]); else if (g.time < this.teach && g.phase !== 'scored' && TEACH[inputKind]) this.tip(TEACH[inputKind], false, true); else this.tip('');
       const S = E.shot; if (me.state === 'shoot') { if (!this.aiming) { S.className = 'on'; this.aiming = true; } const [x, y] = stage.head(this.me), t = me.act.let === null ? me.t : me.act.let; S.style.transform = `translate(${clamp(x + 52, 0, innerWidth - 30)}px,${clamp(y, 60, innerHeight - 60)}px)`; S.lastElementChild.style.transform = `scaleY(${Math.min(1, t / C.shot.latest)})`; } else this.aiming = false;
     }
     result(game, human) {

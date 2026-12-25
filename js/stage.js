@@ -44,7 +44,8 @@
     keep() { const g = this.game, b = g.ball; this.before = { p: g.p.map(p => [p.x, p.y, p.z, p.face, p.spin]), b: [b.x, b.y, b.z] }; }
     snap() { this.before = null; this.cut = true; this.anim.forEach(a => a.snap()); this.off.set(0, 0, 0); }
     podium() { this.mode = 'podium'; this.snap(); } // winner up front, loser behind
-    slowmo(to, secs) { this.slowTo = to; this.slow = secs; }
+    slowmo(to, secs) { this.slowTo = this.ease(to); this.slow = secs * C.show.slow; }
+    ease(to) { return Math.max(0.12, 1 - (1 - to) * C.show.slow); }
 
     on(e) {
       const g = this.game, p = e.who >= 0 ? g.p[e.who] : null, dust = [0.72, 0.66, 0.58];
@@ -53,9 +54,9 @@
       if (e.type === 'ankles') { this.kick = 5; this.slowmo(e.hard ? 0.4 : 0.6, e.hard ? 0.55 : 0.3); for (let i = 0; i < 10; i++) this.dust.add(g.other(p).x, 0.08, g.other(p).z, (Math.random() - 0.5) * 2, 0.4, (Math.random() - 0.5) * 2, 0.4, 0.9, dust); this.cheer(e.hard ? 'shock' : 'up', 2.2); }
       if (e.type === 'dunkStart') { this.air = this.airSide(p, g.other(p), e.who); this.mode = this.human < 0 ? this.mode : 'air'; }
       if (e.type === 'contact') { this.shake = 0.5; this.slowmo(0.3, 0.45); }
-      if (e.type === 'block') { this.stop = 0.06; this.shake = 0.45; this.kick = 4; this.burst(e.x, e.y, e.z, 14, [1, 0.95, 0.8]); this.cheer('shock', 2); }
+      if (e.type === 'block') { this.stop = 0.06 * C.show.impact; this.shake = 0.45; this.kick = 4; this.burst(e.x, e.y, e.z, 14, [1, 0.95, 0.8]); this.cheer('shock', 2); }
       if (e.type === 'steal') { this.kick = 3; this.cheer('up', 1.2); }
-      if (e.type === 'score') { g.scorer = this.view.scorer = e.who; this.W.net.kick(e.kind === 'dunk' ? 9 : 5); this.cheer('up', 3); if (e.kind === 'dunk') { this.stop = 0.07; this.shake = 0.7 + 0.25 * (e.level || 0); this.rimV = 5; this.slowmo(0.45, 0.35); this.burst(0, 3, 0, 20, [1, 0.8, 0.5]); } if (e.gb) this.burst(0, 3, 0, 90, [1, 0.62, 0.12]); }
+      if (e.type === 'score') { g.scorer = this.view.scorer = e.who; this.W.net.kick(e.kind === 'dunk' ? 9 : 5); this.cheer('up', 3); if (e.kind === 'dunk') { this.stop = 0.07 * C.show.impact; this.shake = 0.7 + 0.25 * (e.level || 0); this.rimV = 5; this.slowmo(0.45, 0.35); this.burst(0, 3, 0, 20, [1, 0.8, 0.5]); } if (e.gb) this.burst(0, 3, 0, 90, [1, 0.62, 0.12]); }
       if (e.type === 'rim') { this.rimV += e.v * 0.25; this.W.net.kick(1); }
       if (e.type === 'gamebreaker') { this.kick = 4; this.slowmo(0.35, 0.5); this.burst(p.x, 1.1, p.z, 70, [1, 0.62, 0.12]); this.cheer('up', 3); }
       if (e.type === 'fence') this.shake = Math.max(this.shake, 0.08); if (e.type === 'swap') { this.mode = this.human < 0 ? this.mode : 'play'; this.snap(); }
@@ -69,7 +70,7 @@
     burst(x, y, z, n, c) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, u = Math.random() * 2 - 1, s = 1.5 + Math.random() * 4, r = Math.sqrt(1 - u * u); this.sparks.add(x, y, z, Math.cos(a) * r * s, u * s + 1, Math.sin(a) * r * s, 0.07 + Math.random() * 0.09, 0.4 + Math.random() * 0.6, c); } }
 
     // Speed of game time for this frame, from hit-stops and slow motion.
-    pace(dt) { if (this.stop > 0) { this.stop -= dt; return 0; } this.slow = Math.max(0, this.slow - dt); let to = this.slow > 0 ? this.slowTo : 1; const p = this.mode === 'air' && this.game.p[this.air.who]; if (p && p.state === 'dunk' && p.t / p.act.time > 0.3) to = Math.min(to, this.air.who === this.human ? 0.5 : 0.62); this.timeScale += (to - this.timeScale) * damp(to < this.timeScale ? 22 : 7, dt); return this.timeScale; }
+    pace(dt) { if (this.stop > 0) { this.stop -= dt; return 0; } this.slow = Math.max(0, this.slow - dt); let to = this.slow > 0 ? this.slowTo : 1; const p = this.mode === 'air' && this.game.p[this.air.who]; if (p && p.state === 'dunk' && p.t / p.act.time > 0.3) to = Math.min(to, this.ease(this.air.who === this.human ? 0.5 : 0.62)); this.timeScale += (to - this.timeScale) * damp(to < this.timeScale ? 22 : 7, dt); return this.timeScale; }
 
     // k: how far we are between the last two rule steps.
     render(dt, k, gdt) {
@@ -100,13 +101,13 @@
     camera(dt, g) {
       const b = g.ball, own = b.mode === 'held' ? g.p[b.owner] : null, oth = own && g.other(own), cam = this.cam, tall = cam.aspect < 1, t = this.tmp, l = this.tmp2; let fov = 40, rate = 5;
       t.set(own ? lerp(own.x, oth.x, 0.15) : clamp(b.x, -7, 7), 0, own ? lerp(own.z, oth.z, 0.25) : clamp(b.z, 0, 10)); this.focus.lerp(t, this.cut ? 1 : damp(own ? 6 : 2.6, dt)); const f = this.focus, near = smooth(6, 1, f.z);
-      const play = t.set(f.x * 0.93, lerp(2.5, 2.35, near), f.z + (tall ? 7 : 5)), aim = l.set(f.x * 0.72, lerp(1.35, 1.85, near), f.z - 3.4); { const dx = aim.x - play.x, dz = aim.z - play.z, n = Math.hypot(dx, dz); this.fwd.x = dx / n; this.fwd.z = dz / n; }
+      const play = t.set(f.x * 0.93, lerp(2.5, 2.35, near), f.z + (tall ? 7 : 5) / C.show.near), aim = l.set(f.x * 0.72, lerp(1.35, 1.85, near) - Math.max(0, C.show.near - 1) * 3.4, f.z - 3.4); { const dx = aim.x - play.x, dz = aim.z - play.z, n = Math.hypot(dx, dz); this.fwd.x = dx / n; this.fwd.z = dz / n; }
       if (this.mode === 'menu') { const w = Math.sin(this.time * 0.13); play.set(w * 4.6 + f.x * 0.4, 1.35, f.z + 4.9); aim.set(f.x, 1.35, f.z - 1); fov = 38; rate = 1.6; }
       else if (this.mode === 'air') { const a = this.air, p = g.p[a.who], k = p.state === 'dunk' ? p.t / p.act.time : 1; play.set(a.side * 1.75 + p.x * 0.25, lerp(1.4, 0.95, k), a.z); aim.set(lerp(p.x, 0, 0.4 * k), Math.max(lerp(1.35, 1.9, k), 1.3 + p.y * 0.95), lerp(p.z, 0, 0.6)); fov = 47; rate = 9; if (p.state !== 'dunk' && p.state !== 'hang' && g.phase !== 'scored') this.mode = 'play'; }
       if (this.mode !== 'menu' && g.phase === 'scored' && g.scorer !== undefined && g.phaseT > (this.mode === 'air' ? 1.05 : 0.75)) { const p = g.p[g.scorer], d = g.other(p), s = d.z > p.z - 0.4 && Math.abs(d.x - p.x) < 2.5 && d.x > p.x ? -1.5 : 1.5; play.set(p.x + s, 1.35, p.z + (tall ? 5 : 3.9)); aim.set(p.x, 1.5, p.z); fov = 38; rate = 5; }
       if (this.mode !== 'menu' && g.phase === 'over') { const p = g.p[g.winner]; play.set(p.x + (this.mode === 'podium' ? 0 : this.pos.x < p.x ? -1.3 : 1.3) + Math.sin(this.time * 0.3) * 0.6, 1.3, p.z + (tall ? 5.2 : 4)); aim.set(p.x + 0.2, tall ? 0.75 : 1.25, p.z); fov = 36; rate = 2.5; }
       const k = this.cut ? 1 : damp(rate, dt); this.pos.lerp(play, k); this.look.lerp(aim, k); this.kick *= Math.exp(-5 * dt); this.shake *= Math.exp(-6 * dt); if (tall) fov += 14; this.fov += (fov - this.fov) * k;
-      const s = this.shake * 0.11, q = this.time * 47; cam.position.set(this.pos.x + Math.sin(q) * s, Math.max(0.3, this.pos.y + Math.sin(q * 1.3 + 1) * s), this.pos.z + Math.sin(q * 0.8 + 2) * s); cam.up.set(this.mode === 'air' ? 0.05 * this.air.side : 0, 1, 0); cam.lookAt(this.look); cam.fov = this.fov - this.kick;
+      const s = this.shake * 0.11 * C.show.impact, q = this.time * 47; cam.position.set(this.pos.x + Math.sin(q) * s, Math.max(0.3, this.pos.y + Math.sin(q * 1.3 + 1) * s), this.pos.z + Math.sin(q * 0.8 + 2) * s); cam.up.set(this.mode === 'air' ? 0.05 * this.air.side : 0, 1, 0); cam.lookAt(this.look); cam.fov = this.fov - this.kick * C.show.impact;
       if ((this.mode === 'menu' || this.mode === 'podium') && !tall) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight); else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix();
     }
     // Screen position of a player's head, for the shot meter.

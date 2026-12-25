@@ -48,13 +48,26 @@
   const aim = (m, o, dir, hint) => { const y = v().copy(dir).normalize(), z = flat(v().copy(hint), y); if (z.lengthSq() < 1e-8) z.set(y.y, y.z, y.x), flat(z, y); z.normalize(); return m.makeBasis(cross(y, z), y, z).setPosition(o); };
   const basis = (m, x, y, z, o) => m.makeBasis(x, y, z).setPosition(o);
 
+  // The chest: which way is up, across and ahead of it.
+  function torso(p) {
+    const pel = get(p, 'pel'), up = get(p, 'neck').normalize(), shoDir = get(p, 'sho').normalize(), sh = flat(v().copy(shoDir), up).normalize(), fw = cross(sh, up).normalize();
+    return { pel, up, shoDir, sh, fw, at: (t, f = 0, s = 0) => v().copy(pel).addScaledVector(up, t * LEN.neck).addScaledVector(fw, f).addScaledVector(sh, s) };
+  }
+  // One arm: shoulder, elbow and wrist, and the directions of its two bones.
+  function limb(p, i, W, { pel, up, shoDir, at }) {
+    const L = LEN, s = i ? -1 : 1, c = i ? 'R' : 'L', to = get(p, 'a' + c + 't').add(pel), sj = at(0.9, -0.005).addScaledVector(shoDir, s * 0.205 * W), lift = max(0, min(1, (to.y - sj.y) / 0.5));
+    sj.addScaledVector(up, 0.06 * lift).addScaledVector(shoDir, -s * 0.03 * lift); // the shoulder rides up as the arm goes overhead
+    const pole = get(p, 'a' + c + 'p'), d = v().copy(to).sub(sj); let len = d.length(); const reach = (L.arm + L.fore) * 0.995; if (len > reach) { d.multiplyScalar(reach / len); len = reach; } if (len < 0.12) { d.multiplyScalar(0.12 / (len || 1)); len = d.length() || 0.12; }
+    const u = v().copy(d).normalize(), x = (L.arm * L.arm - L.fore * L.fore + len * len) / (2 * len), h = sqrt(max(0, L.arm * L.arm - x * x)), po = flat(v().copy(pole), u).normalize();
+    const mid = v().copy(sj).addScaledVector(u, x).addScaledVector(po, h), end = v().copy(sj).add(d); return { sj, mid, end, u, po, ua: v().copy(mid).sub(sj).normalize(), fa: v().copy(end).sub(mid).normalize() };
+  }
+  // For the animator: the forearm's direction, and the way the palm faces when the forearm is not turned (thumb up when the elbow is bent in front).
+  function forearm(p, i, W, out) { np = 0; const a = limb(p, i, W, torso(p)), n = cross(a.po, a.u).multiplyScalar(i ? -1 : 1).normalize(); flat(n, a.fa).normalize(); out[0] = a.fa.x; out[1] = a.fa.y; out[2] = a.fa.z; out[3] = n.x; out[4] = n.y; out[5] = n.z; return out; }
+
   // rig: { W build width }. out: array of Matrix4, one per bone. extra: { hem, tail }
   function solve(p, rig, out, extra) {
-    np = 0; const W = rig.W || 1, L = LEN;
-    const pel = get(p, 'pel'), nk = get(p, 'neck'), up = v().copy(nk).normalize(), neck = v().copy(up).multiplyScalar(L.neck).add(pel);
-    const shoDir = get(p, 'sho').normalize(), sh = flat(v().copy(shoDir), up).normalize(), fw = cross(sh, up).normalize();
+    np = 0; const W = rig.W || 1, L = LEN, body = torso(p), { pel, up, shoDir, sh, fw, at } = body, neck = v().copy(up).multiplyScalar(L.neck).add(pel);
     const hip = get(p, 'hip').normalize(), hup = flat(v(0, 1, 0).add(up), hip).normalize(), hf = cross(hip, hup).normalize();
-    const at = (t, f = 0, s = 0) => v().copy(pel).addScaledVector(up, t * L.neck).addScaledVector(fw, f).addScaledVector(sh, s);
     basis(out[B.hips], hip, hup, hf, pel);
     const ms = mixv(hip, sh, 0.5).normalize(), mu = flat(mixv(hup, up, 0.6), ms).normalize(); basis(out[B.spine], ms, mu, cross(ms, mu), at(0.25));
     basis(out[B.chest], sh, up, fw, at(0.6));
@@ -65,14 +78,8 @@
     const joints = out.joints || (out.joints = {}); joints.head = (joints.head || new T.Vector3()).copy(hc);
 
     for (let i = 0; i < 2; i++) {
-      const s = i ? -1 : 1, c = i ? 'R' : 'L';
-      // The shoulder rides up as the arm goes overhead.
-      const to = get(p, 'a' + c + 't').add(pel), sj = at(0.9, -0.005).addScaledVector(shoDir, s * 0.205 * W), lift = max(0, min(1, (to.y - sj.y) / 0.5));
-      sj.addScaledVector(up, 0.06 * lift).addScaledVector(shoDir, -s * 0.03 * lift);
+      const s = i ? -1 : 1, c = i ? 'R' : 'L', { sj, mid, end, po, ua, fa } = limb(p, i, W, body), inner = v().copy(po).multiplyScalar(-1);
       const root0 = at(0.97, -0.01, s * 0.045); aim(out[B['clav' + c]], root0, v().copy(sj).sub(root0), fw);
-      const pole = get(p, 'a' + c + 'p'), d = v().copy(to).sub(sj); let len = d.length(); const reach = (L.arm + L.fore) * 0.995; if (len > reach) { d.multiplyScalar(reach / len); len = reach; } if (len < 0.12) { d.multiplyScalar(0.12 / (len || 1)); len = d.length() || 0.12; }
-      const u = v().copy(d).normalize(), x = (L.arm * L.arm - L.fore * L.fore + len * len) / (2 * len), h = sqrt(max(0, L.arm * L.arm - x * x)), po = flat(v().copy(pole), u).normalize();
-      const mid = v().copy(sj).addScaledVector(u, x).addScaledVector(po, h), end = v().copy(sj).add(d), ua = v().copy(mid).sub(sj).normalize(), fa = v().copy(end).sub(mid).normalize(), inner = v().copy(po).multiplyScalar(-1);
       aim(out[B['arm' + c]], sj, ua, inner);
       const dir = get(p, 'a' + c + 'd'), dl = dir.length(), hdir = v().copy(fa).multiplyScalar(max(0, 1 - dl)).add(dir).normalize(), palm = flat(get(p, 'a' + c + 'n'), hdir).normalize();
       // Share the wrist's twist along the forearm so the skin does not wring.
@@ -109,6 +116,6 @@
     return out;
   }
   const frames = () => Array.from({ length: BONES.length }, () => new T.Matrix4());
-  SH.rig = { HAND, FIELDS, OFF, SIZE, BONES, B, LEN, BIND, pose, solve, frames };
+  SH.rig = { HAND, FIELDS, OFF, SIZE, BONES, B, LEN, BIND, pose, solve, forearm, frames };
   if (typeof module !== 'undefined') module.exports = SH.rig;
 })(typeof window !== 'undefined' ? window : globalThis);

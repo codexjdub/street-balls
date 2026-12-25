@@ -26,6 +26,10 @@
     $('#play').addEventListener('click', () => { sound.start(); sound.spray(0.5); start(); }); $('#pauseBtn').addEventListener('click', () => pause(true)); for (const b of document.querySelectorAll('[data-act]')) b.addEventListener('click', () => { sound.start(); sound.click(); acts[b.dataset.act](); });
     addEventListener('pointerdown', () => sound.start(), { once: true }); addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
     input.menu = a => {
+      if (a.startsWith('Arrow') || a === 'Enter') { // arrows walk the menu: up and down between rows, left and right along one
+        const s = screens.map(n => $('#' + n)).find(n => !n.hidden), on = document.activeElement; if (!s) return false; const radio = on && on.type === 'radio' && s.contains(on); if (a === 'Enter') { if (radio) s.querySelector('.go').click(); return radio; } if (radio && (a === 'ArrowLeft' || a === 'ArrowRight')) return false;
+        const stops = [...s.querySelectorAll('input,button')].filter(e => e.type !== 'radio' || e.checked), i = stops.findIndex(e => e === on || (radio && e.name === on.name)), d = a === 'ArrowDown' || a === 'ArrowRight' ? 1 : -1; if (stops.length < 2) return false; stops[i < 0 ? 0 : (i + d + stops.length) % stops.length].focus(); return true;
+      }
       if (a === 'blur') return pause(true); if (a === 'mute') return acts.sound(); if (a === 'pause') { if (!$('#help').hidden) return acts.back(); return pause(mode === 'play'); }
       const s = screens.map(n => $('#' + n)).find(n => !n.hidden); if (!s) return; const all = [...s.querySelectorAll('input,button')], i = all.indexOf(document.activeElement); if (a === 'ok') { const e = document.activeElement; if (e && e.click) e.click(); } else all[(i + (a === 'next' ? 1 : -1) + all.length) % all.length].focus();
     };
@@ -42,7 +46,7 @@
   function frame(now) {
     requestAnimationFrame(frame); const raw = now - last; last = now; const dt = Math.min(0.1, raw / 1000); input.poll(); if (mode === 'pause') return;
     const pace = stage.pace(dt), gdt = dt * pace; acc += gdt; let n = 0; while (acc >= STEP && n++ < 8) { step(); acc -= STEP; } if (n > 7) acc = 0;
-    stage.render(dt, acc / STEP, gdt); if (human >= 0 && mode === 'play') { hud.update(stage, input.kind); $('#touch').hidden = input.kind !== 'touch'; } if (!Q.has('fixed') && raw < 1500) stage.tune(raw);
+    stage.render(dt, acc / STEP, gdt); if (human >= 0 && mode === 'play') { hud.update(stage, input.kind === 'keys' && input.arrows ? 'arrows' : input.kind); $('#touch').hidden = input.kind !== 'touch'; } if (!Q.has('fixed') && raw < 1500) stage.tune(raw);
   }
 
   async function boot() {
