@@ -32,13 +32,14 @@ Pick Tempo (quick) or Brick (strong), one of three opponents, and a game to 11 o
 | `js/config.js` | Every number that tunes the feel of the game |
 | `js/game.js` | The rules. No graphics, so it also runs in Node |
 | `js/ai.js` | The computer opponent |
-| `js/rig.js`, `js/animate.js`, `js/characters.js` | Skeleton, movement and drawing of the players and crowd |
+| `js/rig.js`, `js/characters.js` | Skeleton and drawing of the players and crowd |
+| `js/motion.js`, `js/animate.js` | Picks the recorded movement that fits the moment and fits it to the ball, the court and the other player |
 | `js/world.js`, `js/stage.js` | The court, cameras, slow motion and effects |
 | `js/hud.js`, `js/audio.js`, `js/input.js`, `js/main.js` | Scoreboard, sound, controls, menus |
-| `tools/` | The sculptor that makes the characters |
-| `assets/models/` | What the sculptor writes. Do not edit by hand |
+| `tools/` | The sculptor that makes the characters, and the converter for the recorded movement |
+| `assets/models/`, `assets/motion.js` | What the tools write. Do not edit by hand |
 
-Run the rules tests (Node 20 or newer):
+Run the tests of the rules and the movement (Node 20 or newer):
 
 ```bash
 node --test
@@ -50,8 +51,16 @@ Rebuild the characters after changing `tools/`. Takes about 15 seconds; add `tem
 node tools/bake.js
 ```
 
+Rebuild the movement after changing `tools/motion-clips.js`, which lists the recordings used. The recordings themselves are not in this repository: get them as `.bvh` files, for example from [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), and point the tool at their folder:
+
+```bash
+node tools/motion.js path/to/cmu-mocap/data
+```
+
 Handy while testing: `index.html?play&auto=legend` lets the computer play your side, and `&seed=5` repeats the same game.
 
 ## Credits
 
-Characters, court, art and sound are original and made in code. Graphics use [three.js](https://threejs.org) (MIT). Fonts are Sedgwick Ave Display, Bowlby One and Barlow Condensed (SIL Open Font License). Licence texts sit next to each file.
+Characters, court, art and sound are original and made in code. Most of the players' movement comes from recordings of real people: the data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.
+
+Graphics use [three.js](https://threejs.org) (MIT). Fonts are Sedgwick Ave Display, Bowlby One and Barlow Condensed (SIL Open Font License). Licence texts sit next to each file.

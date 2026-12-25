@@ -6,10 +6,12 @@
   const T = root.THREE || require('../vendor/three.min.js');
   const { max, min, sqrt, cos, sin, abs } = Math;
 
-  const FIELDS = ['pel', 'neck', 'sho', 'hip', 'hd', 'hu', 'aLt', 'aLp', 'aLn', 'aLd', 'aRt', 'aRp', 'aRn', 'aRd', 'lLt', 'lLp', 'lLd', 'lRt', 'lRp', 'lRd', 'curl'];
+  const FIELDS = ['pel', 'neck', 'sho', 'hip', 'hd', 'hu', 'aLt', 'aLp', 'aLn', 'aLd', 'aRt', 'aRp', 'aRn', 'aRd', 'lLt', 'lLp', 'lLd', 'lRt', 'lRp', 'lRd', 'curl', 'spr'];
   const OFF = {}; FIELDS.forEach((f, i) => OFF[f] = i * 3);
   const SIZE = FIELDS.length * 3;
-  const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'fingL', 'clavR', 'armR', 'foreR', 'handR', 'fingR', 'thighL', 'calfL', 'footL', 'cuffL', 'thighR', 'calfR', 'footR', 'cuffR', 'hem', 'tail1', 'tail2', 'tail3', 'chain'];
+  const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'wristL', 'clavR', 'armR', 'foreR', 'handR', 'wristR', 'thighL', 'calfL', 'footL', 'cuffL', 'thighR', 'calfR', 'footR', 'cuffR', 'hem', 'tail1', 'tail2', 'tail3', 'chain'];
+  // Index, middle, ring and little finger: near and far halves. Then the thumb.
+  for (const c of ['L', 'R']) for (const k of ['f0', 'f1', 'f2', 'f3', 'th']) BONES.push(k + 'a' + c, k + 'b' + c);
   const B = {}; BONES.forEach((b, i) => B[b] = i);
   const LEN = { neck: 0.56, arm: 0.325, fore: 0.3, thigh: 0.47, calf: 0.47, ankle: 0.105, stand: 0.98 };
 
@@ -19,7 +21,14 @@
     aLt: [0.715, 0.13, 0.03], aLp: [0.1, -0.1, -1], aLn: [-0.5, -0.8, 0.15], aLd: [0, 0, 0],
     aRt: [-0.715, 0.13, 0.03], aRp: [-0.1, -0.1, -1], aRn: [0.5, -0.8, 0.15], aRd: [0, 0, 0],
     lLt: [0.165, 0.105, 0], lLp: [0.12, 0, 1], lLd: [0.16, 0, 1], lRt: [-0.165, 0.105, 0], lRp: [-0.12, 0, 1], lRd: [-0.16, 0, 1],
-    curl: [0.25, 0.25, 0],
+    curl: [0.14, 0.14, 0], spr: [0.8, 0.8, 0],
+  };
+  // The hand, in hand space (x towards the thumb, y along the fingers, z out of the palm): where each
+  // finger starts, how long its near and far halves are, and how it fans out.
+  const HAND = {
+    fingers: [[0.0325, 0.089, 0, 0.041, 0.038, 0.10], [0.0108, 0.0935, -0.001, 0.045, 0.042, 0.02], [-0.0108, 0.09, -0.001, 0.042, 0.039, -0.07], [-0.0315, 0.081, 0.001, 0.034, 0.031, -0.18]],
+    thumb: [[0.021, 0.022, 0.006], 0.047, 0.05],
+    scale: rig => 1.12 * (rig.hands || 1),
   };
   function pose(def, base) {
     const p = base ? Float32Array.from(base) : new Float32Array(SIZE);
@@ -29,7 +38,7 @@
   }
 
   // Scratch vectors, recycled every solve so playing makes no garbage.
-  const pool = Array.from({ length: 400 }, () => new T.Vector3()); let np = 0;
+  const pool = Array.from({ length: 700 }, () => new T.Vector3()); let np = 0;
   const v = (x = 0, y = 0, z = 0) => pool[np++].set(x, y, z);
   const get = (p, k) => { const o = OFF[k]; return v(p[o], p[o + 1], p[o + 2]); };
   const flat = (a, n) => a.addScaledVector(n, -a.dot(n));
@@ -66,14 +75,20 @@
       const mid = v().copy(sj).addScaledVector(u, x).addScaledVector(po, h), end = v().copy(sj).add(d), ua = v().copy(mid).sub(sj).normalize(), fa = v().copy(end).sub(mid).normalize(), inner = v().copy(po).multiplyScalar(-1);
       aim(out[B['arm' + c]], sj, ua, inner);
       const dir = get(p, 'a' + c + 'd'), dl = dir.length(), hdir = v().copy(fa).multiplyScalar(max(0, 1 - dl)).add(dir).normalize(), palm = flat(get(p, 'a' + c + 'n'), hdir).normalize();
-      // Share the wrist's twist with the forearm so the skin does not wring.
+      // Share the wrist's twist along the forearm so the skin does not wring.
       const fz = flat(v().copy(inner), fa).normalize(), pz = flat(v().copy(palm), fa), side = cross(fa, fz);
       const rest = i ? rig.restR : rig.restL; // palm angle around the forearm in the bind pose
       let ang = Math.atan2(pz.dot(side), pz.dot(fz)); if (rest !== undefined) { ang -= rest; ang = Math.atan2(sin(ang), cos(ang)); } else (out.rest || (out.rest = {}))[c] = ang;
-      const tw = rest === undefined ? 0 : ang * 0.5; aim(out[B['fore' + c]], mid, fa, v().copy(fz).multiplyScalar(cos(tw)).addScaledVector(side, sin(tw)));
-      const hm = aim(out[B['hand' + c]], end, hdir, palm);
-      const curl = p[OFF.curl + i], k = 1.14 * (rig.hands || 1), px = v().setFromMatrixColumn(hm, 0), kp = v().copy(end).addScaledVector(hdir, 0.09 * k), ca = cos(curl - 0.25), sa = sin(curl - 0.25);
-      basis(out[B['fing' + c]], px, v().copy(hdir).multiplyScalar(ca).addScaledVector(palm, sa), v().copy(palm).multiplyScalar(ca).addScaledVector(hdir, -sa), kp);
+      const tw = rest === undefined ? 0 : ang; for (const [b, q, o] of [['fore', 0.2, mid], ['wrist', 0.85, mid]]) aim(out[B[b + c]], o, fa, v().copy(fz).multiplyScalar(cos(tw * q)).addScaledVector(side, sin(tw * q)));
+      const hm = aim(out[B['hand' + c]], end, hdir, palm), k = HAND.scale(rig), X = v().setFromMatrixColumn(hm, 0).multiplyScalar(-s), cl = p[OFF.curl + i], sp = p[OFF.spr + i];
+      const bend = (b, o, along, a) => { const d = v().copy(along).multiplyScalar(cos(a)).addScaledVector(palm, sin(a)), z = v().copy(palm).multiplyScalar(cos(a)).addScaledVector(along, -sin(a)); basis(out[B[b + c]], cross(d, z), d, z, o); return d; };
+      HAND.fingers.forEach(([x, y, z, l0, , fan], f) => {
+        const a = cl * (0.72 + 0.13 * f) - 0.05 * sp, e = a + cl * (1.15 + 0.08 * f) + 0.06, w = fan * (0.35 + 0.95 * sp) * max(0.15, 1 - cl * 0.6), o = v().copy(end).addScaledVector(X, x * k).addScaledVector(hdir, y * k).addScaledVector(palm, z * k), al = v().copy(hdir).multiplyScalar(cos(w)).addScaledVector(X, sin(w));
+        const d = bend('f' + f + 'a', o, al, a); bend('f' + f + 'b', v().copy(o).addScaledVector(d, l0 * k), al, e);
+      });
+      { const [[x, y, z], l0] = HAND.thumb, q = max(0, min(1, 0.25 + cl * 0.6 - sp * 0.3)), o = v().copy(end).addScaledVector(X, x * k).addScaledVector(hdir, y * k).addScaledVector(palm, z * k);
+        const d = v().copy(X).multiplyScalar(0.72 - 0.4 * q).addScaledVector(hdir, 0.68).addScaledVector(palm, 0.18 + 0.55 * q).normalize(), n = v().copy(X).multiplyScalar(-0.55).addScaledVector(palm, 0.75).addScaledVector(hdir, 0.3);
+        aim(out[B['tha' + c]], o, d, n); aim(out[B['thb' + c]], v().copy(o).addScaledVector(d, l0 * k), v().copy(d).addScaledVector(hdir, 0.28 + 0.1 * q).addScaledVector(X, -0.1 - 0.5 * q * cl).addScaledVector(palm, 0.1 * q), n); }
       joints['hand' + c] = (joints['hand' + c] || new T.Vector3()).copy(end).addScaledVector(hdir, 0.1 * k); joints['sh' + c] = (joints['sh' + c] || new T.Vector3()).copy(sj);
     }
     for (let i = 0; i < 2; i++) {
@@ -83,7 +98,7 @@
       const mid = v().copy(j).addScaledVector(u, x).addScaledVector(po, h), end = v().copy(j).add(d), th = v().copy(mid).sub(j).normalize(), sn = v().copy(end).sub(mid).normalize();
       aim(out[B['thigh' + c]], j, th, po); aim(out[B['calf' + c]], mid, sn, po);
       aim(out[B['cuff' + c]], mid, mixv(th, sn, 0.42).normalize(), po);
-      const fd = get(p, 'l' + c + 'd').normalize(), fu = flat(v().copy(sn).multiplyScalar(-1), fd).normalize(); basis(out[B['foot' + c]], cross(fu, fd), fu, fd, end);
+      const fd = get(p, 'l' + c + 'd').normalize(), tip = 1 - 0.6 * max(0, min(1, (to.y - 0.25) / 0.35)), fu = flat(v().copy(sn).multiplyScalar(tip - 1).add(v(0, tip, 0)), fd).normalize(); /* soles stay level near the ground */ basis(out[B['foot' + c]], cross(fu, fd), fu, fd, end);
       joints['foot' + c] = (joints['foot' + c] || new T.Vector3()).copy(end); joints['knee' + c] = (joints['knee' + c] || new T.Vector3()).copy(mid);
     }
     // Loose cloth and hair get swung by the animator.
@@ -94,6 +109,6 @@
     return out;
   }
   const frames = () => Array.from({ length: BONES.length }, () => new T.Matrix4());
-  SH.rig = { FIELDS, OFF, SIZE, BONES, B, LEN, BIND, pose, solve, frames };
+  SH.rig = { HAND, FIELDS, OFF, SIZE, BONES, B, LEN, BIND, pose, solve, frames };
   if (typeof module !== 'undefined') module.exports = SH.rig;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -43,16 +43,17 @@ function sculpt(sp, fan = false) {
   const segs = [[B.chest, chestS], [B.spine, waistS], [B.hips, hipS], [B.neck, cone(at(1.0, -0.01), at(1.12, 0), 0.06 * thick, 0.058 * thick)]];
   A.forEach((a, i) => segs.push([B['clav' + a.c], cone(at(1.0, -0.02, a.s * 0.05), a.sj, 0.05, 0.048)], [B['arm' + a.c], cone(a.sj, a.mid, 0.066 * a.m, 0.042 * a.m)], [B['fore' + a.c], cone(a.mid, a.end, 0.044 * a.m, 0.03 * a.m)]));
   Lg.forEach(l => segs.push([B['thigh' + l.c], cone(l.j, l.mid, 0.098, 0.056)], [B['calf' + l.c], cone(l.mid, l.end, 0.052, 0.036)]));
-  const handK = 1.14 * (sp.hands || 1);
+  const handK = rig.HAND.scale({ hands: sp.hands }), HB = A.map(a => [...[0, 1, 2, 3].map(f => 'f' + f), 'th'].map((n, f) => { const N = F[n + 'a' + a.c], T2 = F[n + 'b' + a.c], l = (f < 4 ? rig.HAND.fingers[f][4] : rig.HAND.thumb[2]) * handK; return { n, N, T: T2, tip: T2.at(0, l, 0), l0: N.o.distanceTo(T2.o) }; }));
   const skinW = p => {
     const out = [], H = FH.loc(p), hw = sst(-0.135, -0.065, H.y / K + 0.6 * H.z / K) * (p.distanceTo(hc) < 0.4 ? 1 : 0); let rest = 1 - hw; if (hw) out.push([B.head, hw]);
     for (const a of A) {
       const L = a.HM.loc(p); if (L.length() > 0.3 || L.y < -0.05) continue;
-      const w = sst(-0.045, 0.012, L.y), f = L.x * -a.s > 0.036 * handK && L.y < 0.135 * handK ? 0 : sst(0.078, 0.104, L.y / handK);
-      out.push([B['hand' + a.c], w * (1 - f) * rest], [B['fing' + a.c], w * f * rest]); rest *= 1 - w;
+      const w = sst(-0.05, 0.004, L.y), hs = HB[A.indexOf(a)], d = hs.map(h => min(cone(h.N.o, h.T.o, 0.0095 * handK, 0.009 * handK)(p.x, p.y, p.z), cone(h.T.o, h.tip, 0.009 * handK, 0.007 * handK)(p.x, p.y, p.z))), m = min(...d), q = d.map(v => exp((m - v) / 0.0025)), t = q.reduce((a, b) => a + b, 0);
+      let palm = 1; hs.forEach((h, i) => { const y = h.N.loc(p).y / handK, z = h.T.loc(p).y / handK, up = q[i] / t * (i < 4 ? sst(-0.012, 0.012, y) : sst(-0.004, 0.03, y)), far = sst(-0.009, 0.009, z); palm -= up; out.push([B[h.n + 'a' + a.c], w * up * (1 - far) * rest], [B[h.n + 'b' + a.c], w * up * far * rest]); });
+      out.push([B['hand' + a.c], w * palm * rest]); rest *= 1 - w;
     }
     const d = segs.map(s => s[1](p.x, p.y, p.z)), m = min(...d); let t = 0; const w = d.map(v => { const k = exp((m - v) / 0.016); t += k; return k; });
-    w.forEach((v, i) => out.push([segs[i][0], v / t * rest])); return out;
+    w.forEach((v, i) => { const a = A.find(a => segs[i][0] === B['fore' + a.c]), q = a ? sst(0.05, 0.24, a.FF.loc(p).y) : 0; out.push([segs[i][0], v / t * rest * (1 - q)]); if (q) out.push([B['wrist' + a.c], v / t * rest * q]); }); return out;
   };
   // Clothes hang from the chest and hips, and give a little when a knee comes up.
   const topW = p => {
@@ -79,17 +80,13 @@ function sculpt(sp, fan = false) {
   const skinPart = part({ name: 'body', group: 'skin', f: body, box: box([...A.flatMap(a => [a.sj, a.mid, a.end]), ...Lg.flatMap(l => [l.j, l.mid, l.end]), at(1)], 0.13), h: 0.0112, loc: armLoc, weights: skinW, color: sp.skin, hide: 0.018 });
 
   for (const a of A) {
-    const k = handK, ts = -a.s, H = a.HM, P = (x, y, z) => H.at(x * k, y * k, z * k), fs = [];
-    for (let i = 0; i < 4; i++) {
-      const x = (i - 1.5) * 0.0215 * -ts, len = [0.044, 0.05, 0.047, 0.037][i], fan2 = (i - 1.5) * 0.13 * -ts, c = [0.22, 0.2, 0.24, 0.3][i], p = P(x, 0.092 - (i === 3 ? 0.006 : 0), 0);
-      const seg = (p0, an, L) => p0.clone().addScaledVector(H.Y, cos(an) * L * k * cos(fan2)).addScaledVector(H.Z, sin(an) * L * k).addScaledVector(H.X, sin(fan2) * L * k), g = c * 1.1;
-      const p1 = seg(p, g, len), p2 = seg(p1, g + c * 1.25, len * 0.68), p3 = seg(p2, g + c * 2.1, len * 0.5);
-      fs.push(cone(p, p1, 0.0125 * k, 0.0112 * k), cone(p1, p2, 0.0112 * k, 0.0102 * k), cone(p2, p3, 0.0102 * k, 0.0082 * k));
-    }
-    const t = [P(ts * 0.026, 0.03, 0.006), P(ts * 0.055, 0.062, 0.018), P(ts * 0.068, 0.094, 0.032), P(ts * 0.072, 0.118, 0.046)];
-    const palm = U(0.02, rbox(H, 0, 0.055 * k, 0, 0.042 * k, 0.042 * k, 0.0145 * k, 0.013 * k), cone(P(0, -0.03, 0), P(0, 0.03, 0), 0.0285 * a.m, 0.026 * k), cone(t[0], t[1], 0.02 * k, 0.0155 * k));
-    const hand = U(0.014, U(0.012, palm, ...fs, cone(t[1], t[2], 0.0145 * k, 0.0125 * k), cone(t[2], t[3], 0.0125 * k, 0.0095 * k)), a.f);
-    part({ name: 'hand' + a.c, group: 'skin', f: hand, box: box([P(-0.09, -0.01, -0.05), P(0.09, 0.21, 0.06), P(-0.09, 0.21, 0.1), P(0.09, -0.01, -0.05)], 0.01), h: fan ? 0.0042 : 0.006, loc: armLoc, weights: skinW, color: sp.skin });
+    const k = handK, ts = -a.s, H = a.HM, P = (x, y, z) => H.at(ts * x * k, y * k, z * k), hs = HB[A.indexOf(a)], E = (x, y, z, a, b, c) => ell(H, ts * x * k, y * k, z * k, a * k, b * k, c * k);
+    const digits = hs.slice(0, 4).map((h, i) => { const R = [0.0094, 0.0097, 0.0092, 0.0081][i] * k, m = mix(h.T.o, h.tip, 0.56); return U(0.004, cone(h.N.at(0, -0.012 * k, 0), h.T.o, R * 1.1, R * 0.98), ell(h.T, 0, 0, -0.001 * k, R * 1.04, R * 1.05, R * 1.03), cone(h.T.o, m, R * 0.97, R * 0.88), cone(m, h.tip, R * 0.88, R * 0.74)); });
+    const th = hs[4], thumb = U(0.006, cone(th.N.o, th.T.o, 0.0135 * k, 0.0108 * k), cone(th.T.o, mix(th.T.o, th.tip, 0.6), 0.0112 * k, 0.0106 * k), cone(mix(th.T.o, th.tip, 0.6), th.tip, 0.0106 * k, 0.0082 * k));
+    // Palm: a flat wedge, wider at the knuckles, with the pads of the thumb and little finger.
+    const palm = U(0.014, rbox(H, 0, 0.062 * k, -0.001 * k, 0.0385 * k, 0.034 * k, 0.0115 * k, 0.011 * k), cone(P(0, -0.03, 0), P(0, 0.022, 0), 0.0275 * a.m, 0.0235 * k), E(0.021, 0.034, 0.008, 0.017, 0.027, 0.0135), E(-0.022, 0.034, 0.006, 0.0145, 0.03, 0.012), E(0, 0.083, 0.004, 0.036, 0.0105, 0.0105));
+    const knuckles = hs.slice(0, 4).map(h => ell(h.N, 0, -0.002 * k, -0.004 * k, 0.0095 * k, 0.0105 * k, 0.0085 * k)), fist = U(0.007, palm, ...knuckles), hand = U(0.02, (x, y, z) => { let d = fist(x, y, z), f = 9; for (const g of digits) f = f === 9 ? g(x, y, z) : smin(f, g(x, y, z), 0.0025); d = smin(d, f, 0.009); return smin(d, thumb(x, y, z), 0.012); }, a.f);
+    part({ name: 'hand' + a.c, group: 'skin', f: hand, box: box([P(-0.03, -0.05, 0), P(0.03, -0.05, 0), ...hs.flatMap(h => [h.N.o, h.T.o, h.tip])], 0.03 * k), h: fan ? 0.0052 : 0.0042, loc: armLoc, weights: skinW, color: sp.skin });
     if (sp['band' + a.c]) {
       const c0 = mix(a.mid, a.end, 0.72), c1 = mix(a.mid, a.end, 0.96), bF = aim(c0, a.FF.Y, a.FF.Z), L = c1.distanceTo(c0);
       const f = inF(bF, (x, y, z) => { const r = sqrt(x * x + z * z) - 0.0415 * a.m, g = max(r + 0.006, 0), w = max(abs(y - L / 2) - L / 2 + 0.006, 0); return sqrt(g * g + w * w) + min(max(r, abs(y - L / 2) - L / 2) + 0.006, 0) - 0.006; });
