@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Street Hoops</title>
+<meta name="description" content="One-on-one streetball in the browser. Break ankles, dunk on people, first to 11.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Street Hoops court"></canvas>
+<div id="fx" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div class="plates">
+    <div class="plate" id="plate0"><canvas></canvas><span class="name"></span><span class="score">0</span><i class="mini"><b></b></i></div>
+    <div class="plate" id="plate1"><canvas></canvas><span class="name"></span><span class="score">0</span><i class="mini"><b></b></i></div>
+  </div>
+  <div class="right"><div class="big"></div><div class="calls" aria-live="polite"></div></div>
+  <div class="tip"></div>
+  <div class="meter"><span class="label">Gamebreaker</span><canvas></canvas><div class="turbo"><b></b></div></div>
+  <div id="shot"><i></i><b></b></div>
+  <button class="round" id="pauseBtn" aria-label="Pause">
+    <svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v16"/></svg>
+  </button>
+</div>
+
+<div id="touch" hidden>
+  <div class="stick"></div><div class="base"><div class="nub"></div></div>
+  <div class="pads">
+    <button data-key="gb" class="pad gb">Break</button>
+    <button data-key="trick" class="pad trick">Trick</button>
+    <button data-key="shoot" class="pad shoot">Shoot</button>
+  </div>
+</div>
+
+<canvas id="wipe" aria-hidden="true"></canvas>
+
+<section id="menu" class="screen" hidden>
+  <h1><canvas id="logo" role="img" aria-label="Street Hoops"></canvas></h1>
+  <fieldset class="players"><legend>Your player</legend>
+    <label class="card tempo"><input type="radio" name="who" value="tempo" checked><canvas></canvas><span class="name">Tempo</span><span class="note">Quick, slick handles</span></label>
+    <label class="card brick"><input type="radio" name="who" value="brick"><canvas></canvas><span class="name">Brick</span><span class="note">Strong, swats shots</span></label>
+  </fieldset>
+  <div class="row">
+    <fieldset class="chips"><legend>Opponent</legend>
+      <label><input type="radio" name="level" value="rookie" checked><span>Rookie</span></label><label><input type="radio" name="level" value="baller"><span>Baller</span></label><label><input type="radio" name="level" value="legend"><span>Legend</span></label>
+    </fieldset>
+    <fieldset class="chips"><legend>Play to</legend>
+      <label><input type="radio" name="target" value="11" checked><span>11</span></label><label><input type="radio" name="target" value="21"><span>21</span></label>
+    </fieldset>
+  </div>
+  <div class="row actions"><button class="go" id="play"><canvas></canvas><span>Play</span></button><button class="plain" data-act="help">Controls</button><button class="plain" data-act="music">Music on</button></div>
+</section>
+
+<section id="pause" class="screen middle" hidden>
+  <h2>Paused</h2>
+  <button class="go" data-act="resume"><canvas></canvas><span>Resume</span></button>
+  <button class="plain" data-act="help">Controls</button><button class="plain" data-act="music">Music on</button><button class="plain" data-act="sound">Sound on</button><button class="plain" data-act="quit">Quit to menu</button>
+</section>
+
+<section id="over" class="screen" hidden>
+  <canvas id="overTitle" role="img"></canvas>
+  <p class="final"></p>
+  <table><thead><tr><th></th><th></th><th></th></tr></thead><tbody></tbody></table>
+  <div class="row actions"><button class="go" data-act="again"><canvas></canvas><span>Run it back</span></button><button class="plain" data-act="quit">Menu</button></div>
+</section>
+
+<section id="help" class="screen middle" hidden>
+  <h2>Controls</h2>
+  <div class="scroll"><table class="keys">
+    <thead><tr><th></th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr></thead>
+    <tbody>
+      <tr><th>Move</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</td><td>Left stick</td><td>Drag on the left</td></tr>
+      <tr><th>Turbo</th><td><kbd>Shift</kbd></td><td>Right trigger</td><td>Drag further</td></tr>
+      <tr><th>Shoot, dunk, jump</th><td><kbd>Space</kbd> or <kbd>J</kbd></td><td>X or B</td><td>Shoot</td></tr>
+      <tr><th>Trick, steal</th><td><kbd>K</kbd> or <kbd>E</kbd></td><td>A</td><td>Trick</td></tr>
+      <tr><th>Gamebreaker</th><td><kbd>L</kbd> or <kbd>Q</kbd></td><td>Y</td><td>Break</td></tr>
+      <tr><th>Pause</th><td><kbd>P</kbd> or <kbd>Esc</kbd></td><td>Start</td><td>Pause</td></tr>
+    </tbody></table>
+  <ul>
+    <li>Hold shoot, then let go at the top of the jump.</li>
+    <li>Turbo at the hoop and press shoot to dunk. Tap trick in the air to show off: more points for style, more risk.</li>
+    <li>A trick goes the way you are pushing: sideways to cross over, forward to spin, back to step back. Push nothing up close to bounce it off their head.</li>
+    <li>Mixed-up tricks fill the Gamebreaker faster. When it is full, use it: your next basket is worth one more and takes one from them.</li>
+    <li>After a steal or a rebound, take the ball back past the arc.</li>
+  </ul></div>
+  <button class="go" data-act="back"><canvas></canvas><span>Got it</span></button>
+</section>
+
+<div id="load"><span>Painting the court</span><i><b></b></i></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/rig.js"></script>
+<script src="assets/models/tempo.js"></script>
+<script src="assets/models/brick.js"></script>
+<script src="assets/models/crowd.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/animate.js"></script>
+<script src="js/world.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
