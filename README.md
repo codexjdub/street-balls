@@ -1,1 +1,57 @@
-# street-balls
+# Street Hoops
+
+One-on-one streetball in the browser. Break ankles, dunk on people, first to 11.
+
+![A dunk in Street Hoops](docs/dunk.jpg)
+
+## Play
+
+Download the project and open `index.html`. There is nothing to install or build. It needs a browser with WebGL, which every current one has.
+
+| | Keyboard | Gamepad | Touch |
+|---|---|---|---|
+| Move | WASD or arrows | Left stick | Drag on the left |
+| Turbo | Shift | Right trigger | Drag further |
+| Shoot, dunk, jump | Space or J | X or B | Shoot |
+| Trick, steal | K or E | A | Trick |
+| Gamebreaker | L or Q | Y | Break |
+| Pause | P or Esc | Start | Pause |
+
+- **Shooting:** hold, then let go at the top of the jump.
+- **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for a fancier one, which is worth more style but easier to miss.
+- **Tricks:** the way you push picks the move. Sideways is a crossover, forward a spin, back a step back. Push nothing up close to bounce the ball off the defender's head. Mix them up to break ankles.
+- **Scoring:** 1 point inside the arc, 2 outside. After a steal or a defensive rebound, take the ball back past the arc.
+- **Gamebreaker:** style fills the meter. Use it when it is full, and your next basket is worth one more and takes one from them.
+
+Pick Tempo (quick) or Brick (strong), one of three opponents, and a game to 11 or 21.
+
+## Work on it
+
+| Path | What it does |
+|---|---|
+| `js/config.js` | Every number that tunes the feel of the game |
+| `js/game.js` | The rules. No graphics, so it also runs in Node |
+| `js/ai.js` | The computer opponent |
+| `js/rig.js`, `js/animate.js`, `js/characters.js` | Skeleton, movement and drawing of the players and crowd |
+| `js/world.js`, `js/stage.js` | The court, cameras, slow motion and effects |
+| `js/hud.js`, `js/audio.js`, `js/input.js`, `js/main.js` | Scoreboard, sound, controls, menus |
+| `tools/` | The sculptor that makes the characters |
+| `assets/models/` | What the sculptor writes. Do not edit by hand |
+
+Run the rules tests (Node 20 or newer):
+
+```bash
+node --test
+```
+
+Rebuild the characters after changing `tools/`. Takes about 15 seconds; add `tempo`, `brick` or `crowd` to do just one:
+
+```bash
+node tools/bake.js
+```
+
+Handy while testing: `index.html?play&auto=legend` lets the computer play your side, and `&seed=5` repeats the same game.
+
+## Credits
+
+Characters, court, art and sound are original and made in code. Graphics use [three.js](https://threejs.org) (MIT). Fonts are Sedgwick Ave Display, Bowlby One and Barlow Condensed (SIL Open Font License). Licence texts sit next to each file.
