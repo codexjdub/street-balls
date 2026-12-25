@@ -1,0 +1,128 @@
+// Run with: node --test
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Game, shotChance, config: C } = require('../js/game.js');
+const { AI } = require('../js/ai.js');
+
+const DT = C.step;
+const live = (opts = {}) => { const g = new Game(opts); while (g.phase !== 'live') g.update(DT, [{}, {}]); g.drain(); return g; };
+const run = (g, secs, a = {}, b = {}, stop = () => false) => {
+  const all = [];
+  for (let t = 0; t < secs; t += DT) { g.update(DT, [typeof a === 'function' ? a(g) : a, typeof b === 'function' ? b(g) : b]); all.push(...g.drain()); if (stop(all)) break; }
+  return all;
+};
+const put = (p, x, z) => { p.x = x; p.z = z; p.vx = p.vz = 0; };
+const park = g => put(g.p[1], 7, 11); // defender out of the way
+const seen = (ev, type) => ev.find(e => e.type === type);
+const shoot = (g, hold = C.shot.ideal) => run(g, 4, G => ({ shoot: G.p[0].state === 'move' ? G.time > 0 && !G.did : G.p[0].t < hold && (G.did = true) }), {}, ev => seen(ev, 'score') || seen(ev, 'miss'));
+
+test('a game starts with the first player holding the ball at the top', () => {
+  const g = new Game({ first: 1 });
+  assert.equal(g.phase, 'check'); assert.equal(g.ball.owner, 1); assert.ok(g.p[1].z > C.court.arc);
+});
+
+test('shots inside the arc are worth 1, beyond it 2', () => {
+  for (const [z, value] of [[4, 1], [7.4, 2]]) {
+    let g, ev; for (let seed = 1; seed < 60; seed++) { g = live({ seed }); park(g); put(g.p[0], 0.5, z); ev = shoot(g); if (seen(ev, 'score')) break; }
+    assert.equal(seen(ev, 'score').value, value); assert.equal(g.p[0].score, value);
+  }
+});
+
+test('a shot the dice call good always drops, from anywhere on the court', () => {
+  let n = 0;
+  for (let x = -7; x <= 7; x += 1) for (let z = -1; z <= 11; z += 1) {
+    if (Math.hypot(x, z) < 1.2) continue;
+    const g = live({ seed: 5 }); park(g); const p = g.p[0]; put(p, x, z); g.placeBall(p); g.ball.y = 2.6;
+    g.launch(p, { value: 1, kind: 'jumper', make: true, apex: 4.6 });
+    assert.ok(seen(run(g, 4, {}, {}, ev => seen(ev, 'score')), 'score'), `missed from ${x}, ${z}`); n++;
+  }
+  assert.ok(n > 150);
+});
+
+test('called misses rarely sneak in', () => {
+  let inn = 0; const N = 200;
+  for (let seed = 1; seed <= N; seed++) { const g = live({ seed }); park(g); const p = g.p[0]; put(p, (seed % 13) - 6, 3 + seed % 6); g.placeBall(p); g.ball.y = 2.6; p.cool = 9; g.launch(p, { value: 1, kind: 'jumper', make: false, apex: 4.6 }); p.cool = 9; if (seen(run(g, 4, {}, {}, ev => seen(ev, 'score') || seen(ev, 'miss')), 'score')) inn++; }
+  assert.ok(inn / N < 0.2, `${inn} of ${N} went in`);
+});
+
+test('good timing helps, a hand in the face hurts', () => {
+  const at = o => shotChance({ dist: 6, timing: 0, ...o });
+  assert.ok(at() > at({ timing: 0.08 })); assert.ok(at({ timing: 0.08 }) > at({ timing: 0.2 }));
+  assert.ok(at() > at({ contest: 1 })); assert.ok(at({ contest: 1 }) > at({ contest: 1, air: true }));
+  assert.ok(at({ dist: 3 }) > at({ dist: 9 })); assert.ok(at({ gb: true, timing: 0.2 }) > at({ timing: 0.2 }));
+});
+
+test('the player who was scored on gets the ball next', () => {
+  const g = live(); g.basket(g.p[0], 1, 'jumper'); run(g, C.phase.swap + 0.1);
+  assert.equal(g.phase, 'check'); assert.equal(g.ball.owner, 1);
+});
+
+test('after a change of possession the ball must be cleared before shooting', () => {
+  const g = live(); put(g.p[0], 0, 3); park(g); g.ball.last = 1; g.give(g.p[0]);
+  assert.equal(g.needClear, true);
+  let ev = run(g, 0.3, { shoot: true }); assert.ok(seen(ev, 'needClear')); assert.equal(g.p[0].state, 'move');
+  ev = run(g, 3, { z: 1 }, {}, e => seen(e, 'cleared')); assert.ok(seen(ev, 'cleared')); assert.equal(g.needClear, false);
+});
+
+test('your own rebound does not need clearing', () => {
+  const g = live(); put(g.p[0], 0, 2); g.ball.last = 0; g.give(g.p[0]); assert.equal(g.needClear, false);
+});
+
+test('a steal takes the ball and whiffing leaves you open', () => {
+  let stole = 0, whiffed = 0;
+  for (let seed = 1; seed < 120; seed++) { const g = live({ seed }); put(g.p[0], 0, 5); put(g.p[1], 0, 4.1); g.p[1].face = 0; const ev = run(g, 0.3, {}, { trick: true }); if (seen(ev, 'steal')) stole++; else if (g.p[1].whiff > 0) whiffed++; }
+  assert.ok(stole > 20 && stole < 70, `stole ${stole}`); assert.ok(whiffed > 40);
+});
+
+test('driving with turbo and pressing shoot is a dunk worth 1', () => {
+  let made = 0;
+  for (let seed = 1; seed < 40; seed++) { const g = live({ seed }); park(g); put(g.p[0], 1, 5); const ev = run(g, 4, G => ({ x: -G.p[0].x / 5, z: -1, turbo: true, shoot: Math.hypot(G.p[0].x, G.p[0].z) < 2.9 }), {}, e => seen(e, 'score')); const s = seen(ev, 'score'); if (s) { assert.equal(s.kind, 'dunk'); assert.equal(s.value, 1); made++; } }
+  assert.ok(made > 32, `made ${made}`);
+});
+
+test('a defender in the air at the right moment blocks a jumper', () => {
+  let blocks = 0;
+  for (let seed = 1; seed < 40; seed++) { const g = live({ seed }); put(g.p[0], 0, 5); put(g.p[1], 0, 4.15); g.p[1].face = 0; const ev = run(g, 1.2, { shoot: true }, G => ({ shoot: G.p[0].state === 'shoot' && G.p[0].t > 0.12 }), e => seen(e, 'block')); if (seen(ev, 'block')) blocks++; }
+  assert.ok(blocks > 25, `blocked ${blocks}`);
+});
+
+test('a Gamebreaker adds a point and takes one away', () => {
+  const g = live(); g.p[0].meter = 1; g.p[1].score = 3;
+  assert.ok(seen(run(g, 0.05, { gb: true }), 'gamebreaker')); assert.equal(g.p[0].meter, 0); assert.equal(g.p[0].gb, true);
+  g.basket(g.p[0], 2, 'jumper'); assert.equal(g.p[0].score, 3); assert.equal(g.p[1].score, 2);
+});
+
+test('a Gamebreaker cannot push a score below zero, and dies with a turnover', () => {
+  const g = live(); g.p[0].gb = true; g.p[0].gbT = 9; g.basket(g.p[0], 1, 'dunk'); assert.equal(g.p[1].score, 0);
+  const h = live(); h.p[0].gb = true; h.p[0].gbT = 9; h.give(h.p[1]); assert.equal(h.p[0].gb, false);
+});
+
+test('repeating one trick pays less than mixing them up', () => {
+  const g = live(), p = g.p[0]; park(g);
+  g.startTrick(p, { x: 1 }, 1); const a = p.style; p.comboT = 0; p.combo = 0; p.recent = ['cross', 'cross']; p.hand = -p.act.dir || 1; g.drain();
+  p.recent = ['cross', 'behind']; g.startTrick(p, { x: 1 }, 1); assert.ok(p.style - a < a * 1.5);
+});
+
+test('reaching the target ends the game', () => {
+  const g = live({ target: 11 }); g.p[0].score = 10; g.basket(g.p[0], 1, 'layup'); const ev = run(g, 2.5);
+  assert.equal(seen(ev, 'over').who, 0); assert.equal(g.phase, 'over');
+});
+
+test('computer games always finish, stay in bounds, and harder levels win more', () => {
+  const wins = [0, 0];
+  for (let seed = 1; seed <= 24; seed++) {
+    const g = new Game({ seed: seed * 31, first: seed % 2 }), ai = [new AI(0, 'legend', seed), new AI(1, 'rookie', seed + 500)];
+    for (let i = 0; i < 60 * 900 && g.phase !== 'over'; i++) {
+      g.update(DT, ai.map(a => a.think(g, DT))); g.drain();
+      for (const p of g.p) assert.ok(Math.abs(p.x) <= C.court.x + 1e-6 && p.z >= C.court.zMin - 1e-6 && p.z <= C.court.zMax + 1e-6 && p.y >= 0 && p.y < 2.5);
+      assert.ok(Number.isFinite(g.ball.x + g.ball.y + g.ball.z) && g.ball.y > 0 && g.ball.y < 12);
+    }
+    assert.equal(g.phase, 'over', `seed ${seed} never finished`); wins[g.winner]++;
+  }
+  assert.ok(wins[0] >= 18, `legend won ${wins[0]} of 24`);
+});
+
+test('the same seed and inputs replay the same game', () => {
+  const play = () => { const g = new Game({ seed: 7 }), ai = [new AI(0, 'baller', 1), new AI(1, 'baller', 2)]; for (let i = 0; i < 3600; i++) g.update(DT, ai.map(a => a.think(g, DT))); return JSON.stringify([g.p.map(p => [p.x, p.z, p.score, p.style]), g.ball.x]); };
+  assert.equal(play(), play());
+});
