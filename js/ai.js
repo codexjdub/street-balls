@@ -6,9 +6,9 @@
   const { sin, cos, hypot, abs, min, max, PI, atan2 } = Math;
 
   const LEVELS = {
-    rookie: { react: 0.34, block: 0.28, steal: 0.12, trick: 0.45, aim: 0.13, sharp: 0.55, turbo: 0.45, gap: 1.7 },
-    baller: { react: 0.2, block: 0.48, steal: 0.24, trick: 0.8, aim: 0.075, sharp: 0.8, turbo: 0.75, gap: 1.4 },
-    legend: { react: 0.11, block: 0.7, steal: 0.34, trick: 1.15, aim: 0.045, sharp: 1, turbo: 1, gap: 1.25 },
+    rookie: { react: 0.34, block: 0.182, steal: 0.12, trick: 0.45, aim: 0.13, sharp: 0.55, turbo: 0.45, gap: 1.7 },
+    baller: { react: 0.2, block: 0.312, steal: 0.24, trick: 0.8, aim: 0.075, sharp: 0.8, turbo: 0.75, gap: 1.4 },
+    legend: { react: 0.11, block: 0.455, steal: 0.34, trick: 1.15, aim: 0.045, sharp: 1, turbo: 1, gap: 1.25 },
   };
 
   class AI {
