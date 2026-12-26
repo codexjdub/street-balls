@@ -45,7 +45,7 @@
   function wire() {
     for (const k of ['size', 'who', 'level', 'target']) for (const i of document.querySelectorAll(`input[name=${k}]`)) { i.checked = i.value === String(set[k]); i.addEventListener('change', () => { set[k] = i.value; save(); sound.start(); sound.spray(0.18); }); }
     $('#play').addEventListener('click', () => { sound.start(); sound.spray(0.5); if (set.size === '3') pick(); else start(); }); for (const b of document.querySelectorAll('[data-team]')) b.addEventListener('click', () => { set.team = b.dataset.team; save(); sound.start(); sound.spray(0.5); start(); }); $('#pauseBtn').addEventListener('click', () => pause(true)); for (const b of document.querySelectorAll('[data-act]')) b.addEventListener('click', () => { sound.start(); sound.click(); acts[b.dataset.act](); });
-    addEventListener('pointerdown', () => sound.start(), { once: true }); addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+    addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
     input.menu = a => {
       if (a.startsWith('Arrow') || a === 'Enter') { // arrows walk the menu: up and down between rows, left and right along one
         const s = screens.map(n => $('#' + n)).find(n => !n.hidden), on = document.activeElement; if (!s) return false; const radio = on && on.type === 'radio' && s.contains(on); if (a === 'Enter') { if (radio) s.querySelector('.go').click(); return radio; } if (radio && (a === 'ArrowLeft' || a === 'ArrowRight')) return false;

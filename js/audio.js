@@ -2,16 +2,32 @@
 (function () {
   const SH = window.SH;
   class Sound {
-    constructor() { this.on = true; this.music = true; }
+    constructor() {
+      this.on = true; this.music = true; this.held = false;
+      // Safari starts sound when a finger lifts, not when it lands, and stops it for a phone call or another app. So any tap or key brings it back, unless the game is paused.
+      const wake = () => { if (!this.held && (!this.ctx || this.ctx.state !== 'running')) this.start(); }; for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, { capture: true, passive: true });
+      document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) { this.ctx.suspend(); this.session(false); } else if (!this.held) this.start(); });
+    }
+    // iPhones and iPads hush web pages while silent mode is on. Asking to be treated like a video player keeps the game audible. With the sound turned off in the game it steps aside again, so your own music can play.
+    session(loud = this.on) {
+      const s = navigator.audioSession; if (s) { try { s.type = this.on ? 'playback' : 'ambient'; } catch (e) { /* not allowed here */ } return; }
+      if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return;
+      if (!this.still) { // older ones cannot be asked, but a silent recording on repeat does the same
+        const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < 4; i++) b[o + i] = t.charCodeAt(i); }; w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+        const a = this.still = document.createElement('audio'); a.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); a.loop = true; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+      }
+      if (!loud) this.still.pause(); else if (this.still.paused) { const p = this.still.play(); if (p) p.catch(() => {}); }
+    }
+    resume() { const p = this.ctx.resume(); if (p) p.catch(() => {}); } // refused until the next tap: nothing to do about it here
     start() { // browsers only allow sound after a tap or key press
-      if (this.ctx) { this.ctx.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A(); this.out = c.createGain(); this.out.gain.value = this.on ? 0.8 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; this.out.connect(lim).connect(c.destination); this.fx = c.createGain(); this.fx.connect(this.out);
+      this.session(); if (this.ctx) { this.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A(); this.out = c.createGain(); this.out.gain.value = this.on ? 0.8 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; this.out.connect(lim).connect(c.destination); this.fx = c.createGain(); this.fx.connect(this.out);
       this.beat = c.createGain(); this.beat.gain.value = this.music ? 0.34 : 0; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55; this.beat.connect(lp).connect(hp).connect(this.out);
       const n = c.sampleRate * 2, b = this.noiseBuf = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.bed(); this.step = 0; this.next = c.currentTime + 0.1; this.timer = setInterval(() => this.sequence(), 60);
     }
-    mute(m) { this.on = !m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03); }
+    mute(m) { this.on = !m; this.session(); if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03); }
     setMusic(m) { this.music = m; if (this.ctx) this.beat.gain.setTargetAtTime(m ? 0.34 : 0, this.ctx.currentTime, 0.05); }
     duck(secs) { if (!this.ctx || !this.music) return; const g = this.beat.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.1, t, 0.02); g.setTargetAtTime(0.34, t + secs, 0.3); }
-    pause(p) { if (this.ctx) p ? this.ctx.suspend() : this.ctx.resume(); }
+    pause(p) { this.held = p; if (!this.ctx) return; if (p) { this.ctx.suspend(); this.session(false); } else { this.session(); this.resume(); } }
 
     env(v, a, d, t, to) { const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); g.connect(to || this.fx); return g; }
     tone(f0, f1, d, v, type = 'sine', t = 0, to, a = 0.002) { if (!this.ctx) return; t += this.ctx.currentTime; const o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); o.connect(this.env(v, a, d, t, to)); o.start(t); o.stop(t + a + d + 0.05); }
@@ -49,7 +65,8 @@
     }
 
     event(e, mine) {
-      const T = e.type; if (!this.ctx) return;
+      const T = e.type; if (!this.ctx || this.ctx.state !== 'running') return; // or they would pile up and all go off at once later
+     
       if (T === 'dribble') this.dribble(0.75); else if (T === 'bounce') this.dribble(Math.min(1.1, e.v / 7)); else if (T === 'rim') this.clang(Math.min(1.2, e.v / 5)); else if (T === 'board') { this.tone(190, 120, 0.16, 0.5); this.noise('bandpass', 420, 1, 0.09, 0.5); } else if (T === 'fence') { this.chain(0.7); this.noise('bandpass', 700, 0.6, 0.18, 0.25); }
       else if (T === 'trick') { this.squeak(); if (e.combo > 2) this.crowd('ooh', 0.45); } else if (T === 'dome') { this.slap(0.7); this.crowd('ooh', 1); } else if (T === 'ankles') { this.squeak(); this.noise('lowpass', 400, 0.6, 0.18, 0.6, 0.12); this.crowd('ooh', 1.3); this.duck(1); }
       else if (T === 'jump' || T === 'dunkStart') { this.squeak(); this.noise('bandpass', 500, 0.7, 0.1, 0.18, 0, null, 0.03); if (T === 'dunkStart') this.noise('bandpass', 300, 0.8, 0.5, 0.2, 0, null, 0.3, 1200); } else if (T === 'land') this.tone(110, 50, 0.09, 0.4);
