@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Street Hoops</title>
 <meta name="description" content="One-on-one and three-on-three streetball in the browser. Break ankles, dunk on people, first to 11.">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <canvas id="game" aria-label="Street Hoops court"></canvas>
@@ -38,6 +38,7 @@
 <canvas id="wipe" aria-hidden="true"></canvas>
 
 <section id="menu" class="screen" hidden>
+  <p class="ver">Version 10</p>
   <h1><canvas id="logo" role="img" aria-label="Street Hoops"></canvas></h1>
   <fieldset class="players"><legend>Your player</legend>
     <label class="card tempo"><input type="radio" name="who" value="tempo" checked><canvas></canvas><span class="name">Tempo</span><span class="note">Quick, slick handles</span></label>
@@ -71,6 +72,7 @@
   <h2>Paused</h2>
   <button class="go" data-act="resume"><canvas></canvas><span>Resume</span></button>
   <button class="plain" data-act="help">Controls</button><button class="plain" data-act="music">Music on</button><button class="plain" data-act="sound">Sound on</button><button class="plain" data-act="quit">Quit to menu</button>
+  <p class="ver">Version 10</p>
 </section>
 
 <section id="over" class="screen" hidden>
@@ -116,21 +118,21 @@
 }
 </script>
 <script src="vendor/three.min.js" data-mb="0.6"></script>
-<script src="js/screen.js"></script>
-<script src="js/config.js"></script>
-<script src="js/game.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/team.js"></script>
-<script src="js/rig.js"></script>
-<script src="js/characters.js"></script>
+<script src="js/screen.js?v=10"></script>
+<script src="js/config.js?v=10"></script>
+<script src="js/game.js?v=10"></script>
+<script src="js/ai.js?v=10"></script>
+<script src="js/team.js?v=10"></script>
+<script src="js/rig.js?v=10"></script>
+<script src="js/characters.js?v=10"></script>
 <script src="assets/motion.js" data-mb="1.5"></script>
-<script src="js/motion.js"></script>
-<script src="js/animate.js"></script>
-<script src="js/world.js"></script>
-<script src="js/stage.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/input.js"></script>
-<script src="js/hud.js"></script>
-<script src="js/main.js"></script>
+<script src="js/motion.js?v=10"></script>
+<script src="js/animate.js?v=10"></script>
+<script src="js/world.js?v=10"></script>
+<script src="js/stage.js?v=10"></script>
+<script src="js/audio.js?v=10"></script>
+<script src="js/input.js?v=10"></script>
+<script src="js/hud.js?v=10"></script>
+<script src="js/main.js?v=10"></script>
 </body>
 </html>
