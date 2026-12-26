@@ -26,13 +26,13 @@
       const spots = [[-5.6, -3.75], [-4.45, -4.15], [-2.1, -4.1], [-6.9, -4.2], [1.75, -4.1], [2.85, -3.85], [5.1, -4.05], [6.4, -3.75]]; this.fans = SH.models.crowd.map((m, i) => { if (low && [2, 4, 6].includes(i)) return null; const b = new SH.Body(m); this.scene.add(b.group); return new SH.Fan(b, spots[i][0], spots[i][1], i); }).filter(Boolean);
       this.dust = new Particles(this.scene, 160, false); this.sparks = new Particles(this.scene, 260, true); this.decals();
       this.mode = 'menu'; this.focus = V(0, 0, 6); this.pos = V(0, 2.6, 13); this.look = V(0, 1.5, 3); this.fwd = { x: 0, z: -1 }; this.fov = 40; this.shake = 0; this.kick = 0; this.time = 0; this.timeScale = 1; this.slow = 0; this.slowTo = 1; this.stop = 0; this.off = V(); this.drawn = V(); this.rimA = 0; this.rimV = 0; this.q = new T.Quaternion(); this.tmp = V(); this.tmp2 = V(); this.scale = 1; this.ms = 16; this.cut = true;
-      const d = this.W.sunDir.clone().normalize(), r = V().crossVectors(V(0, 1, 0), d).normalize(); this.sunR = r; this.sunU = V().crossVectors(d, r); this.sunD = d; this.resize(); addEventListener('resize', () => this.resize());
+      const d = this.W.sunDir.clone().normalize(), r = V().crossVectors(V(0, 1, 0), d).normalize(); this.sunR = r; this.sunU = V().crossVectors(d, r); this.sunD = d; this.resize(); addEventListener('resize', () => { this.resize(); if (this.view) { this.cam.updateProjectionMatrix(); this.renderer.render(this.scene, this.cam); } }); // resizing wipes the picture, and a paused game would not draw a new one
     }
     // Bring players on to the court. The others arrive when a three-on-three is picked.
     recruit(ids) { for (const k of ids) if (!this.bodies[k]) { const b = this.bodies[k] = new SH.Body(SH.models[k]); b.size = SH.STATS[k].size; b.group.visible = false; this.scene.add(b.group); } }
     // Build the graphics programs together, off to the side, instead of one by one in the first picture.
     async warm() { try { await Promise.race([this.renderer.compileAsync(this.scene, this.cam), new Promise(ok => setTimeout(ok, 6000))]); } catch (e) { /* the first picture builds them */ } }
-    resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.low ? 1.5 : 2) * this.scale); this.renderer.setSize(w, h, false); this.cam.aspect = w / h; const b = this.renderer.getDrawingBufferSize(new T.Vector2()); this.dust.m.material.uniforms.h.value = this.sparks.m.material.uniforms.h.value = b.y * 1.35; }
+    resize() { const w = SH.screen.w, h = SH.screen.h; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.low ? 1.5 : 2) * this.scale); this.renderer.setSize(w, h, false); this.cam.aspect = w / h; const b = this.renderer.getDrawingBufferSize(new T.Vector2()); this.dust.m.material.uniforms.h.value = this.sparks.m.material.uniforms.h.value = b.y * 1.35; }
 
     // Paint on the ground: a ring under your player, and the arc when the ball must go back.
     decals() {
@@ -51,10 +51,10 @@
     snap() { this.before = null; this.cut = true; this.anim.forEach(a => a.snap()); this.off.set(0, 0, 0); }
     // Both sides stood in a row, for picking a team.
     lineup() {
-      const ids = ['moose', 'tempo', 'sky', 'brick', 'dime', 'rain'], X = [-3.4, -2.15, -1, 1, 2.15, 3.25], g = new SH.Game({ players: ids, target: 99 }); g.phase = 'live'; g.update = () => {}; g.has = () => false; g.ball.mode = 'loose'; g.ball.owner = -1; Object.assign(g.ball, { x: 0, y: -3, z: 14 }); g.p.forEach((p, i) => p.place(X[i] * (innerWidth < innerHeight ? 0.8 : 1), 3.35, -0.12 * Math.sign(X[i]))); this.mode = 'lineup'; this.show(g, -1); this.pos.set(0, 1.75, 10.2); return g;
+      const ids = ['moose', 'tempo', 'sky', 'brick', 'dime', 'rain'], X = [-3.4, -2.15, -1, 1, 2.15, 3.25], g = new SH.Game({ players: ids, target: 99 }); g.phase = 'live'; g.update = () => {}; g.has = () => false; g.ball.mode = 'loose'; g.ball.owner = -1; Object.assign(g.ball, { x: 0, y: -3, z: 14 }); g.p.forEach((p, i) => p.place(X[i] * (SH.screen.w < SH.screen.h ? 0.8 : 1), 3.35, -0.12 * Math.sign(X[i]))); this.mode = 'lineup'; this.show(g, -1); this.pos.set(0, 1.75, 10.2); return g;
     }
     // Where a spot on the court is on the screen.
-    spot(x, y, z) { const v = this.tmp.set(x, y, z).project(this.cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight, v.z < 1]; }
+    spot(x, y, z) { const v = this.tmp.set(x, y, z).project(this.cam); return [(v.x * 0.5 + 0.5) * SH.screen.w, (0.5 - v.y * 0.5) * SH.screen.h, v.z < 1]; }
     podium() { this.mode = 'podium'; this.snap(); } // winner up front, loser behind
     slowmo(to, secs) { this.slowTo = this.ease(to); this.slow = secs * C.show.slow; }
     ease(to) { return Math.max(0.12, 1 - (1 - to) * C.show.slow); }
@@ -88,6 +88,7 @@
 
     // k: how far we are between the last two rule steps.
     render(dt, k, gdt) {
+      if (this.stale) { this.stale = false; this.resize(); }
       const g = this.game, v = this.view, b = g.ball, B = this.before; this.time += dt; k = B ? k : 1;
       g.p.forEach((p, i) => { const o = v.p[i], q = B && B.p[i]; if (!q) Object.assign(o, { x: p.x, y: p.y, z: p.z, face: p.face, spin: p.spin }); else { o.x = lerp(q[0], p.x, k); o.y = lerp(q[1], p.y, k); o.z = lerp(q[2], p.z, k); o.face = q[3] + wrap(p.face - q[3]) * k; o.spin = Math.abs(p.spin - q[4]) > 3 ? p.spin : lerp(q[4], p.spin, k); } });
       { // the rules let bodies overlap around a dunk; draw the defender beside the dunker instead of inside
@@ -133,16 +134,16 @@
       if (this.mode !== 'menu' && g.phase === 'over') { const p = g.p[g.winner]; play.set(p.x + (this.mode === 'podium' ? 0 : this.pos.x < p.x ? -1.3 : 1.3) + Math.sin(this.time * 0.3) * 0.6, 1.3, p.z + (tall ? 5.2 : 4)); aim.set(p.x + 0.2, tall ? 0.75 : 1.25, p.z); fov = 36; rate = 2.5; }
       const k = this.cut ? 1 : damp(rate, dt); this.pos.lerp(play, k); this.look.lerp(aim, k); this.kick *= Math.exp(-5 * dt); this.shake *= Math.exp(-6 * dt); if (tall) fov += 14; this.fov += (fov - this.fov) * k;
       const s = this.shake * 0.11 * C.show.impact, q = this.time * 47; cam.position.set(this.pos.x + Math.sin(q) * s, Math.max(0.3, this.pos.y + Math.sin(q * 1.3 + 1) * s), this.pos.z + Math.sin(q * 0.8 + 2) * s); cam.up.set(this.mode === 'air' ? 0.05 * this.air.side : 0, 1, 0); cam.lookAt(this.look); cam.fov = this.fov - this.kick * C.show.impact;
-      if ((this.mode === 'menu' || this.mode === 'podium') && !tall) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * (this.mode === 'menu' && innerHeight < 470 ? 0.31 : 0.17), 0, innerWidth, innerHeight); else if (this.mode === 'lineup' && !tall && innerHeight < 470) cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.06, innerWidth, innerHeight); else { const to = g.trio && this.phone && !tall && this.mode === 'play' && g.phase !== 'over' ? 1 : 0, n = this.nudge = this.cut ? to : (this.nudge || 0) + (to - (this.nudge || 0)) * k; if (n > 0.01) cam.setViewOffset(innerWidth, innerHeight, innerWidth * 0.045 * n, innerHeight * 0.03 * n, innerWidth, innerHeight); /* clear of the thumb buttons */ else if (cam.view) cam.clearViewOffset(); } cam.updateProjectionMatrix();
+      if ((this.mode === 'menu' || this.mode === 'podium') && !tall) cam.setViewOffset(SH.screen.w, SH.screen.h, -SH.screen.w * (this.mode !== 'menu' ? 0.17 : SH.screen.h < 470 ? 0.31 : clamp(860 / SH.screen.w - 0.5, 0.17, 0.33)), 0, SH.screen.w, SH.screen.h); else if (this.mode === 'lineup' && !tall && SH.screen.h < 470) cam.setViewOffset(SH.screen.w, SH.screen.h, 0, SH.screen.h * 0.06, SH.screen.w, SH.screen.h); else { const to = g.trio && this.phone && !tall && this.mode === 'play' && g.phase !== 'over' ? 1 : 0, n = this.nudge = this.cut ? to : (this.nudge || 0) + (to - (this.nudge || 0)) * k; if (n > 0.01) cam.setViewOffset(SH.screen.w, SH.screen.h, SH.screen.w * 0.045 * n, SH.screen.h * 0.03 * n, SH.screen.w, SH.screen.h); /* clear of the thumb buttons */ else if (cam.view) cam.clearViewOffset(); } cam.updateProjectionMatrix();
     }
     // After a basket with a crowd around: the side with nobody standing in front of the scorer. Chosen once.
     clearest(g, p) {
       if (this.shotOf === g.p[p.i].tally.points + g.time - g.phaseT) return this.shotX; this.shotOf = g.p[p.i].tally.points + g.time - g.phaseT; let best = 1.5, top = -9; for (const s of [1.5, -1.5, 2.8, -2.8, 0.2]) { let r = 1.2; for (const d of g.p) if (d.i !== p.i) { const k = clamp(((d.x - p.x) * s + (d.z - p.z) * 3.9) / (s * s + 15.2), 0, 1); r = Math.min(r, Math.hypot(d.x - p.x - s * k, d.z - p.z - 3.9 * k)); } r -= Math.abs(s) * 0.03; if (r > top) { top = r; best = s; } } return this.shotX = best;
     }
     // Screen position of a player's head, for the shot meter.
-    head(i) { const v = this.anim[i].body.joint('head', this.tmp).project(this.cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight, v.z < 1]; }
+    head(i) { const v = this.anim[i].body.joint('head', this.tmp).project(this.cam); return [(v.x * 0.5 + 0.5) * SH.screen.w, (0.5 - v.y * 0.5) * SH.screen.h, v.z < 1]; }
     // Drop resolution when frames take too long, so play stays smooth.
-    tune(ms) { this.ms += (Math.min(ms, 100) - this.ms) * 0.06; this.slowFor = this.ms > 21 ? (this.slowFor || 0) + ms : 0; if (this.slowFor < 900 || this.plain) return; this.slowFor = 0; if (this.scale > 0.5) { this.scale *= this.ms > 45 ? 0.7 : 0.84; this.ms = 16; this.resize(); } else { this.plain = true; for (const f of this.fans) f.body.group.traverse(o => { o.castShadow = false; }); } }
+    tune(ms) { this.ms += (Math.min(ms, 100) - this.ms) * 0.06; this.slowFor = this.ms > 21 ? (this.slowFor || 0) + ms : 0; if (this.slowFor < 900 || this.plain) return; this.slowFor = 0; if (this.scale > 0.5) { this.scale *= this.ms > 45 ? 0.7 : 0.84; this.ms = 16; this.stale = true; } else { this.plain = true; for (const f of this.fans) f.body.group.traverse(o => { o.castShadow = false; }); } }
   }
   SH.Stage = Stage;
 })();

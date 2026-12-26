@@ -42,6 +42,7 @@ One on one, pick Tempo (quick) or Brick (strong). Three on three, pick Blacktop 
 | `js/motion.js`, `js/animate.js` | Picks the recorded movement that fits the moment and fits it to the ball, the court and the other player |
 | `js/world.js`, `js/stage.js` | The court, cameras, slow motion and effects |
 | `js/hud.js`, `js/audio.js`, `js/input.js`, `js/main.js` | Scoreboard, sound, controls, menus |
+| `js/screen.js` | Keeps the whole game in view when a phone or tablet browser zooms the page |
 | `tools/` | The sculptor that makes the characters, and the converter for the recorded movement |
 | `assets/models/`, `assets/motion.js` | What the tools write. Do not edit by hand. Phones load the lighter `assets/models/lite/` |
 

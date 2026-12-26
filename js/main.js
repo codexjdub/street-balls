@@ -82,7 +82,7 @@
     const tick = async k => { bar.style.transform = `scaleX(${k})`; await wait(); };
     await SH.want(['tempo', 'brick', 'crowd']);
     await Promise.all(['"Bowlby One"', '"Sedgwick Ave Display"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f.includes('px') ? f : `40px ${f}`))); await tick(0.88);
-    stage = new SH.Stage($('#game'), { low: SH.lite }); await stage.warm(); await tick(0.95); hud = new SH.Hud(); sound = new SH.Sound(); sound.on = set.sound; sound.music = set.music; input = new SH.Input(); input.bind($('#touch')); wire(); labels(); demo();
+    stage = new SH.Stage($('#game'), { low: SH.lite }); await stage.warm(); await tick(0.95); hud = new SH.Hud(); sound = new SH.Sound(); sound.on = set.sound; sound.music = set.music; input = new SH.Input(); SH.screen.playing = () => input.playing; input.bind($('#touch')); wire(); labels(); demo();
     if (Q.has('play')) $(`[name=size][value="${Q.get('play') === '3' ? 3 : 1}"]`).checked = true;
     if (Q.get('play') === '3') { set.size = '3'; if (Q.has('team')) set.team = Q.get('team'); await recruit(); load.classList.add('done'); start(); } else if (Q.has('play')) { set.size = '1'; start(); } stage.render(0.016, 1, 0.016); await tick(1); load.classList.add('done'); last = performance.now(); requestAnimationFrame(frame); SH.app = { get game() { return game; }, get mode() { return mode; }, stage, hud, sound, input, start, step, pick, get human() { return human; }, get squads() { return squads; } }; window.done = 1;
   }
