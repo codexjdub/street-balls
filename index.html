@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Street Hoops</title>
 <meta name="description" content="One-on-one and three-on-three streetball in the browser. Break ankles, dunk on people, first to 11.">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <canvas id="game" aria-label="Street Hoops court"></canvas>
@@ -38,7 +38,7 @@
 <canvas id="wipe" aria-hidden="true"></canvas>
 
 <section id="menu" class="screen" hidden>
-  <p class="ver">Version 12</p>
+  <p class="ver">Version 13</p>
   <h1><canvas id="logo" role="img" aria-label="Street Hoops"></canvas></h1>
   <fieldset class="players"><legend>Your player</legend>
     <label class="card tempo"><input type="radio" name="who" value="tempo" checked><canvas></canvas><span class="name">Tempo</span><span class="note">Quick, slick handles</span></label>
@@ -72,7 +72,7 @@
   <h2>Paused</h2>
   <button class="go" data-act="resume"><canvas></canvas><span>Resume</span></button>
   <button class="plain" data-act="help">Controls</button><button class="plain" data-act="music">Music on</button><button class="plain" data-act="sound">Sound on</button><button class="plain" data-act="quit">Quit to menu</button>
-  <p class="ver">Version 12</p>
+  <p class="ver">Version 13</p>
 </section>
 
 <section id="over" class="screen" hidden>
@@ -113,26 +113,26 @@
 {
   const lite = matchMedia('(pointer: coarse)').matches || /[?&]low\b/.test(location.search), got = {}, bar = document.querySelector('#load b'); let mb = 0;
   document.addEventListener('load', e => { if (e.target.dataset && e.target.dataset.mb) { mb += +e.target.dataset.mb; bar.style.transform = `scaleX(${0.05 + Math.min(1, mb / 8.5) * 0.8})`; } }, true);
-  const fetch1 = n => got[n] = got[n] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/models/${lite ? 'lite/' : ''}${n}.js?v=12`; s.dataset.mb = 2.1; s.onload = ok; s.onerror = () => { got[n] = null; s.remove(); no(new Error('could not load ' + n)); }; document.head.append(s); });
+  const fetch1 = n => got[n] = got[n] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/models/${lite ? 'lite/' : ''}${n}.js?v=13`; s.dataset.mb = 2.1; s.onload = ok; s.onerror = () => { got[n] = null; s.remove(); no(new Error('could not load ' + n)); }; document.head.append(s); });
   window.SH = { lite, want: names => Promise.all(names.map(fetch1)) }; SH.want(['tempo', 'brick', 'crowd']).catch(() => {});
 }
 </script>
 <script src="vendor/three.min.js" data-mb="0.6"></script>
-<script src="js/screen.js?v=12"></script>
-<script src="js/config.js?v=12"></script>
-<script src="js/game.js?v=12"></script>
-<script src="js/ai.js?v=12"></script>
-<script src="js/team.js?v=12"></script>
-<script src="js/rig.js?v=12"></script>
-<script src="js/characters.js?v=12"></script>
+<script src="js/screen.js?v=13"></script>
+<script src="js/config.js?v=13"></script>
+<script src="js/game.js?v=13"></script>
+<script src="js/ai.js?v=13"></script>
+<script src="js/team.js?v=13"></script>
+<script src="js/rig.js?v=13"></script>
+<script src="js/characters.js?v=13"></script>
 <script src="assets/motion.js" data-mb="1.5"></script>
-<script src="js/motion.js?v=12"></script>
-<script src="js/animate.js?v=12"></script>
-<script src="js/world.js?v=12"></script>
-<script src="js/stage.js?v=12"></script>
-<script src="js/audio.js?v=12"></script>
-<script src="js/input.js?v=12"></script>
-<script src="js/hud.js?v=12"></script>
-<script src="js/main.js?v=12"></script>
+<script src="js/motion.js?v=13"></script>
+<script src="js/animate.js?v=13"></script>
+<script src="js/world.js?v=13"></script>
+<script src="js/stage.js?v=13"></script>
+<script src="js/audio.js?v=13"></script>
+<script src="js/input.js?v=13"></script>
+<script src="js/hud.js?v=13"></script>
+<script src="js/main.js?v=13"></script>
 </body>
 </html>

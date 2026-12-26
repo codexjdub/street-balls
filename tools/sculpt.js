@@ -107,14 +107,17 @@ function sculpt(sp, fan = false) {
     // Skull, forehead and the middle of the face.
     let f = U(0.028 * K, e(0, 0.05, -0.018, 0.077, 0.083, 0.097), e(0, 0.034, 0.023, 0.0635, 0.062, 0.0615), e(0, -0.02, 0.021, 0.0565, 0.058, 0.0635));
     // Jaw: down from the ear, round the corner, along to the chin.
-    const jaw = U(0.012 * K, ...two(s => cone(h(s * 0.0555, -0.018, -0.006), h(s * jx, -0.063 - lo * 0.6, 0.006), 0.0125 * K, 0.0145 * K)), ...two(s => cone(h(s * jx, -0.063 - lo * 0.6, 0.006), h(s * 0.0145 * fc.chin, -0.098 - lo, 0.064 - j * 0.3), 0.0145 * K, 0.0145 * K)), e(0, -0.099 - lo, 0.0715 - j * 0.3, 0.0215 * fc.chin, 0.0165, 0.0172));
+    const jaw = U(0.012 * K, ...two(s => cone(h(s * 0.0505, -0.018, -0.002), h(s * jx, -0.063 - lo * 0.6, 0.006), 0.0125 * K, 0.0145 * K)), ...two(s => cone(h(s * jx, -0.063 - lo * 0.6, 0.006), h(s * 0.0145 * fc.chin, -0.098 - lo, 0.064 - j * 0.3), 0.0145 * K, 0.0145 * K)), e(0, -0.099 - lo, 0.0715 - j * 0.3, 0.0215 * fc.chin, 0.0165, 0.0172));
     f = U(0.017 * K, f, jaw, e(0, -0.064 - lo * 0.6, 0.027, 0.042 * fc.jaw, 0.036, 0.047), e(0, -0.05 - lo * 0.4, 0.0635, 0.031, 0.031 + j * 0.5, 0.0255));
-    f = U(0.03 * K, f, ...two(s => e(s * 0.0375, -0.0165, 0.0535, 0.0255 * fc.cheek, 0.0185, 0.0265)));
-    if (fc.lean) f = sub(f, U(0.004, ...two(s => e(s * 0.071, -0.05 - lo * 0.3, 0.056, 0.0175 * (0.7 + 0.3 * fc.lean), 0.02, 0.022))), 0.026 * K);
+    // Cheeks: the bone, and the flesh that carries it down to the jaw in one soft slope. A lean face has less flesh, not a dent.
+    f = U(0.026 * K, f, ...two(s => e(s * 0.0375, -0.0165, 0.0535, 0.0245 * fc.cheek, 0.0185, 0.0265)));
+    f = U(0.026 * K, f, ...two(s => e(s * (0.036 - 0.0035 * fc.lean), -0.043 - lo * 0.3, 0.034, 0.0195, 0.031, 0.036)), ...two(s => e(s * 0.0365, -0.022, 0.026, 0.0245, 0.027, 0.036)));
     // Brow ridge and eye sockets.
-    f = U(0.011 * K, f, ...two(s => U(0.004, cone(h(s * 0.011, 0.0245, 0.0885), h(s * 0.031, 0.0285, 0.0835), 0.0078 * fc.brow * K, 0.0078 * fc.brow * K), cone(h(s * 0.031, 0.0285, 0.0835), h(s * 0.0515, 0.0195, 0.064), 0.0078 * fc.brow * K, 0.0068 * K))));
+    f = U(0.011 * K, f, ...two(s => U(0.004, cone(h(s * 0.011, 0.0245, 0.0885), h(s * 0.031, 0.0285, 0.0835), 0.0078 * fc.brow * K, 0.0078 * fc.brow * K), cone(h(s * 0.031, 0.0285, 0.0835), h(s * 0.047, 0.0225, 0.066), 0.0078 * fc.brow * K, 0.006 * K))));
+    f = U(0.016 * K, f, ...two(s => e(s * 0.0425, 0.021, 0.0445, 0.0175, 0.02, 0.0235))); // temple
     f = sub(f, U(0.006, ...two(s => e(s * 0.0325, 0.0055, 0.1015, 0.0195, 0.0118, 0.0175))), 0.013 * K);
-    // Nose: bridge, tip, wings.
+    // Nose: the sides that join it to the cheeks, then bridge, tip, wings.
+    f = U(0.01 * K, f, cone(h(0, 0.016, 0.077), h(0, -0.0145, 0.0905), 0.0078 * K, 0.0118 * K));
     f = U(0.0085 * K, f, cone(h(0, 0.019, 0.0885), h(0, -0.0125, 0.1055), 0.0066 * K, 0.0082 * K), e(0, -0.0178, 0.1075, 0.0112 * fc.nose, 0.0095, 0.0098));
     f = U(0.0085 * K, f, ...two(s => e(s * 0.0128 * fc.nose, -0.0218, 0.0975, 0.0068 * fc.nose, 0.0066, 0.0095)));
     f = sub(f, U(0.002, ...two(s => e(s * 0.0076 * fc.nose, -0.031, 0.1045, 0.0042, 0.0045, 0.0062))), 0.003 * K);
@@ -142,7 +145,7 @@ function sculpt(sp, fan = false) {
       full: `float b=smoothstep(.005,-.004,F.y-${cheek}+.005*(fz-.5))*smoothstep(-.012,.01,F.z+F.y*.22+.012*(fz-.5));`,
       goatee: `float ht=nn(vec2(L.x*1400.,L.y*420.)),gy=F.y-${n(my)},gw=.0285+.004*smoothstep(-.012,-.03,gy)-.012*smoothstep(-.034,-.056,gy);float b=smoothstep(gw+.0045,gw-.003,xx+.004*(ht-.5))*smoothstep(${n(-0.0325 - fc.long * 0.3)},${n(-0.0375 - fc.long * 0.3)},F.y+.002*(ht-.5)+xx*xx*5.);b*=.5+.5*max(smoothstep(.45,.75,ht),smoothstep(-.02,-.03,gy));b=max(b,.38*(.5+.5*ht)*smoothstep(.014,-.016,F.y-(-.073-F.z*.34)-.008*(fz-.5))*smoothstep(-.01,.03,F.z));`,
       chin: `float ht=nn(vec2(L.x*1400.,L.y*420.)),gy=F.y-${n(my)};float b=max(smoothstep(.0035+.013*smoothstep(-.016,-.034,gy)+.003,.0035+.013*smoothstep(-.016,-.034,gy)-.002,xx+.004*(ht-.5))*smoothstep(-.012,-.0155,gy),.8*smoothstep(.028,.021,xx)*smoothstep(${n(-0.0332 - fc.long * 0.3)},${n(-0.0368 - fc.long * 0.3)},F.y+.002*(ht-.5)+xx*xx*6.)*step(0.,gy))*(.62+.38*ht);b=max(b,.3*ht*smoothstep(.012,-.014,F.y-(-.073-F.z*.34))*smoothstep(-.01,.03,F.z));`,
-      stubble: `float b=.5*smoothstep(.01,-.01,F.y-${cheek}+.006*(fz-.5))*smoothstep(-.01,.016,F.z+F.y*.22)*(.55+.45*nn(L.xy*1500.+L.z*900.));`,
+      stubble: `float b=.5*smoothstep(.0,-.042,F.y-${cheek}+.016+.004*(fz-.5))*smoothstep(-.012,.04,F.z+F.y*.22)*(.55+.45*nn(L.xy*1500.+L.z*900.));`,
     };
     const beard = fc.beard && masks[fc.beard] ? `{float fz=nn(L.xy*420.+L.z*380.);${masks[fc.beard]}b*=smoothstep(.97,1.1,${lipOut})*step(.0,F.z+.03)*smoothstep(${n(-0.142 - lo)},${n(-0.122 - lo)},F.y);C=mix(C,${HC}*(.75+.7*nn(vec2(L.x*900.+L.z*700.,L.y*260.))),b*${n(sp.beard || 0.8)});}` : '';
     const smile = n(fc.smile * 5, 3), LW = n(open ? 0.0315 + mo * 0.004 : 0.0268);
@@ -183,10 +186,15 @@ function sculpt(sp, fan = false) {
   if (!fan) mats.misc = { color: '#ffffff', rough: 0.88, tint: true, code: `if(L.y>3.5){float k=abs(abs(L.y-4.172)-.011),e=fwidth(L.y);C=mix(${glc(sp.shoe && sp.shoe.sockT || '#f4f2ee')},C,smoothstep(.0055-e,.0055+e,k));}C*=.88+.2*nn(L.xy*420.+L.z*300.);` };
   const local = f => inF(FH, (x, y, z) => f(x / K, y / K, z / K) * K), hairBox = box([h(-0.13, -0.1, -0.2), h(0.13, 0.2, 0.2)], 0.01);
   const worn = (name, f, c, hh = 0.0062, o = {}) => { const p = part({ name, group: 'misc', f, box: hairBox, h: hh, weights: headW, color: c, hide: 0.003, covers: [{ f: heads[0] }], ...o }); hats.push(p); return p; };
-  if (sp.style === 'rows' || sp.style === 'braids') {
+  // A headband sits on top of the hair and presses it down; braids left level with it would poke through.
+  const braided = sp.style === 'rows' || sp.style === 'braids', bandY = z => 0.062 - (z < 0 ? 0.14 * -z : -0.06 * z);
+  let band = null;
+  if (sp.headband) { const c0 = cap(braided ? 0.0165 : 0.0125), c1 = e(0, 0.008, 0.022, 0.077, 0.095, 0.078), lim = local((x, y, z) => abs(y - bandY(z)) - 0.017); band = (x, y, z) => smax(smin(c0(x, y, z), c1(x, y, z), 0.02), lim(x, y, z), 0.006); }
+  if (braided) {
     const c0 = cap(0.003), rows = local((x, y, z) => { const lane = x * (1 + 0.9 * max(0, -z)), r = abs(((lane / 0.0175) % 1 + 1.5) % 1 - 0.5) * 2; return -0.0085 * sqrt(max(0, 1 - r * r)) - 0.0007 * sin(z * 260 + y * 180); });
     const line = local((x, y, z) => max((0.07 - 0.055 * sst(0.052, 0.078, abs(x)) * (z > 0 ? 1 : 1.5) - (z < 0 ? 0.09 * sst(0, -0.08, z) : 0)) - y) * 0.8);
-    worn('rows', (x, y, z) => max(c0(x, y, z) + rows(x, y, z), line(x, y, z)), sp.hair, 0.005);
+    const press = band ? local((x, y, z) => 0.005 * sst(0.021, 0.014, abs(y - bandY(z)))) : () => 0;
+    worn('rows', (x, y, z) => max(c0(x, y, z) + rows(x, y, z) + press(x, y, z), line(x, y, z)), sp.hair, 0.005, band ? { covers: [{ f: heads[0] }, { f: band }] } : {});
   }
   if (sp.style === 'braids') {
     const g = { P: [], N: [], idx: [], L: [] }, n = 9, st = 24, sd = 7, wts = [];
@@ -210,7 +218,7 @@ function sculpt(sp, fan = false) {
     worn('cap', (x, y, z) => smin(smin(smax(smax(c0(x, y, z) + seam(x, y, z), crown(x, y, z), 0.003), -gap(x, y, z), 0.002), bill(x, y, z), 0.004), knob(x, y, z), 0.003), sp.capColor, 0.0048);
   }
   if (sp.style === 'beanie') { const c0 = cap(0.012), cuff = local((x, y) => 0.032 - y); worn('beanie', (x, y, z) => { const p = FH.loc(V(x, y, z)), r = p.y / K; return max(c0(x, y, z) - 0.0015 * sin(atan2(p.x, p.z) * 40) - (r < 0.07 && r > 0.032 ? 0.005 : 0), cuff(x, y, z)); }, sp.capColor); }
-  if (sp.headband) { const c0 = cap(0.0125), c1 = e(0, 0.008, 0.022, 0.077, 0.095, 0.078), lim = local((x, y, z) => abs(y - (0.062 - (z < 0 ? 0.14 * -z : -0.06 * z))) - 0.017); worn('headband', (x, y, z) => smax(smin(c0(x, y, z), c1(x, y, z), 0.02), lim(x, y, z), 0.006), sp.headband, 0.006); }
+  if (band) worn('headband', band, sp.headband, 0.006);
 
   // ------------------------------------------------------------- shirts
   const trunk = U(0.03, torso, throat); // the body without its arms: cloth in the armpit is seen when they go up
