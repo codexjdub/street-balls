@@ -86,7 +86,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 .row { display: flex; flex-wrap: wrap; gap: 14px 34px; align-items: center; }
 .chips { white-space: nowrap; } .chips legend { display: block; } .chips label { display: inline-block; margin-right: 6px; cursor: pointer; } .chips span { display: block; padding: 7px 14px 8px; font: 400 25px/1 var(--hand); background: #12101699; color: #e6dcc8; border-radius: 8px; border: 2px solid transparent; } .chips :checked + span { background: var(--gold); color: var(--ink); }
 .go { position: relative; border: 0; background: none; cursor: pointer; width: 236px; height: 78px; } .go canvas { position: absolute; left: -14px; top: -8px; width: 266px; height: 112px; } .go span { position: absolute; inset: 0; display: grid; place-items: center; font: 400 44px/1 var(--hand); color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; } .go:hover, .go:focus-visible { scale: 1.05; }
-.plain { border: 0; background: none; color: var(--paper); font: 400 26px/1 var(--hand); cursor: pointer; padding: 10px 4px; } .plain:hover, .plain:focus-visible { color: var(--gold); }
+.plain { border: 0; background: none; color: var(--paper); font: 400 26px/1 var(--hand); cursor: pointer; padding: 10px 4px; } .plain:hover, .plain:focus-visible { color: var(--gold); } .plain:disabled { color: var(--paper); opacity: 0.45; cursor: default; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 6px; } .card:has(:focus-visible), .chips label:has(:focus-visible) span { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 8px; }
 #overTitle { width: min(50vw, 86vh, 660px); height: auto; } .final { font: 400 clamp(24px, 5vh, 40px)/1 var(--hand); } #over table { border-collapse: collapse; font-size: clamp(17px, 2.9vh, 23px); font-variant-numeric: tabular-nums; } #over td, #over th { padding: 3px 26px 3px 0; text-align: left; font-weight: 600; } #over thead th { font: 400 1.25em/1.2 var(--hand); } #over td + td, #over thead th + th { text-align: right; } #over tbody td:first-child { color: #d9cfbb; }
 #help .scroll { overflow-y: auto; max-width: min(860px, 100%); font-size: clamp(16px, 2.5vh, 20px); flex-shrink: 1; min-height: 0; } .keys { border-collapse: collapse; width: 100%; margin-bottom: 14px; } .keys th, .keys td { text-align: left; padding: 6px 18px 6px 0; border-bottom: 1px solid #f6efe02e; } .keys thead th { color: #d9cfbb; } kbd { font: inherit; line-height: 1; display: inline-block; padding: 3px 8px 4px; margin-right: 3px; border-radius: 5px; background: var(--paper); color: var(--ink); } #help ul { padding-left: 1.1em; } #help li { margin: 5px 0; }
@@ -139,6 +139,10 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
   #pause { display: grid; grid-template-columns: auto auto; place-content: safe center; justify-items: center; gap: 6px 44px; } #pause :is(h2, .go, .ver) { grid-column: 1 / -1; }
 }
 #help .go { flex-shrink: 0; }
+@media (max-width: 600px) and (orientation: portrait) { /* phones held upright: everything on the menu has to fit, switches included */
+  #menu fieldset:has([name=level]) { order: 1; } #menu .actions .go { margin-right: 40%; } #menu .actions { gap: 8px 30px; }
+  #logo { width: min(82vw, max(150px, (100vh - 440px) * 1.59)); width: min(82vw, max(150px, (100dvh - 440px) * 1.59)); }
+}
 @media (min-height: 471px) and (orientation: landscape) { /* small iPads and short windows: the logo gives way so that Play stays in view */
   #logo { width: min(46vw, 78vh, 640px, max(150px, (100vh - 380px) * 1.59)); width: min(46vw, 78dvh, 640px, max(150px, (100dvh - 380px) * 1.59)); }
 }

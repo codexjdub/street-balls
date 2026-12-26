@@ -22,10 +22,10 @@
     start() { // browsers only allow sound after a tap or key press
       this.session(); if (this.ctx) { this.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A(); this.out = c.createGain(); this.out.gain.value = this.on ? 0.8 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; this.out.connect(lim).connect(c.destination); this.fx = c.createGain(); this.fx.connect(this.out);
       this.beat = c.createGain(); this.beat.gain.value = this.music ? 0.34 : 0; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55; this.beat.connect(lp).connect(hp).connect(this.out);
-      const n = c.sampleRate * 2, b = this.noiseBuf = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.bed(); this.step = 0; this.next = c.currentTime + 0.1; this.timer = setInterval(() => this.sequence(), 60);
+      const n = c.sampleRate * 2, b = this.noiseBuf = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.step = 0; this.next = c.currentTime + 0.1; this.timer = setInterval(() => this.sequence(), 60);
     }
     mute(m) { this.on = !m; this.session(); if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03); }
-    setMusic(m) { this.music = m; if (this.ctx) this.beat.gain.setTargetAtTime(m ? 0.34 : 0, this.ctx.currentTime, 0.05); }
+    setMusic(m) { this.music = m; if (!this.ctx) return; const g = this.beat.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(m ? 0.34 : 0, t, 0.05); } // cancel first, or the end of a duck would bring it back
     duck(secs) { if (!this.ctx || !this.music) return; const g = this.beat.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.1, t, 0.02); g.setTargetAtTime(0.34, t + secs, 0.3); }
     pause(p) { this.held = p; if (!this.ctx) return; if (p) { this.ctx.suspend(); this.session(false); } else { this.session(); this.resume(); } }
 
@@ -46,7 +46,6 @@
       for (let i = 0; i < 16; i++) { const o = c.createOscillator(), f = (i % 3 ? 150 : 270) * (0.8 + Math.random() * 0.5), s = Math.random() * 0.16; o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t + s); o.frequency.linearRampToValueAtTime(f * up * (0.96 + Math.random() * 0.1), t + d); const g = c.createGain(); g.gain.value = 0.5; o.connect(g).connect(bus); o.start(t + s); o.stop(t + d); } this.noise('bandpass', 1500, 0.5, d * 0.8, 0.09 * v, 0, null, 0.15);
       if (kind !== 'ooh') for (let i = 0; i < 22; i++) this.noise('bandpass', 1100 + Math.random() * 900, 1.2, 0.03, 0.07 * v * Math.random(), 0.2 + Math.random() * d);
     }
-    bed() { const c = this.ctx, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; b.type = 'bandpass'; b.frequency.value = 480; b.Q.value = 0.5; g.gain.value = 0.05; l.frequency.value = 0.17; lg.gain.value = 0.02; l.connect(lg).connect(g.gain); s.connect(b).connect(g).connect(this.fx); s.start(); l.start(); }
     spray(d = 0.4) { this.noise('highpass', 4200, 0.7, d, 0.16, 0, null, 0.04); }
     click() { this.noise('bandpass', 2600, 2, 0.02, 0.3); this.tone(420, 300, 0.04, 0.12, 'square'); }
 
