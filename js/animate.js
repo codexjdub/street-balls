@@ -26,12 +26,14 @@
 
   class Animator {
     constructor(body, player) {
-      this.body = body; this.p = player; this.cur = R.pose({ pel: [0, 0.96, 0] }); this.tgt = R.pose(); this.time = player.i * 3.7; this.world = new T.Matrix4(); this.inv = new T.Matrix4();
+      this.body = body; this.p = player; this.S = body.size || 1; this.sv = new T.Vector3(this.S, this.S, this.S); // some are taller than others
+      this.cur = R.pose({ pel: [0, 0.96, 0] }); this.tgt = R.pose(); this.time = player.i * 3.7; this.world = new T.Matrix4(); this.inv = new T.Matrix4();
       this.hem = new T.Vector3(); this.hemV = new T.Vector3(); this.tails = [0, 1, 2].map(i => ({ p: new T.Vector3(0, 1.4 - i * 0.13, -0.1), v: new T.Vector3() })); this.fresh = true; this.v1 = new T.Vector3(); this.v2 = new T.Vector3(); this.ball = new T.Vector3(); this.held = new T.Vector3();
       this.src = new Float32Array(N); this.next = new Float32Array(N); this.off = new Float32Array(N); this.offV = new Float32Array(N); this.pre = new Float32Array(N); this.preV = new Float32Array(N); this.modes = {}; this.half = {}; this.info = {}; this.play = null; this.look = 0; this.trail = [];
       this.ft = [0, 1].map(() => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, oyaw: 0, v: [0, 0, 0, 0], wait: false })); this.yaw = 0; this.yawV = 0; this.k = 1; this.veer = 0; this.sink = this.sinkV = this.drop = 0; this.run = 0; this.curl = [0.45, 0.45]; this.spr = [0.2, 0.2]; this.q = { p: this.pre, fv: new Float32Array(6), v: [0, 0], back: [0, 0], path: new Float32Array(6), turn: [0, 0, 0], low: 1 }; this.vel = [0, 0]; this.acc = [0, 0]; this.eye = [0, 0, 1];
     }
     snap() { this.fresh = true; }
+    guarding(g, p, has) { const b = g.ball; return g.phase === 'live' && !has && (b.mode === 'held' ? g.p[b.owner].team !== p.team : b.mode === 'pass' && b.from.team !== p.team); }
 
     // Put a hand on the ball: n is the way the palm faces, d the way the fingers point.
     grip(c, b, n, d, curl = 0.45, spread = 0.7) {
@@ -94,26 +96,27 @@
         case 'hang': if (p.t < C.dunk.hang) return { c: c.swing, mir: 0, key: 'hang', t: 0.45 + 0.2 * sin(PI * p.t / C.dunk.hang), half: 0.14 }; return this.drops(p, c);
         case 'block': { const mir = this.reachSide > 0 ? 1 : 0; if (p.y > 0) this.landT = p.t; const up = C.jump.v / C.gravity; return { c: c.layup, mir, t: p.y > 0 ? line(p.t, 0, 0.6, up * 0.5, 0.8, up, 0.95, up * 2, 1.36) : 1.36 + (p.t - (this.landT || 0)), half: 0.05 }; }
         case 'trick': if (a.kind === 'spin') return { c: c.spin, mir: a.dir > 0 ? 1 : 0, t: this.spinAt(p), half: 0.06 }; return null;
-        case 'stumble': return { c: c.stagger, mir: p.i, t: line(p.t / a.time, 0, 0.3, 1, 1.5), half: 0.08 };
-        case 'fall': { const up = a.time - 0.8; return p.t < up ? { c: c.slip, mir: p.i, key: 'down', t: 0.24 + p.t * 1.1, half: 0.06 } : { c: c.getup, mir: p.i, key: 'rise', t: 0.12 + (p.t - up) * 1.45, half: 0.13 }; }
+        case 'stumble': return { c: c.stagger, mir: p.i & 1, t: line(p.t / a.time, 0, 0.3, 1, 1.5), half: 0.08 };
+        case 'fall': { const up = a.time - 0.8; return p.t < up ? { c: c.slip, mir: p.i & 1, key: 'down', t: 0.24 + p.t * 1.1, half: 0.06 } : { c: c.getup, mir: p.i & 1, key: 'rise', t: 0.12 + (p.t - up) * 1.45, half: 0.13 }; }
       }
       if (p.state === 'move' && this.landed < 0.6 && hypot(p.vx, p.vz) < 1.2) return this.drops(p, c); this.landed = 9;
-      if (g.phase === 'scored' || g.phase === 'over') if (p.state === 'move' && still && g.scorer !== undefined) { const won = g.scorer === p.i, clip = won ? c.wait2 : c.sad; this.partyT = (this.partyT || 0) + this.dt; return { c: clip, mir: p.i, t: (won ? 0.5 : 0.3) + this.partyT, key: won ? 'win' : 'lose', half: 0.2 }; }
+      if (g.phase === 'scored' || g.phase === 'over') if (p.state === 'move' && still && g.scorer !== undefined) { const won = this.won(g, p), clip = won ? c.wait2 : c.sad; this.partyT = (this.partyT || 0) + this.dt; return { c: clip, mir: p.i & 1, t: (won ? 0.5 : 0.3) + (g.trio ? p.i * 0.31 : 0) + this.partyT, key: won ? 'win' : 'lose', half: 0.2 }; }
       this.partyT = 0; return null;
     }
+    won(g, p) { return g.scorer !== undefined && g.p[g.scorer].team === p.team; }
     // Coming down from the rim: legs reach for the ground, and the knees take the landing.
-    drops(p, c) { const left = this.toLand(p); if (p.y > 0) { if (!(this.landed < 0)) this.fall0 = max(0.05, left); this.landed = -1; } else this.landed = this.landed < 0 ? 0 : this.landed + this.dt; return p.y > 0 ? { c: c.soar, mir: p.i, key: 'down', t: lerp(0.8, 0.56, clamp(left / this.fall0, 0, 1)), half: 0.12 } : { c: c.drop, mir: p.i, key: 'land', t: 0.37 + this.landed, half: 0.08 }; }
+    drops(p, c) { const left = this.toLand(p); if (p.y > 0) { if (!(this.landed < 0)) this.fall0 = max(0.05, left); this.landed = -1; } else this.landed = this.landed < 0 ? 0 : this.landed + this.dt; return p.y > 0 ? { c: c.soar, mir: p.i & 1, key: 'down', t: lerp(0.8, 0.56, clamp(left / this.fall0, 0, 1)), half: 0.12 } : { c: c.drop, mir: p.i & 1, key: 'land', t: 0.37 + this.landed, half: 0.08 }; }
     spinAt(p) { return lerp(this.spin0, 1.08, clamp(p.t / p.act.time, 0, 1)); }
     toLand(p) { return (p.vy + sqrt(max(0, p.vy * p.vy + 2 * C.gravity * p.y))) / C.gravity; }
 
     // Everything else: keep playing the current recording, and jump to a better moment when there is one.
     follow(p, g, has, dt, yaw) {
-      const q = this.q, live = g.phase === 'live', sp = hypot(p.vx, p.vz), guard = live && !has && g.ball.mode === 'held', cy = cos(yaw), sy = sin(yaw), P = this.play, trick = p.state === 'trick';
+      const q = this.q, live = g.phase === 'live', sp = hypot(p.vx, p.vz) / this.S, guard = this.guarding(g, p, has), cy = cos(yaw), sy = sin(yaw), P = this.play, trick = p.state === 'trick';
       const tags = has && live ? 'db' : guard ? (sp > 3 ? 'gbr' : 'g') : 'wri', hand = has && live ? p.hand : 0, key = tags[0] + hand + (sp > 3); this.look -= dt; let go = !P || P.key || this.fresh || !M.fits(P, tags, hand);
       if (!go) { const v = M.motion(P.c, P.t, P.mir, this.tmp || (this.tmp = [])), cs = hypot(v[0], v[1]), r = cs > 0.7 && sp > 0.7 ? clamp(sp / cs, 0.85, 1.22) : 1; P.rate += (r - P.rate) * damp(8, dt); P.t += dt * P.rate; if (P.t > P.c.len - 0.12) go = true; }
       if (this.look <= 0 || go || key !== this.tagKey) {
         // Where the player is heading, in its own frame: the speed it has, plus a share of what it is gaining.
-        const lx = p.vx * cy - p.vz * sy, lz = p.vx * sy + p.vz * cy, ax = this.acc[0] * cy - this.acc[1] * sy, az = this.acc[0] * sy + this.acc[1] * cy; q.v[0] = lx; q.v[1] = lz;
+        const Z = this.S, lx = (p.vx * cy - p.vz * sy) / Z, lz = (p.vx * sy + p.vz * cy) / Z, ax = (this.acc[0] * cy - this.acc[1] * sy) / Z, az = (this.acc[0] * sy + this.acc[1] * cy) / Z; q.v[0] = lx; q.v[1] = lz;
         M.AHEAD.forEach((t, i) => { const u = (1 - exp(-9 * t)) / 9, w = t - u; q.path[i * 2] = lx * t + ax * w / 9; q.path[i * 2 + 1] = lz * t + az * w / 9; q.turn[i] = clamp(this.yawV * 0.12, -0.9, 0.9); });
         const old = this.trail.find(e => this.time - e[0] <= M.BACK) || [0, p.x, p.z], bx = old[1] - p.x, bz = old[2] - p.z, far = hypot(bx, bz) > 2.5 ? 0 : 1; q.back[0] = (bx * cy - bz * sy) * far; q.back[1] = (bx * sy + bz * cy) * far;
         const close = this.near; q.low = guard ? 0.92 - 0.05 * close : trick ? 0.88 : has && live ? 0.99 - 0.06 * close : 1.05; if (this.fresh) M.sample(live ? M.clips.ready : M.clips.wait1, 1, 0, this.pre);
@@ -130,9 +133,9 @@
     }
 
     update(g, dt) {
-      const p = this.p, b = g.ball, foe = g.other(p), has = g.has(p), t = this.tgt, c = p.hand > 0 ? 'L' : 'R', off = p.hand > 0 ? 'R' : 'L', a = p.act || {}, sp = hypot(p.vx, p.vz), live = g.phase === 'live', guard = live && !has && b.mode === 'held'; this.dt = dt; this.time += dt;
-      this.landed = this.landed === undefined ? 9 : this.landed; this.facing(g, p, has, sp, dt); this.carry(g, p, b, has, dt); const yaw = this.yaw + (this.whirl ? 0 : p.spin), W = this.world.makeRotationY(yaw).setPosition(p.x, p.y, p.z), cy = cos(yaw), sy = sin(yaw); this.head = yaw; this.inv.copy(W).invert();
-      const lx = p.vx * cy - p.vz * sy, lz = p.vx * sy + p.vz * cy, k0 = damp(14, dt); if (dt) for (const i of [0, 1]) { const v = i ? p.vz : p.vx; this.acc[i] += (clamp((v - this.vel[i]) / dt, -30, 30) - this.acc[i]) * k0; this.vel[i] = v; }
+      const p = this.p, b = g.ball, foe = g.other(p), has = g.has(p), t = this.tgt, c = p.hand > 0 ? 'L' : 'R', off = p.hand > 0 ? 'R' : 'L', a = p.act || {}, sp = hypot(p.vx, p.vz), live = g.phase === 'live', guard = this.guarding(g, p, has), due = live && b.mode === 'pass' && b.to === p.i; this.dt = dt; this.time += dt;
+      this.landed = this.landed === undefined ? 9 : this.landed; this.facing(g, p, has, sp, dt); this.carry(g, p, b, has, dt); const yaw = this.yaw + (this.whirl ? 0 : p.spin), W = this.world.makeRotationY(yaw).scale(this.sv).setPosition(p.x, p.y, p.z), cy = cos(yaw), sy = sin(yaw); this.head = yaw; this.inv.copy(W).invert();
+      const lx = (p.vx * cy - p.vz * sy) / this.S, lz = (p.vx * sy + p.vz * cy) / this.S, k0 = damp(14, dt); if (dt) for (const i of [0, 1]) { const v = i ? p.vz : p.vx; this.acc[i] += (clamp((v - this.vel[i]) / dt, -30, 30) - this.acc[i]) * k0; this.vel[i] = v; }
       if (this.fresh) { this.trail.length = 0; this.acc[0] = this.acc[1] = 0; this.vel = [p.vx, p.vz]; } this.trail.unshift([this.time, p.x, p.z]); if (this.trail.length > 40) this.trail.length = 40;
       const ball = this.ball.set(b.x, b.y, b.z).applyMatrix4(this.inv), foeL = this.v1.set(foe.x, foe.y + 1.5, foe.z).applyMatrix4(this.inv); this.near = 1 - smooth(1.6, 3.2, hypot(foe.x - p.x, foe.z - p.z)); this.run = smooth(2.2, 4.5, sp); if (p.state !== 'block') this.reachSide = ball.x > 0 ? 1 : -1;
 
@@ -140,7 +143,7 @@
       const made = p.state === 'dunk' || p.state === 'hang', S = this.take(p, g, has); let half = 0.09;
       if (S) { S.key = S.key || p.state + (a.kind || ''); half = S.half || 0.09; this.play = S; this.tagKey = ''; S.id = S.key; S.rate = 1; } else this.follow(p, g, has, dt, yaw);
       const P = this.play, src = this.src, I = this.info, V = this.tmp2 || (this.tmp2 = [0, 0, 0]); M.sample(P.c, P.t, P.mir, src, I); M.sample(P.c, P.t + 1 / 30, P.mir, this.next); const dv = this.dv || (this.dv = new Float32Array(N)); for (let i = 0; i < N; i++) dv[i] = (this.next[i] - src[i]) * 30;
-      M.motion(P.c, P.t, P.mir, V); this.warp(src, lx, lz, V[0] * P.rate, V[1] * P.rate, sp, !S, dt);
+      M.motion(P.c, P.t, P.mir, V); this.warp(src, lx, lz, V[0] * P.rate, V[1] * P.rate, sp / this.S, !S, dt);
       const w = (this.body.rig && this.body.rig.W || 1) - 1; if (w) { for (const [q, s] of [['L', 1], ['R', -1]]) for (let i = 0; i < 3; i++) { src[O[`a${q}t`] + i] += s * 0.205 * w * src[O.sho + i]; src[O[`l${q}t`] + i] += s * 0.1 * w * src[O.hip + i]; } }
       t.set(src); let yell = false; this.uses = { L: '', R: '' }; for (const q of ['L', 'R']) this.fingers(q, guard ? 0.2 : lerp(0.42, 0.75, this.run), guard ? 0.75 : 0.25);
       if (p.state === 'dunk') { this.dunk(p, a, ball, c, off); yell = p.t / a.time > 0.45; } else if (p.state === 'hang') { this.hang(p, a, c, off); yell = true; }
@@ -155,17 +158,19 @@
 
       // 3. Eyes and hands.
       const look = has ? this.v2.set(...this.toLocal(0, 2.6, 0)) : ball, gaze = p.state === 'fall' ? 0 : S && S.key === 'lose' ? 0.15 : a.kind === 'spin' ? 0.25 : p.state === 'stumble' ? 0.3 : 0.8;
-      this.gaze(has && live && sp < 2 && p.state === 'move' ? foeL : look, gaze, dt);
+      if (p.state === 'pass' && a.fancy && p.t < (a.gone || 1) + 0.14) this.gaze(this.v2.set(-a.side * 3, 1.75, 1.3), 1, dt); // a no-look: eyes on somebody else
+      else this.gaze(has && live && sp < 2 && p.state === 'move' ? foeL : look, gaze, dt);
       if (g.phase === 'check') this.check(p, has, ball, off);
-      else if (p.state === 'move') { if (has) this.dribble(c, ball, sp); else if (guard) this.ward(ball); else if (live) { const d = hypot(ball.x, ball.z); if (d < 1.5 && ball.y < 2.4) this.reach(ball, smooth(1.5, 0.5, d)); } }
+      else if (p.state === 'move') { if (has) this.dribble(c, ball, sp); else if (due) this.await(ball); else if (guard) this.ward(ball); else if (live && b.mode !== 'held') { const d = hypot(ball.x, ball.z); if (d < 1.5 && ball.y < 2.4) this.reach(ball, smooth(1.5, 0.5, d)); } }
       else if (p.state === 'trick') this.trick(p, a, ball, c, off);
+      else if (p.state === 'pass') this.pass(p, a, ball, has);
       else if (p.state === 'shoot' || p.state === 'layup') this.gather(p, ball, c, off);
       else if (p.state === 'steal') this.swipe(p, ball);
       else if (p.state === 'frozen') { this.frozen(p, a); yell = true; }
       if (['stumble', 'block'].includes(p.state) || (p.state === 'fall' && p.t < 1) || (p.gb && has)) yell = true; if (p.state === 'fall') for (const q of ['L', 'R']) this.fingers(q, 0.25, 0.6);
-      if ((g.phase === 'scored' || g.phase === 'over') && g.scorer === p.i) { yell = true; if (S && S.key === 'win') this.party(p, g); }
-      if (p.state === 'move' && live) this.tuck(t, w + 1);
-      const act = made ? p.state + (p.state === 'hang' && p.t >= C.dunk.hang ? 2 : '') : p.state === 'move' ? '' : p.state, top = (made ? 15 : 12) * dt;
+      if ((g.phase === 'scored' || g.phase === 'over') && this.won(g, p)) { yell = true; if (S && S.key === 'win') this.party(p, g); }
+      if ((p.state === 'move' || p.state === 'oop') && live) this.tuck(t, w + 1);
+      const act = made ? p.state + (p.state === 'hang' && p.t >= C.dunk.hang ? 2 : '') : p.state === 'move' || p.state === 'oop' ? '' : p.state, top = (made ? 15 : 12) * dt;
       for (const q of ['L', 'R']) {
         const use = this.uses[q]; this.ease(q, use === 'ball' ? 'ball' + act : use === 'free' || use === 'rim' ? use + act : 'c' + use + act + P.id, use === 'ball' ? 0.05 : use ? 0.07 : half + 0.015, t, use ? null : dv);
         const o = O[`a${q}t`], pr = this.pre, x = t[o] - pr[o], y = t[o + 1] - pr[o + 1], z = t[o + 2] - pr[o + 2], n = hypot(x, y, z); if (n > top && !this.fresh && dt) for (let i = 0; i < 3; i++) { const e = (t[o + i] - pr[o + i]) * (1 - top / n); t[o + i] -= e; }
@@ -196,7 +201,7 @@
     feet(p, s, yaw, flat, dt) {
       const cy = cos(yaw), sy = sin(yaw), at = this.at || (this.at = [0, 0, 0]), w = this.body.rig && this.body.rig.W || 1, H = O.hip, E = O.pel; let need = 0;
       this.ft.forEach((f, i) => {
-        const q = i ? 'R' : 'L', d = O[`l${q}d`], down = flat && this.info[q] && p.state !== 'fall'; this.sole(s, q, at); const wx = p.x + at[0] * cy + at[2] * sy, wz = p.z - at[0] * sy + at[2] * cy, ty = atan2(s[d], s[d + 2]) + yaw, r = exp(-21 * dt);
+        const q = i ? 'R' : 'L', d = O[`l${q}d`], down = flat && this.info[q] && p.state !== 'fall'; this.sole(s, q, at); const Z = this.S, wx = p.x + (at[0] * cy + at[2] * sy) * Z, wz = p.z + (at[2] * cy - at[0] * sy) * Z, ty = atan2(s[d], s[d + 2]) + yaw, r = exp(-21 * dt);
         if (this.fresh) { f.on = f.wait = false; f.ox = f.oz = f.oy = f.oyaw = 0; f.v = [0, 0, 0, 0]; } else if (!f.on) OFFS.forEach((k, j) => { const a = f.v[j] + f[k] * 21; f[k] = r * (f[k] + a * dt); f.v[j] = r * (f.v[j] - a * 21 * dt); }); // swing over to where the recording has it, from rest
         if (f.wait && (!down || (f.up > 0.17 && hypot(f.ox, f.oz) < 0.06))) f.wait = false; // let go too soon: finish the step before planting again
         if (down && !f.on && !f.wait) { f.on = true; f.x = wx + (f.ox || 0); f.z = wz + (f.oz || 0); f.yaw = ty + (f.oyaw || 0); f.y0 = at[1] + (f.oy || 0); }
@@ -206,7 +211,7 @@
         const err = f.on ? hypot(f.x - wx, f.z - wz) : 0; if (f.on && (!down || err > 0.42)) { f.on = false; f.wait = down; f.v = [0, 0, 0, 0]; f.ox = clamp(f.x - wx, -0.5, 0.5); f.oz = clamp(f.z - wz, -0.5, 0.5); f.oy = f.y0 - at[1]; f.oyaw = wrap(f.yaw - ty); f.up = 0; f.hop = min(0.085, 0.02 + 0.22 * hypot(f.ox, f.oz)); }
         if (!f.on) f.up = (f.up || 0) + dt; const hop = f.on || !f.hop ? 0 : f.hop * sin(PI * min(1, f.up / 0.2)); // a foot let go picks up instead of scraping
         let x, y, z, turn; if (f.on) { f.y0 += (0.012 - f.y0) * damp(22, dt); const e = wrap(ty - f.yaw); if (abs(e) > 0.45) f.yaw += (e - Math.sign(e) * 0.45) * damp(20, dt); x = f.x; z = f.z; y = f.y0 + (f.lift || 0); turn = wrap(f.yaw - ty); } else { x = wx + f.ox; z = wz + f.oz; y = at[1] + f.oy + hop; turn = f.oyaw; }
-        const dx = x - p.x, dz = z - p.z; at[0] = dx * cy - dz * sy; at[2] = dx * sy + dz * cy; at[1] = flat || p.state === 'fall' ? max(f.on || p.state === 'fall' ? 0.008 : 0.012 + 0.036 * min(1, f.up / 0.045), y) : y; turnXZ(s, d, cos(turn), sin(turn));
+        const dx = (x - p.x) / Z, dz = (z - p.z) / Z; at[0] = dx * cy - dz * sy; at[2] = dx * sy + dz * cy; at[1] = flat || p.state === 'fall' ? max(f.on || p.state === 'fall' ? 0.008 : 0.012 + 0.036 * min(1, f.up / 0.045), y) : y; turnXZ(s, d, cos(turn), sin(turn));
         this.ankle(s, q, at); if (s[O[`l${q}t`] + 1] < 0.1 && p.y < 0.01) { s[O[`l${q}t`] + 1] = 0.1; } // heels do not sink in
         // Too far for the leg: come up on the toes first, then let the hips sink a little.
         const sd = i ? -1 : 1, jx = s[E] + sd * 0.1 * w * s[H], jy = s[E + 1] - 0.045 + sd * 0.1 * w * s[H + 1], jz = s[E + 2] + sd * 0.1 * w * s[H + 2], o = O[`l${q}t`], far = () => hypot(s[o] - jx, s[o + 1] - jy, s[o + 2] - jz) - 0.932;
@@ -245,7 +250,9 @@
     toLocal(x, y, z) { const q = this.v2.set(x, y, z).applyMatrix4(this.inv); return [q.x, q.y, q.z]; }
     gaze(at, amount, dt) {
       const y = 1.62, x = clamp(at.x, -3, 3), z = at.z, d = hypot(x, z) || 1, a = clamp(atan2(x, z), -1.15, 1.15), up = clamp((at.y - y) / max(1, d), -0.45, 0.6), e = this.eye, k = this.fresh ? 1 : damp(9, dt), t = this.tgt, o = O.hd, n = hypot(t[o], t[o + 1], t[o + 2]) || 1; this.see = this.fresh ? amount : (this.see || 0) + (amount - (this.see || 0)) * k;
-      e[0] += (sin(a) - e[0]) * k; e[1] += (up - e[1]) * k; e[2] += (cos(a) - e[2]) * k; for (let i = 0; i < 3; i++) t[o + i] = lerp(t[o + i] / n, e[i], this.see * 0.85); this.body.look.value.set(clamp(atan2(x, z) * 0.35, -0.22, 0.22), clamp(up * 0.3, -0.12, 0.12));
+      e[0] += (sin(a) - e[0]) * k; e[1] += (up - e[1]) * k; e[2] += (cos(a) - e[2]) * k; for (let i = 0; i < 3; i++) t[o + i] = lerp(t[o + i] / n, e[i], this.see * 0.85);
+      { const u = O.hu, l = t[o] ** 2 + t[o + 1] ** 2 + t[o + 2] ** 2 || 1, k2 = (t[u] * t[o] + t[u + 1] * t[o + 1] + t[u + 2] * t[o + 2]) / l; for (let i = 0; i < 3; i++) t[u + i] -= t[o + i] * k2; } // tip the head as well as turn it: the people in the recordings watched the floor
+      this.body.look.value.set(clamp(atan2(x, z) * 0.35, -0.22, 0.22), clamp(up * 0.3, -0.12, 0.12));
     }
 
     // ------------------------------------------------- hands, and hand-made poses
@@ -261,6 +268,24 @@
       for (const c of ['L', 'R']) { const s = c === 'L' ? 1 : -1, m = 0.5 + 0.5 * s * this.sideT, to = [s * lerp(lerp(0.56, 0.4, m), 0.42, run), lerp(lerp(0.1, 0.27, m), 0.14, run) + i * s + y, lerp(0.28, 0.42, m)], n = [s * lerp(-0.7, -0.45, m), lerp(-0.15, -0.3, m), lerp(0.5, 0.7, m)], d = [s * 0.35, lerp(0.05, 0.7, m), 0.4], e = [s * 0.8, -0.5, -0.5], w = k * 0.85; for (let j = 0; j < 3; j++) { const o = O[`a${c}t`] + j, q = O[`a${c}n`] + j, r = O[`a${c}d`] + j, u = O[`a${c}p`] + j; t[o] = lerp(t[o], to[j], w); t[q] = lerp(t[q], n[j], w); t[r] = lerp(t[r], d[j], w); t[u] = lerp(t[u], e[j], w); } this.fingers(c, 0.16, 0.85); this.uses[c] = 'near'; }
     }
     reach(ball, k) { for (const c of ['L', 'R']) { const s = c === 'L' ? 1 : -1, o = O[`a${c}t`], p = this.tgt, e = O.pel; for (let i = 0; i < 3; i++) p[o + i] = lerp(p[o + i], [ball.x + s * 0.13, ball.y, ball.z - 0.12][i] - p[e + i], k); set(p, `a${c}n`, -s, 0, 0.3); set(p, `a${c}d`, 0, 0, 0); this.fingers(c, 0.25, 0.8); this.uses[c] = 'near'; } }
+    // Two hands on the ball, push it off the chest, and leave the fingers pointing after it.
+    pass(p, a, ball, has) {
+      const t = this.tgt, up = a.up ? smooth(C.pass.windup * 0.8, C.pass.hold, p.t) : 0;
+      if (a.fancy && !a.up) { // one hand, off the hip or round the back
+        const c = p.hand > 0 ? 'L' : 'R', s = p.hand, q = c === 'L' ? 'R' : 'L', d = a.side, round = d !== s;
+        if (has) { const k = smooth(0, a.wind, p.t); this.grip(c, ball, round ? [d * 0.6 - s * 0.3 * (1 - k), 0.1, lerp(0.5, 0.75, k)] : [d * 0.5, -0.45, -0.2], [0, 0, 0], 0.4, 0.8); set(t, `a${c}p`, s * 0.8, -0.1, -0.8); this.arm(q, [0.34, 0.02, 0.24], [0.8, -0.3, -0.6], [-0.6, -0.4, 0.4], [0, -0.2, 0.6], 0.35); return; }
+        const k = 1 - smooth(0.1, 0.24, p.t - a.gone); if (round) { this.arm(c, [-0.02, -0.02, -0.26], [0.85, -0.1, -0.75], [-0.4, 0.1, 0.8], [-0.7, 0, -0.1], 0.2); if (k < 0.5) this.uses[c] = ''; } else this.arm(c, [lerp(0.38, 0.66, k), lerp(0, 0.16, k), 0.2], [0.5, -0.6, -0.6], [0.2, -0.6, 0.5], [0.95, 0.1, 0.2], 0.18);
+        this.arm(q, [0.34, 0.04, 0.22], [0.8, -0.3, -0.6], [-0.6, -0.4, 0.4], [0, -0.2, 0.6], 0.35); return;
+      }
+      if (has) { const k = smooth(0, C.pass.windup, p.t); for (const c of ['L', 'R']) { const s = c === 'L' ? 1 : -1; this.grip(c, ball, [-0.85 * s, 0, lerp(0.1, 0.5, k)], [0, 0, 0], 0.4, 0.8); set(t, `a${c}p`, s, lerp(-0.55, 0, up), lerp(-0.4, 0.4, up)); } return; }
+      const k = 1 - smooth(0.09, 0.23, p.t - a.gone); if (a.lob) { for (const c of ['L', 'R']) this.arm(c, [0.17, lerp(0.35, 0.78, k), lerp(0.36, 0.3, k)], [0.8, -0.1, 0.5], [-0.25, -0.55, 0.8], [0.05, 0.75, 0.55], 0.16); return; }
+      for (const c of ['L', 'R']) this.arm(c, [0.19, lerp(0.2, 0.44, k), lerp(0.36, 0.6, k)], [0.95, -0.4, -0.3], [-0.35, -0.75, 0.5], [0.12, 0.25, 0.95], 0.18);
+    }
+    // Hands up in front of the chest until the ball gets there.
+    await(ball) {
+      const d = hypot(ball.x, ball.z), to = clamp(atan2(ball.x, ball.z), -0.9, 0.9), c0 = cos(to), s0 = sin(to); for (const c of ['L', 'R']) { const s = c === 'L' ? 1 : -1, x = s * 0.17, z = 0.42; this.arm(c, [0, 0, 0], [0.95, -0.6, -0.3], [-0.3, 0.05, 1], [0, 0.75, 0.45], 0.2); set(this.tgt, `a${c}t`, x * c0 + z * s0, 0.36, z * c0 - x * s0); }
+      if (d < 1.3) this.reach(ball, smooth(1.3, 0.45, d));
+    }
     trick(p, a, ball, c, off) {
       const k = p.t / a.time, t = this.tgt, from = a.from > 0 ? 'L' : 'R', to = a.to > 0 ? 'L' : 'R';
       if (a.kind === 'dome') {
@@ -290,9 +315,12 @@
       const cx = t[O.pel] + t[O.neck] * 0.9, cy = t[O.pel + 1] + t[O.neck + 1] * 0.9, cz = t[O.pel + 2] + t[O.neck + 2] * 0.9, side = 0.205 * (W - 1);
       // Keys: moment, where the ball is from the shoulders (out, up, ahead), which way the palm faces, which way the elbow points.
       const K = KEYS[mill ? 'mill' : a.level >= 2 ? 'whirl' : two ? 'two' : 'one'], f = this.key(K, k, this.kf || (this.kf = [])), hit = smooth(0.8, 1, k), b = this.dk || (this.dk = [0, 0, 0]), from = 1 - smooth(0, 0.18, k), at = [cx + s * (f[0] + side * min(1, abs(f[0]) * 5)), cy + f[1], cz + f[2]], end = [rim[0], rim[1] + lerp(0.34, 0.05, smooth(0.86, 1, k)), rim[2]];
-      for (let i = 0; i < 3; i++) b[i] = lerp(lerp(at[i], end[i], hit), [ball.x, ball.y, ball.z][i], from); const B = { x: b[0], y: b[1], z: b[2] };
+      const air = a.oop || a.putback, w = air ? a.got === undefined ? 1 : 1 - smooth(0, 0.13, p.t - a.got) : 0; // up for a lob or a miss: both hands above the head until the ball is in them
+      for (let i = 0; i < 3; i++) b[i] = lerp(lerp(at[i], end[i], hit), [ball.x, ball.y, ball.z][i], air ? 0 : from);
+      if (w > 0) { const up = smooth(0, 0.34, k), r = [cx + (ball.x - cx) * 0.35, cy + lerp(0.1, 0.72, up), cz + lerp(0.34, 0.14, up)], n = hypot(ball.x - r[0], ball.y - r[1], ball.z - r[2]), near = smooth(0.75, 0.15, n) * up; for (let i = 0; i < 3; i++) b[i] = lerp(b[i], lerp(r[i], [ball.x, ball.y, ball.z][i], near), w); }
+      const B = { x: b[0], y: b[1], z: b[2] };
       const hold = q => { const e = q === 'L' ? 1 : -1; this.grip(q, B, [-0.8 * e, f[4], f[5]], [0, 0, 0], 0.4, 0.8); set(t, `a${q}p`, e * f[6], f[7], f[8]); };
-      if (two) { hold('L'); hold('R'); return; }
+      if (two || w > 0.35) { hold('L'); hold('R'); return; }
       this.grip(c, B, [s * f[3], f[4], f[5]], [0, 0, 0], 0.5, 0.85); set(t, `a${c}p`, s * f[6], f[7], f[8]);
       // The other hand helps with the gather, then swings out and back for balance.
       const help = 1 - smooth(...(a.level >= 2 ? [0.38, 0.5] : [0.2, 0.34]), k); if (help > 0.5) { this.grip(off, B, [s * 0.85, 0.15, 0.4], [0, 0, 0], 0.35, 0.7); set(t, `a${off}p`, -s, -0.6, -0.4); return; }
@@ -316,7 +344,7 @@
     }
     // After a basket: raise the roof, flex, or wag a finger.
     party(p, g) {
-      const q = this.partyT, kind = (p.score + p.tally.dunks) % 3, over = g.phase === 'over', t = this.tgt;
+      const q = this.partyT, kind = (p.score + p.tally.dunks + (g.trio ? p.i : 0)) % 3, over = g.phase === 'over', t = this.tgt;
       if (kind === 0 || over) { const b = abs(sin(q * 5.5)); for (const c of ['L', 'R']) this.arm(c, [0.4, 0.84 + 0.2 * b, 0.1], [1, 0.1, -0.3], [0, 0.8, 0.4], [0.05, 0.35 + 0.6 * b, 0.25], 0.12); t[O.pel + 1] -= 0.05 * (1 - b); }
       else if (kind === 1) { const b = 0.5 + 0.5 * sin(q * 7); for (const c of ['L', 'R']) this.arm(c, [0.43, 0.68 + 0.03 * b, 0.1], [1, 0.05, -0.1], [-0.6, 0, -0.8], [-0.4 - 0.1 * b, 0.8, 0], 1.5); t[O.neck + 2] -= 0.03; }
       else { this.arm('R', [0.24 + 0.05 * sin(q * 11), 0.62, 0.34], [0.8, -0.8, 0], [-0.3, 0, 0.9], [0.25 * sin(q * 11), 0.9, 0.1], 0.9); this.arm('L', [0.32, 0.02, 0.1], [1, 0, -0.7], [-1, 0, 0], [-0.5, -0.4, 0.3], 0.7); }

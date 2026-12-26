@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Street Hoops</title>
-<meta name="description" content="One-on-one streetball in the browser. Break ankles, dunk on people, first to 11.">
+<meta name="description" content="One-on-one and three-on-three streetball in the browser. Break ankles, dunk on people, first to 11.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -29,6 +29,7 @@
   <div class="stick"></div><div class="base"><div class="nub"></div></div>
   <div class="pads">
     <button data-key="gb" class="pad gb">Break</button>
+    <button data-key="pass" class="pad pass">Pass</button>
     <button data-key="trick" class="pad trick">Trick</button>
     <button data-key="shoot" class="pad shoot">Shoot</button>
   </div>
@@ -43,6 +44,9 @@
     <label class="card brick"><input type="radio" name="who" value="brick"><canvas></canvas><span class="name">Brick</span><span class="note">Strong, swats shots</span></label>
   </fieldset>
   <div class="row">
+    <fieldset class="chips"><legend>Game</legend>
+      <label><input type="radio" name="size" value="1" checked><span>1 on 1</span></label><label><input type="radio" name="size" value="3"><span>3 on 3</span></label>
+    </fieldset>
     <fieldset class="chips"><legend>Opponent</legend>
       <label><input type="radio" name="level" value="rookie" checked><span>Rookie</span></label><label><input type="radio" name="level" value="baller"><span>Baller</span></label><label><input type="radio" name="level" value="legend"><span>Legend</span></label>
     </fieldset>
@@ -51,6 +55,16 @@
     </fieldset>
   </div>
   <div class="row actions"><button class="go" id="play"><canvas></canvas><span>Play</span></button><button class="plain" data-act="help">Controls</button><button class="plain" data-act="music">Music on</button></div>
+</section>
+
+<section id="team" class="screen" hidden>
+  <button class="plain" data-act="quit">Back</button>
+  <h2>Pick your team</h2>
+  <div class="who"></div>
+  <div class="sides">
+    <button id="pickA" data-team="blacktop"><canvas></canvas><span>Blacktop</span><i>You</i></button>
+    <button id="pickB" data-team="eastside"><canvas></canvas><span>Eastside</span><i>You</i></button>
+  </div>
 </section>
 
 <section id="pause" class="screen middle" hidden>
@@ -75,7 +89,8 @@
       <tr><th>Turbo</th><td><kbd>Shift</kbd></td><td><kbd>Shift</kbd></td><td>Right trigger</td><td>Drag further</td></tr>
       <tr><th>Shoot, dunk, jump</th><td><kbd>X</kbd> or <kbd>Space</kbd></td><td><kbd>J</kbd> or <kbd>Space</kbd></td><td>X or B</td><td>Shoot</td></tr>
       <tr><th>Trick, steal</th><td><kbd>Z</kbd></td><td><kbd>K</kbd> or <kbd>E</kbd></td><td>A</td><td>Trick</td></tr>
-      <tr><th>Gamebreaker</th><td><kbd>C</kbd></td><td><kbd>L</kbd> or <kbd>Q</kbd></td><td>Y</td><td>Break</td></tr>
+      <tr><th>Gamebreaker</th><td><kbd>C</kbd>, or <kbd>V</kbd> in 3 on 3</td><td><kbd>L</kbd>, or <kbd>Q</kbd> in 3 on 3</td><td>Y</td><td>Break</td></tr>
+      <tr><th>Pass, switch player (3 on 3)</th><td><kbd>C</kbd></td><td><kbd>L</kbd></td><td>B</td><td>Pass</td></tr>
       <tr><th>Pause</th><td><kbd>P</kbd> or <kbd>Esc</kbd></td><td><kbd>P</kbd> or <kbd>Esc</kbd></td><td>Start</td><td>Pause</td></tr>
     </tbody></table>
   <ul>
@@ -84,6 +99,7 @@
     <li>A trick goes the way you are pushing: sideways to cross over, forward to spin, back to step back. Push nothing up close to bounce it off their head.</li>
     <li>Mixed-up tricks fill the Gamebreaker faster. When it is full, use it: your next basket is worth one more and takes one from them.</li>
     <li>After a steal or a rebound, take the ball back past the arc.</li>
+    <li>3 on 3: push towards a teammate and pass. The ring shows who gets it. Hold the button instead and it goes up as an alley-oop: press shoot as they catch it for perfect timing. Pass on turbo for a no-look. Hold shoot under the rim to put back a miss. On defence the same button takes over the player nearest the ball.</li>
   </ul></div>
   <button class="go" data-act="back"><canvas></canvas><span>Got it</span></button>
 </section>
@@ -91,17 +107,20 @@
 <div id="load"><span>Painting the court</span><i><b></b></i></div>
 
 <script>
-// Fill the loading bar as the big files arrive.
-{ let mb = 0; const bar = document.querySelector('#load b'); document.addEventListener('load', e => { if (e.target.dataset && e.target.dataset.mb) { mb += +e.target.dataset.mb; bar.style.transform = `scaleX(${0.05 + mb / 14.5 * 0.8})`; } }, true); }
+// Fetch the players, a lighter set for phones, and fill the loading bar as the big files arrive.
+{
+  const lite = matchMedia('(pointer: coarse)').matches || /[?&]low\b/.test(location.search), got = {}, bar = document.querySelector('#load b'); let mb = 0;
+  document.addEventListener('load', e => { if (e.target.dataset && e.target.dataset.mb) { mb += +e.target.dataset.mb; bar.style.transform = `scaleX(${0.05 + Math.min(1, mb / 8.5) * 0.8})`; } }, true);
+  const fetch1 = n => got[n] = got[n] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/models/${lite ? 'lite/' : ''}${n}.js`; s.dataset.mb = 2.1; s.onload = ok; s.onerror = () => { got[n] = null; s.remove(); no(new Error('could not load ' + n)); }; document.head.append(s); });
+  window.SH = { lite, want: names => Promise.all(names.map(fetch1)) }; SH.want(['tempo', 'brick', 'crowd']).catch(() => {});
+}
 </script>
 <script src="vendor/three.min.js" data-mb="0.6"></script>
 <script src="js/config.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/team.js"></script>
 <script src="js/rig.js"></script>
-<script src="assets/models/tempo.js" data-mb="3.8"></script>
-<script src="assets/models/brick.js" data-mb="4.2"></script>
-<script src="assets/models/crowd.js" data-mb="5.9"></script>
 <script src="js/characters.js"></script>
 <script src="assets/motion.js" data-mb="1.5"></script>
 <script src="js/motion.js"></script>

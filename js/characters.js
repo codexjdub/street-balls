@@ -7,7 +7,7 @@
 
   function geometry(g) {
     const geo = new T.BufferGeometry(), at = (n, a, s, norm) => geo.setAttribute(n, new T.BufferAttribute(a, s, norm));
-    at('position', unpack16(g.pos, g.pb), 3); at('normal', new Int8Array(bytes(g.nor).buffer), 3, true); at('ao', bytes(g.ao), 1, true);
+    at('position', unpack16(g.pos, g.pb), 3); if (g.nor) { at('normal', new Int8Array(bytes(g.nor).buffer), 3, true); at('ao', bytes(g.ao), 1, true); }
     at('skinIndex', bytes(g.bone), 4); at('skinWeight', bytes(g.wt), 4, true);
     if (g.loc) at('loc', unpack16(g.loc, g.lb), 3); if (g.tint) at('tint', bytes(g.tint), 3, true);
     const idx = bytes(g.idx).buffer; geo.setIndex(new T.BufferAttribute(g.n > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1)); return geo;
@@ -50,7 +50,7 @@ float fr=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.);reflectedLight
     return mat;
   }
 
-  const inverse = new Map(); // rest-pose inverses per build
+  const UNSEEN = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // a rough stand-in that only throws the shadow
   class Body {
     constructor(model) {
       const rig = this.rig = Object.assign({}, model.rig); this.frames = R.frames();
@@ -59,8 +59,9 @@ float fr=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.);reflectedLight
       this.bones = R.BONES.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }); this.skeleton = new T.Skeleton(this.bones, inv);
       this.look = { value: new T.Vector2() }; this.glow = { value: new T.Vector3() }; this.group = new T.Group(); this.world = new T.Matrix4(); this.meshes = {}; this.tail = [0, 1, 2].map(() => new T.Vector3()); this.soft = { hem: new T.Vector3(), chain: new T.Vector3(), tail: this.tail };
       for (const k in model.groups) {
-        const g = model.groups[k], geo = g.geo || (g.geo = geometry(g)), m = new T.SkinnedMesh(geo, material(g.mat, this)); m.bind(this.skeleton, new T.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.group.add(m); this.meshes[k] = m;
+        const g = model.groups[k], geo = g.geo || (g.geo = geometry(g)), m = new T.SkinnedMesh(geo, material(g.mat, this)); m.bind(this.skeleton, new T.Matrix4()); m.frustumCulled = false; m.castShadow = !model.shade; m.receiveShadow = true; this.group.add(m); this.meshes[k] = m;
       }
+      if (model.shade) { const m = new T.SkinnedMesh(model.shade.geo || (model.shade.geo = geometry(model.shade)), UNSEEN); m.bind(this.skeleton, new T.Matrix4()); m.frustumCulled = false; m.castShadow = true; this.group.add(m); }
       this.face(0);
     }
     face(yell) { if (this.meshes.head1) { this.meshes.head0.visible = !yell; this.meshes.head1.visible = !!yell; } }

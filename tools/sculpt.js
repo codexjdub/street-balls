@@ -37,7 +37,7 @@ function sculpt(sp, fan = false) {
   const traps = A.map(a => cone(at(1.02, -0.02), a.sj, 0.052, 0.05));
   const torso = U(0.07, chestS, waistS, hipS, ell(TF, 0.078, 0.76 * TL, 0.07, 0.088 * W, 0.062, 0.045), ell(TF, -0.078, 0.76 * TL, 0.07, 0.088 * W, 0.062, 0.045), ...traps);
   const h = (x, y, z) => FH.at(x * K, y * K, z * K), e = (x, y, z, a, b, c) => ell(FH, x * K, y * K, z * K, a * K, b * K, c * K), thick = sp.thick || 1;
-  const throat = U(0.03, cone(at(0.95, -0.012), hc.clone().addScaledVector(hu, -0.04).addScaledVector(hd, -0.018), 0.066 * thick, 0.056 * thick), cone(at(0.98, 0.05, 0.03), h(0.05, -0.04, -0.005), 0.018, 0.02), cone(at(0.98, 0.05, -0.03), h(-0.05, -0.04, -0.005), 0.018, 0.02));
+  const throat = U(0.03, cone(at(0.95, -0.012), hc.clone().addScaledVector(hu, -0.04).addScaledVector(hd, -0.018), 0.062 * thick, 0.0495 * thick), cone(at(0.98, 0.05, 0.03), h(0.05, -0.04, -0.005), 0.018, 0.02), cone(at(0.98, 0.05, -0.03), h(-0.05, -0.04, -0.005), 0.018, 0.02));
 
   // ------------------------------------------------------------- weights
   const segs = [[B.chest, chestS], [B.spine, waistS], [B.hips, hipS], [B.neck, cone(at(1.0, -0.01), at(1.12, 0), 0.06 * thick, 0.058 * thick)]];
@@ -96,29 +96,65 @@ function sculpt(sp, fan = false) {
 
   // ------------------------------------------------------------- head
   const heads = [], Eo = 0.0335, Ey = 0.004, Ez = 0.072, br = sp.brow || 0, two = f => [f(1), f(-1)];
-  const hats = [], headBox = box([h(-0.1, -0.15, -0.13), h(0.1, 0.17, 0.13), h(-0.1, 0.17, -0.13), h(0.1, -0.15, 0.13)], 0.012), cap = g => e(0, 0.05, -0.018, 0.077 + g, 0.083 + g, 0.097 + g);
+  const hats = [], headBox = box([h(-0.1, -0.15, -0.13), h(0.1, 0.17, 0.13), h(-0.1, 0.17, -0.13), h(0.1, -0.15, 0.13), h(0, -0.165, 0.05)], 0.012), cap = g => e(0, 0.05, -0.018, 0.077 + g, 0.083 + g, 0.097 + g);
+  // What makes one face different from the next. 1 (or 0) is the middle of the road.
+  const fc = Object.assign({ jaw: 1, chin: 1, nose: 1, lips: 1, brow: 1, lid: 0.4, cheek: 1, lean: 0.4, long: 0, smile: 0.1, slant: 0.1, beard: sp.beard ? (sp.beard > 0.7 ? 'full' : 'goatee') : '' }, sp.face), full = fc.beard === 'full' ? 1 : 0;
   const makeHead = (mo, group) => {
-    const j = mo * 0.02, mw = 0.0255 + mo * 0.004, mh = 0.0012 + j * 0.78, my = -0.0505 - j * 0.55;
-    let f = U(0.03 * K, e(0, 0.05, -0.018, 0.077, 0.083, 0.097), e(0, 0.008, 0.022, 0.067, 0.085, 0.068), e(0, -0.06 - j * 0.7, 0.03, 0.053, 0.044 + j * 0.5, 0.052), ...two(s => e(s * 0.05, -0.05 - j * 0.4, 0.004, 0.02, 0.034, 0.028)));
-    f = U(0.02 * K, f, e(0, -0.1 - j, 0.066, 0.022, 0.018, 0.018), ...two(s => e(s * 0.049, -0.018, 0.05, 0.02, 0.014, 0.022)), ...two(s => cone(h(s * 0.012, 0.03, 0.088), h(s * 0.05, 0.026, 0.066), 0.0115 * K, 0.01 * K)), e(0, -0.054 - j * 0.3, 0.074, 0.03, 0.026 + j * 0.6, 0.02));
-    f = sub(f, U(0.01, ...two(s => e(s * 0.033, 0.004, 0.098, 0.021, 0.014, 0.018))), 0.018 * K);
-    f = U(0.012 * K, f, cone(h(0, 0.02, 0.09), h(0, -0.02, 0.111), 0.0085 * K, 0.0125 * K), ...two(s => e(s * 0.0135, -0.0245, 0.102, 0.0098, 0.0085, 0.011)));
-    f = U(0.006 * K, f, ...two(s => e(s * Eo, Ey, Ez, 0.0178, 0.0165, 0.0168)));
-    f = sub(f, U(0.004, ...two(s => e(s * Eo, Ey - 0.0015, Ez + 0.02, 0.0142, 0.0062 * (sp.wide || 1), 0.02))), 0.003 * K);
-    const lips = inF(FH, (x, y, z) => {
-      x /= K; y /= K; z /= K; const zc = (mo > 0.05 ? 0.0965 : 0.0915) - x * x * 13 - j * 0.12, yy = y - my, a = atan2(yy / mh, x / mw), r = sqrt((x / mw) ** 2 + (yy / mh) ** 2), dx = x - (r > 1 ? cos(a) * mw : x), dy = yy - sin(a) * mh;
-      return (sqrt(dx * dx + dy * dy + (z - zc) * (z - zc) * 0.55) - ((mo > 0.05 ? 0.0068 : 0.0058) - 0.0032 * min(1, (x / mw) ** 2) + (yy < 0 ? 0.0012 : 0))) * K * 0.8;
-    });
-    f = U(0.011 * K, f, lips); if (mo > 0.05) f = sub(f, e(0, my, 0.095, mw - 0.002, mh * 0.92, 0.035), 0.004 * K);
-    f = U(0.008 * K, f, ...two(s => sub(e(s * 0.0815, -0.002, -0.01, 0.0095, 0.0325, 0.0195), e(s * 0.09, 0.002, -0.006, 0.007, 0.02, 0.011), 0.006)));
-    f = sub(f, U(0.002, ...two(s => e(s * 0.0085, -0.0315, 0.106, 0.0038, 0.004, 0.005))), 0.004 * K);
-    const fl = sp.fadeLow ?? -0.02, n = (v, d = 4) => { const t = v.toFixed(d); return v < 0 ? `(${t})` : t; };
-    const hairline = sp.hairline ? `{float line=.072-.05*smoothstep(.05,.078,xx),side=smoothstep(0.,-.02,F.z-.045),top=smoothstep(line,line+.006,F.y),back=side*smoothstep(${n(fl)},${n(fl + 0.05)},F.y);C=mix(C,${glc(sp.hair)},max(top,back)*(.82+.18*nn(L.xy*900.))*${n(sp.hairAmt ?? 0.93)});}` : '';
-    const beard = sp.beard ? `{float tp=-.0365+.034*smoothstep(.04,.078,xx),b=smoothstep(.004,-.004,F.y-tp)*smoothstep(-.012,.012,F.z),mx=length(vec2(xx/${n(0.0325 + mo * 0.004)},(F.y-${n(my)})/${n(0.0095 + j * 0.8)}));b*=smoothstep(.96,1.12,mx)*smoothstep(${n(-0.135 - j)},${n(-0.118 - j)},F.y);C=mix(C,${glc(sp.hair)},b*${n(sp.beard)}*(.82+.18*nn(L.xy*700.+L.z*300.)));}` : '';
-    mats[group] = { color: sp.skin, rough: 0.47, skin: true, rcode: 'if(L.x>2.5)roughnessFactor=.12;else if(L.y>2.5)roughnessFactor=.35;', code:
-      `if(L.x>2.5){vec2 E=vec2(L.x-5.,L.y)-look*step(0.,L.z);float r=length(E);C=mix(vec3(.86,.8,.72),vec3(.55,.38,.32),smoothstep(.55,1.,abs(L.x-5.)));C=mix(C,vec3(.006,.003,.002),smoothstep(.52,.47,r));C=mix(C,${glc(sp.iris || '#4a2a16')}*(.7+.6*r),smoothstep(.46,.42,r));C=mix(C,vec3(.002),smoothstep(.24,.2,r));C+=vec3(.9)*smoothstep(.1,.06,length(E-vec2(.13,.16)));C*=mix(.45,1.,smoothstep(.5,.15,L.y));}else if(L.y>7.)C=vec3(.022,.003,.004);else if(L.y>2.5)C=vec3(.78,.73,.64)*(.75+.25*smoothstep(.03,0.,abs(L.x)));else{${mottle}` +
-      `const float K=${n(K)};vec3 F=L/K;float xx=abs(F.x);if(F.z>.05){float by=.0265+${n(-br * 0.005)}+(xx-.012)*${n(0.12 + br * 0.32)}-pow(max(0.,xx-.036),2.)*28.,bw=.0052-.0028*smoothstep(.03,.056,xx),b=smoothstep(bw,bw*.55,abs(F.y-by))*smoothstep(.008,.013,xx)*smoothstep(.058,.052,xx);C=mix(C,${glc(sp.hair)},b*.94);` +
-      `float lp=smoothstep(1.1,.94,length(vec2(F.x/${n(0.0315 + mo * 0.004)},(F.y-${n(my)})/${n(0.0072 + j * 0.8)})));C=mix(C,C*vec3(.84,.6,.58)+vec3(.025,0.,0.),lp*.85*step(.072,F.z));C*=1.-.14*smoothstep(.028,.012,length(vec2((xx-${Eo})*.8,F.y-.004)));}${hairline}${beard}}` };
+    const j = mo * 0.02, open = mo > 0.05, mw = 0.0255 + mo * 0.004, mh = 0.0012 + j * 0.78, my = -0.0505 - j * 0.55 - fc.long * 0.4, lo = j + fc.long, jx = 0.0445 * fc.jaw, sp2 = sst(0, 1, fc.lid);
+    // Skull, forehead and the middle of the face.
+    let f = U(0.028 * K, e(0, 0.05, -0.018, 0.077, 0.083, 0.097), e(0, 0.034, 0.023, 0.0635, 0.062, 0.0615), e(0, -0.02, 0.021, 0.0565, 0.058, 0.0635));
+    // Jaw: down from the ear, round the corner, along to the chin.
+    const jaw = U(0.012 * K, ...two(s => cone(h(s * 0.0555, -0.018, -0.006), h(s * jx, -0.063 - lo * 0.6, 0.006), 0.0125 * K, 0.0145 * K)), ...two(s => cone(h(s * jx, -0.063 - lo * 0.6, 0.006), h(s * 0.0145 * fc.chin, -0.098 - lo, 0.064 - j * 0.3), 0.0145 * K, 0.0145 * K)), e(0, -0.099 - lo, 0.0715 - j * 0.3, 0.0215 * fc.chin, 0.0165, 0.0172));
+    f = U(0.017 * K, f, jaw, e(0, -0.064 - lo * 0.6, 0.027, 0.042 * fc.jaw, 0.036, 0.047), e(0, -0.05 - lo * 0.4, 0.0635, 0.031, 0.031 + j * 0.5, 0.0255));
+    f = U(0.03 * K, f, ...two(s => e(s * 0.0375, -0.0165, 0.0535, 0.0255 * fc.cheek, 0.0185, 0.0265)));
+    if (fc.lean) f = sub(f, U(0.004, ...two(s => e(s * 0.071, -0.05 - lo * 0.3, 0.056, 0.0175 * (0.7 + 0.3 * fc.lean), 0.02, 0.022))), 0.026 * K);
+    // Brow ridge and eye sockets.
+    f = U(0.011 * K, f, ...two(s => U(0.004, cone(h(s * 0.011, 0.0245, 0.0885), h(s * 0.031, 0.0285, 0.0835), 0.0078 * fc.brow * K, 0.0078 * fc.brow * K), cone(h(s * 0.031, 0.0285, 0.0835), h(s * 0.0515, 0.0195, 0.064), 0.0078 * fc.brow * K, 0.0068 * K))));
+    f = sub(f, U(0.006, ...two(s => e(s * 0.0325, 0.0055, 0.1015, 0.0195, 0.0118, 0.0175))), 0.013 * K);
+    // Nose: bridge, tip, wings.
+    f = U(0.0085 * K, f, cone(h(0, 0.019, 0.0885), h(0, -0.0125, 0.1055), 0.0066 * K, 0.0082 * K), e(0, -0.0178, 0.1075, 0.0112 * fc.nose, 0.0095, 0.0098));
+    f = U(0.0085 * K, f, ...two(s => e(s * 0.0128 * fc.nose, -0.0218, 0.0975, 0.0068 * fc.nose, 0.0066, 0.0095)));
+    f = sub(f, U(0.002, ...two(s => e(s * 0.0076 * fc.nose, -0.031, 0.1045, 0.0042, 0.0045, 0.0062))), 0.003 * K);
+    // Eyelids: a ball with an almond cut in it. The upper lid sits over the top of the iris.
+    const EW = 0.0152, eU = 0.0062 - 0.0042 * sp2, eD = 0.0046, tilt = fc.slant;
+    f = U(0.0055 * K, f, ...two(s => e(s * Eo, Ey, Ez, 0.0174, 0.016, 0.0166)));
+    f = sub(f, inF(FH, (x, y, z) => { x = abs(x / K) - Eo; y = y / K - Ey - tilt * x; z /= K; const t = 1 - (x / EW) ** 2; return max(y - eU * t, -eD * t - y, Ez + 0.003 - z) * K; }), 0.0012 * K);
+    // Mouth: two lips closed, or a ring around an open one.
+    const lips = open ? inF(FH, (x, y, z) => {
+      x /= K; y /= K; z /= K; const zc = 0.0935 - x * x * 13 - j * 0.12, yy = y - my, a = atan2(yy / mh, x / mw), r = sqrt((x / mw) ** 2 + (yy / mh) ** 2), dx = x - (r > 1 ? cos(a) * mw : x), dy = yy - sin(a) * mh;
+      return (sqrt(dx * dx + dy * dy + (z - zc) * (z - zc) * 0.55) - (0.0062 * fc.lips - 0.0026 * min(1, (x / mw) ** 2) + (yy < 0 ? 0.0012 : 0))) * K * 0.8;
+    }) : U(0.0012 * K, U(0.004 * K, ...two(s => e(s * 0.0088, my + 0.0049 * fc.lips, 0.0885, 0.0145, 0.0052 * fc.lips, 0.0084))), e(0, my - 0.0062 * fc.lips, 0.0868, 0.0182, 0.0066 * fc.lips, 0.0092));
+    f = U((open ? 0.009 : 0.0055) * K, f, lips); if (open) f = sub(f, e(0, my, 0.095, mw - 0.002, mh * 0.92, 0.035), 0.004 * K);
+    // Ears: a rim round a hollow, and a lobe.
+    f = U(0.006 * K, f, ...two(s => U(0.004, sub(e(s * 0.0725, 0.003, -0.013, 0.0105, 0.029, 0.0185), e(s * 0.0835, 0.005, -0.009, 0.0085, 0.0195, 0.0115), 0.004), e(s * 0.0695, -0.0245, -0.004, 0.0072, 0.0085, 0.0085))));
+    if (full) { // a full beard has body to it
+      const hairy = U(0.012 * K, ...two(s => cone(h(s * 0.0555, -0.034, 0.01), h(s * jx, -0.066 - lo * 0.6, 0.013), 0.0135 * K, 0.0185 * K)), ...two(s => cone(h(s * jx, -0.066 - lo * 0.6, 0.012), h(s * 0.017, -0.104 - lo, 0.064 - j * 0.3), 0.0185 * K, 0.0205 * K)), e(0, -0.106 - lo, 0.071 - j * 0.3, 0.026, 0.0225, 0.0225));
+      f = U(0.007 * K, f, inF(FH, (x, y, z) => { const p = FH.at(x, y, z); return hairy(p.x, p.y, p.z) + (0.0016 - 0.0032 * noise(x * 190 / K, y * 150 / K, z * 190 / K)) * K; }));
+    }
+    const fl = sp.fadeLow ?? -0.02, n = (v, d = 4) => { const t = v.toFixed(d); return v < 0 ? `(${t})` : t; }, HC = glc(sp.hair);
+    const hairline = sp.hairline ? `{float line=.072-.05*smoothstep(.05,.078,xx)+.0016*(nn(F.xz*900.)-.5),side=smoothstep(0.,-.02,F.z-.045),top=smoothstep(line,line+.004,F.y),back=side*smoothstep(${n(fl)},${n(fl + 0.055)},F.y+.012*(nn(F.yz*700.)-.5));C=mix(C,${HC},max(top,back)*(.74+.26*nn(L.xy*800.+L.z*620.))*${n(sp.hairAmt ?? 0.93)});}` : '';
+    // Beards: cheek line from the sideburn to the mouth, neck line under the jaw, both feathered.
+    const cheek = `(-.03+.036*smoothstep(.036,.074,xx)-.012*smoothstep(.03,.05,xx)*smoothstep(.074,.052,xx)${lo > 0 ? '-' + n(lo * 0.3) : ''})`, lipOut = `length(vec2(xx/${n(0.0305 + mo * 0.004)},(F.y-${n(my)})/${n(open ? mh + 0.0085 : 0.0125 * fc.lips)}))`;
+    const masks = {
+      full: `float b=smoothstep(.005,-.004,F.y-${cheek}+.005*(fz-.5))*smoothstep(-.012,.01,F.z+F.y*.22+.012*(fz-.5));`,
+      goatee: `float ht=nn(vec2(L.x*1400.,L.y*420.)),gy=F.y-${n(my)},gw=.0285+.004*smoothstep(-.012,-.03,gy)-.012*smoothstep(-.034,-.056,gy);float b=smoothstep(gw+.0045,gw-.003,xx+.004*(ht-.5))*smoothstep(${n(-0.0325 - fc.long * 0.3)},${n(-0.0375 - fc.long * 0.3)},F.y+.002*(ht-.5)+xx*xx*5.);b*=.5+.5*max(smoothstep(.45,.75,ht),smoothstep(-.02,-.03,gy));b=max(b,.38*(.5+.5*ht)*smoothstep(.014,-.016,F.y-(-.073-F.z*.34)-.008*(fz-.5))*smoothstep(-.01,.03,F.z));`,
+      chin: `float ht=nn(vec2(L.x*1400.,L.y*420.)),gy=F.y-${n(my)};float b=max(smoothstep(.0035+.013*smoothstep(-.016,-.034,gy)+.003,.0035+.013*smoothstep(-.016,-.034,gy)-.002,xx+.004*(ht-.5))*smoothstep(-.012,-.0155,gy),.8*smoothstep(.028,.021,xx)*smoothstep(${n(-0.0332 - fc.long * 0.3)},${n(-0.0368 - fc.long * 0.3)},F.y+.002*(ht-.5)+xx*xx*6.)*step(0.,gy))*(.62+.38*ht);b=max(b,.3*ht*smoothstep(.012,-.014,F.y-(-.073-F.z*.34))*smoothstep(-.01,.03,F.z));`,
+      stubble: `float b=.5*smoothstep(.01,-.01,F.y-${cheek}+.006*(fz-.5))*smoothstep(-.01,.016,F.z+F.y*.22)*(.55+.45*nn(L.xy*1500.+L.z*900.));`,
+    };
+    const beard = fc.beard && masks[fc.beard] ? `{float fz=nn(L.xy*420.+L.z*380.);${masks[fc.beard]}b*=smoothstep(.97,1.1,${lipOut})*step(.0,F.z+.03)*smoothstep(${n(-0.142 - lo)},${n(-0.122 - lo)},F.y);C=mix(C,${HC}*(.75+.7*nn(vec2(L.x*900.+L.z*700.,L.y*260.))),b*${n(sp.beard || 0.8)});}` : '';
+    const smile = n(fc.smile * 5, 3), LW = n(open ? 0.0315 + mo * 0.004 : 0.0268);
+    const lipArt = open ? `float lp=smoothstep(1.1,.94,length(vec2(F.x/${LW},(F.y-${n(my)})/${n(0.0072 + j * 0.8)})));C=mix(C,C*vec3(.86,.6,.57)+vec3(.03,.004,.004),lp*.85*step(.072,F.z));`
+      : `if(F.z>.07&&xx<.031){float q=xx/${LW},ym=${n(my)}+${smile}*xx*xx+.0009*smoothstep(.007,.0,xx),up=ym+${n(0.0098 * fc.lips)}*(1.-q*q)*(1.-.16*smoothstep(.0045,.0,xx)),dn=ym-${n(0.0118 * fc.lips)}*pow(max(0.,1.-q*q),.8),lp=smoothstep(0.,.0014,up-F.y)*smoothstep(0.,.0016,F.y-dn)*step(q,1.),lw=smoothstep(.0012,-.0012,F.y-ym);C=mix(C,mix(C*vec3(.78,.55,.53)+vec3(.012,0.,0.),C*vec3(.98,.68,.64)+vec3(.045,.012,.012),lw),lp*.9);C*=1.-.82*smoothstep(.0014,.0003,abs(F.y-ym))*smoothstep(1.12,.98,q);C*=1.-.22*smoothstep(.006,.0,abs(F.y-dn+.0045))*smoothstep(.016,.004,xx);}`;
+    mats[group] = { color: sp.skin, rough: 0.6, skin: true, rcode: `if(L.x>2.5)roughnessFactor=.1;else if(L.y>2.5)roughnessFactor=.35;else{vec3 F=L/${n(K)};float xx=abs(F.x);roughnessFactor-=.1*smoothstep(.03,.0,xx)*smoothstep(.07,.1,F.z);${full ? `roughnessFactor=mix(roughnessFactor,.95,smoothstep(.004,-.004,F.y-(${cheek}))*smoothstep(-.01,.01,F.z+F.y*.22));` : ''}}`, code:
+      `if(L.x>2.5){vec2 E=vec2(L.x-5.,L.y)-look*step(0.,L.z);float r=length(E),ld=${n(eU / 0.0146)};C=mix(vec3(.72,.66,.6),vec3(.42,.26,.22),smoothstep(.45,1.,abs(L.x-5.)));C=mix(C,vec3(.012,.007,.005),smoothstep(.55,.49,r));C=mix(C,${glc(sp.iris || '#4a2a16')}*(.75+.9*r),smoothstep(.47,.42,r));C=mix(C,vec3(.002),smoothstep(.25,.21,r));C+=vec3(.75)*smoothstep(.095,.05,length(E-vec2(.12,.12)));C*=mix(.3,1.,smoothstep(ld+.06,ld-.26,L.y));}else if(L.y>7.)C=vec3(.022,.003,.004);else if(L.y>2.5)C=vec3(.78,.73,.64)*(.75+.25*smoothstep(.03,0.,abs(L.x)));else{${mottle}` +
+      `const float K=${n(K)};vec3 F=L/K;float xx=abs(F.x);if(F.z>.03){C*=1.+vec3(.1,-.02,-.04)*smoothstep(.022,.0,length(vec2(xx*.8,F.y+.018)));` +
+      // eyes: lash line, crease, shade in the socket
+      `float ex=xx-${n(Eo)},et=ex/${n(EW)},e1=1.-et*et,ey=F.y-${n(Ey)}-${n(tilt)}*ex,yu=${n(eU)}*e1,yd=-${n(eD)}*e1;C*=1.-.13*smoothstep(1.5,.6,length(vec2(et*.85,(ey-.004)/.0165)));C*=1.-.9*smoothstep(.0024,.0006,abs(ey-yu-.0004))*smoothstep(1.16,.98,abs(et));C*=1.-.4*smoothstep(.0014,.0003,abs(ey-yd+.0003))*smoothstep(1.05,.8,abs(et));C*=1.-.5*smoothstep(.0015,.0,abs(ey-yu-${n(0.0036 + 0.0026 * sp2)}))*smoothstep(1.15,.75,abs(et));` +
+      // eyebrows, drawn in short strokes
+      `float bt=clamp((xx-.0105)/.043,0.,1.),by=.0245+${n(-br * 0.0045)}+(xx-.0105)*${n(0.17 + br * 0.3)}-.0125*pow(max(0.,bt-.62)/.38,1.6),bw=${n(0.0047 * fc.brow)}*(1.-.62*bt*bt)*(.78+.22*smoothstep(0.,.18,bt)),hs=nn(vec2(xx*620.-F.y*900.,F.y*260.+xx*200.)),b0=smoothstep(bw,bw*.45,abs(F.y-by)+.0011*(hs-.5))*smoothstep(-.004,.004,xx-.0105)*smoothstep(.0545,.049,xx);C=mix(C,${HC},b0*(.7+.3*hs));` +
+      // folds beside the mouth, nostrils
+      `vec2 na=vec2(xx,F.y)-vec2(.0195,-.0245),nb=vec2(.0145,${n(-0.027 - lo * 0.4)});float nh=clamp(dot(na,nb)/dot(nb,nb),0.,1.);C*=1.-.17*smoothstep(.0042,.0,length(na-nb*nh))*smoothstep(1.,.55,nh)*smoothstep(0.,.12,nh+.03);C*=1.-.75*smoothstep(1.,.55,length(vec2((xx-${n(0.0078 * fc.nose)})/.0044,(F.y+.0295)/.0028)))*step(.088,F.z);` +
+      `${lipArt}}${hairline}${beard}}` };
     // The same colouring, per vertex, for the crowd.
     const tint = (p, L) => {
       const x = abs(L.x / K), y = L.y / K, z = L.z / K; let c = skinRGB;
@@ -127,7 +163,7 @@ function sculpt(sp, fan = false) {
       if (sp.beard) { const tp = -0.0365 + 0.034 * sst(0.04, 0.078, x); c = blend(c, hairRGB, sp.beard * 0.85 * sst(0.006, -0.006, y - tp) * sst(-0.012, 0.012, z) * sst(0.95, 1.2, sqrt((x / 0.034) ** 2 + ((y - my) / (0.011 + j * 0.8)) ** 2)) * sst(-0.14 - j, -0.12 - j, y)); }
       return c;
     };
-    heads.push(U(0.03, f, throat)); part({ name: group, group, f: heads[heads.length - 1], box: headBox, h: fan ? 0.0039 : 0.0054, loc: p => FH.loc(p), weights: skinW, tint, hide: 0.007, covers: hats });
+    heads.push(U(0.03, f, throat)); part({ name: group, group, f: heads[heads.length - 1], box: headBox, h: fan ? 0.0036 : 0.0038, loc: p => FH.loc(p), weights: skinW, tint, hide: 0.007, covers: hats });
     const eye = { P: [], N: [], idx: [], L: [] }, R = 0.0146 * K, NU = 16, NV = 9;
     for (const s of [1, -1]) { const c = h(s * Eo, Ey, Ez), b0 = eye.P.length / 3; for (let i = 0; i <= NV; i++) for (let u = 0; u < NU; u++) { const th = i / NV * 1.75, a = u / NU * 2 * PI, n0 = V(sin(th) * cos(a), sin(th) * sin(a), cos(th)), n1 = V().addScaledVector(FH.X, n0.x).addScaledVector(FH.Y, n0.y).addScaledVector(FH.Z, n0.z), p = c.clone().addScaledVector(n1, R); eye.P.push(p.x, p.y, p.z); eye.N.push(n1.x, n1.y, n1.z); eye.L.push(5 + n0.x, n0.y, n0.z); if (i < NV) { const q0 = b0 + i * NU + u, q1 = b0 + i * NU + (u + 1) % NU; eye.idx.push(q0, q0 + NU, q1, q1, q0 + NU, q1 + NU); } } }
     part({ name: 'eyes', group, geo: eye, weights: headW, tint: (p, L) => sqrt((L.x - 5) ** 2 + L.y ** 2) < 0.5 ? [0.06, 0.03, 0.02] : [0.9, 0.86, 0.8] });
@@ -163,8 +199,13 @@ function sculpt(sp, fan = false) {
     const top = F.tail1.o.y, tailW = p => { const t = top - p.y, a = sst(0.0, 0.05, t), b = sst(0.09, 0.17, t), c = sst(0.22, 0.3, t); return [[B.head, 1 - a], [B.tail1, a * (1 - b)], [B.tail2, b * (1 - c)], [B.tail3, c]]; };
     part({ name: 'braids', group: 'misc', geo: g, weights: tailW, color: sp.hair });
   }
-  if (sp.style === 'fro') { const c0 = e(0, 0.078, -0.03, 0.118, 0.108, 0.12), face = local((x, y, z) => (0.052 - 0.03 * sst(0.03, 0.08, abs(x)) - (z < 0.02 ? 0.12 * sst(0.02, -0.06, z) : 0) - y) * 0.8); worn('fro', (x, y, z) => smax(c0(x, y, z) - 0.013 * noise(x * 80, y * 80, z * 80), face(x, y, z), 0.02), sp.hair, 0.0062); }
-  if (sp.style === 'cap') { const c0 = cap(0.007), crown = local((x, y) => 0.045 - y), bs = sp.capBack ? -1 : 1, bill = local((x, y, z) => { z *= bs; return max(sqrt(x * x * 1.1 + (z - 0.055) ** 2) - 0.083, abs(y - (0.05 - 0.9 * x * x - (z - 0.06) * 0.12)) - 0.005, 0.03 - z); }); worn('cap', (x, y, z) => smin(smax(c0(x, y, z), crown(x, y, z), 0.004), bill(x, y, z), 0.004), sp.capColor); }
+  if (sp.style === 'fro') { const c0 = e(0, 0.078, -0.03, 0.118, 0.108, 0.12), face = local((x, y, z) => ((sp.headband ? 0.074 - 0.05 * sst(0.045, 0.082, abs(x)) : 0.052 - 0.03 * sst(0.03, 0.08, abs(x))) - (z < 0.02 ? 0.12 * sst(0.02, -0.06, z) : 0) - y) * 0.8); worn('fro', (x, y, z) => smax(c0(x, y, z) - 0.013 * noise(x * 80, y * 80, z * 80), face(x, y, z), 0.02), sp.hair, 0.0062); }
+  if (sp.style === 'cap') {
+    const c0 = cap(0.0095), bs = sp.capBack ? -1 : 1, seam = local((x, y, z) => { const a = atan2(x, z + 0.018), k = abs(((a / (PI / 3)) % 1 + 1.5) % 1 - 0.5) * 1.05; return 0.0012 * exp(-((k * sqrt(x * x + (z + 0.018) ** 2) / 0.0016) ** 2)); });
+    const crown = local((x, y, z) => 0.044 - 0.012 * sst(0.02, 0.085, abs(x)) - 0.05 * max(0, -z) - y), bill = local((x, y, z) => { z *= bs; return max(sqrt(x * x * 1.1 + (z - 0.06) ** 2) - 0.088, abs(y - (0.045 - 1.6 * x * x - (z - 0.06) * 0.3)) - 0.0045, 0.03 - z); });
+    const gap = local((x, y, z) => bs > 0 ? 9 : max(sqrt((x / 1.25) ** 2 + (y - 0.0585) ** 2) - 0.0175, 0.0565 - y, 0.03 - z)), knob = e(0, 0.1435, -0.018, 0.008, 0.005, 0.008);
+    worn('cap', (x, y, z) => smin(smin(smax(smax(c0(x, y, z) + seam(x, y, z), crown(x, y, z), 0.003), -gap(x, y, z), 0.002), bill(x, y, z), 0.004), knob(x, y, z), 0.003), sp.capColor, 0.0048);
+  }
   if (sp.style === 'beanie') { const c0 = cap(0.012), cuff = local((x, y) => 0.032 - y); worn('beanie', (x, y, z) => { const p = FH.loc(V(x, y, z)), r = p.y / K; return max(c0(x, y, z) - 0.0015 * sin(atan2(p.x, p.z) * 40) - (r < 0.07 && r > 0.032 ? 0.005 : 0), cuff(x, y, z)); }, sp.capColor); }
   if (sp.headband) { const c0 = cap(0.0125), c1 = e(0, 0.008, 0.022, 0.077, 0.095, 0.078), lim = local((x, y, z) => abs(y - (0.062 - (z < 0 ? 0.14 * -z : -0.06 * z))) - 0.017); worn('headband', (x, y, z) => smax(smin(c0(x, y, z), c1(x, y, z), 0.02), lim(x, y, z), 0.006), sp.headband, 0.006); }
 

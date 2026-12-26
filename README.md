@@ -1,6 +1,6 @@
 # Street Hoops
 
-One-on-one streetball in the browser. Break ankles, dunk on people, first to 11.
+Streetball in the browser, one on one or three on three. Break ankles, dunk on people, first to 11.
 
 ![A dunk in Street Hoops](docs/dunk.jpg)
 
@@ -12,9 +12,10 @@ Download the project and open `index.html`. There is nothing to install or build
 |---|---|---|---|---|
 | Move | Arrows | WASD | Left stick | Drag on the left |
 | Turbo | Shift | Shift | Right trigger | Drag further |
-| Shoot, dunk, jump | X or Space | J or Space | X or B | Shoot |
+| Shoot, dunk, jump | X or Space | J or Space | X | Shoot |
+| Pass, switch player (3 on 3) | C | L | B | Pass |
 | Trick, steal | Z | K or E | A | Trick |
-| Gamebreaker | C | L or Q | Y | Break |
+| Gamebreaker | C, or V in 3 on 3 | L, or Q in 3 on 3 | Y | Break |
 | Pause | P or Esc | P or Esc | Start | Pause |
 
 - **Shooting:** hold, then let go at the top of the jump.
@@ -23,7 +24,12 @@ Download the project and open `index.html`. There is nothing to install or build
 - **Scoring:** 1 point inside the arc, 2 outside. After a steal or a defensive rebound, take the ball back past the arc.
 - **Gamebreaker:** style fills the meter. Use it when it is full, and your next basket is worth one more and takes one from them.
 
-Pick Tempo (quick) or Brick (strong), one of three opponents, and a game to 11 or 21.
+- **3 on 3:** you play whoever has the ball. Push towards a teammate and pass; the ring shows who gets it, and you become them. On defence the same button takes over the player nearest the ball.
+- **Alley-oop:** hold the pass button instead of tapping it when a teammate near the rim says so. Press shoot just as they catch it for perfect timing, or trick on the way up for a 360.
+- **No-look:** pass while on turbo. It costs some turbo, fools the defence and earns style.
+- **Put-back:** hold shoot under the rim while your side's shot is up, and slam the miss.
+
+One on one, pick Tempo (quick) or Brick (strong). Three on three, pick Blacktop (Tempo, Sky, Moose) or Eastside (Dime, Rain, Brick). Then choose one of three levels, and a game to 11 or 21.
 
 ## Work on it
 
@@ -31,13 +37,13 @@ Pick Tempo (quick) or Brick (strong), one of three opponents, and a game to 11 o
 |---|---|
 | `js/config.js` | Every number that tunes the feel of the game |
 | `js/game.js` | The rules. No graphics, so it also runs in Node |
-| `js/ai.js` | The computer opponent |
+| `js/ai.js`, `js/team.js` | The computer opponent, and computer team mates and team defence |
 | `js/rig.js`, `js/characters.js` | Skeleton and drawing of the players and crowd |
 | `js/motion.js`, `js/animate.js` | Picks the recorded movement that fits the moment and fits it to the ball, the court and the other player |
 | `js/world.js`, `js/stage.js` | The court, cameras, slow motion and effects |
 | `js/hud.js`, `js/audio.js`, `js/input.js`, `js/main.js` | Scoreboard, sound, controls, menus |
 | `tools/` | The sculptor that makes the characters, and the converter for the recorded movement |
-| `assets/models/`, `assets/motion.js` | What the tools write. Do not edit by hand |
+| `assets/models/`, `assets/motion.js` | What the tools write. Do not edit by hand. Phones load the lighter `assets/models/lite/` |
 
 Run the tests of the rules and the movement (Node 20 or newer):
 
@@ -45,7 +51,7 @@ Run the tests of the rules and the movement (Node 20 or newer):
 node --test
 ```
 
-Rebuild the characters after changing `tools/`. Takes about 15 seconds; add `tempo`, `brick` or `crowd` to do just one:
+Rebuild the characters after changing `tools/`. Takes under a minute; add a name such as `tempo` or `crowd` to do just one:
 
 ```bash
 node tools/bake.js
@@ -57,7 +63,7 @@ Rebuild the movement after changing `tools/motion-clips.js`, which lists the rec
 node tools/motion.js path/to/cmu-mocap/data
 ```
 
-Handy while testing: `index.html?play&auto=legend` lets the computer play your side, and `&seed=5` repeats the same game.
+Handy while testing: `index.html?play&auto=legend` lets the computer play your side, and `&seed=5` repeats the same game. `index.html?play=3&team=eastside` starts a three on three.
 
 ## Credits
 

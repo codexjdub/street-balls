@@ -27,8 +27,15 @@
     trick: { time: 0.42, cost: 0.09, speed: 6.05, safeFrom: 0.03, safeTo: 0.36, comboWindow: 2.4 },
     ankles: { range: 2.1, base: 0.0512, whiff: 0.416, wrongWay: 0.128, combo: 0.04, stumble: 0.9, fall: 1.6 },
 
-    meter: { trick: 0.03, fresh: 1.5, ankles: 0.15, steal: 0.12, block: 0.15, dunk: 0.08, dunkLevel: 0.06, poster: 0.1, two: 0.1, basket: 0.05, lose: 0.08 },
+    meter: { trick: 0.03, fresh: 1.5, ankles: 0.15, steal: 0.12, assist: 0.05, block: 0.15, dunk: 0.08, dunkLevel: 0.06, poster: 0.1, oop: 0.08, fancy: 0.03, two: 0.1, basket: 0.05, lose: 0.08 },
     gamebreaker: { time: 12, bonus: 1, penalty: 1 },
+
+    // Three on three only.
+    pass: { windup: 0.11, speed: 11.5, min: 0.26, cool: 0.16, reach: 0.62, body: 0.12, lane: 0.3, ready: 0.85, clean: 0.6, assist: 3.6, poster: 0.42, hold: 0.2 }, // hold: keep the button down this long and it goes up as an alley-oop
+    fancy: { windup: 0.15, cost: 0.12, speed: 0.92, fool: 0.55, pts: 200, again: 50, rest: 4 }, // no-look: turbo and pass. fool: how much less often defenders get to it
+    oop: { far: 6.8, from: 11, leap: 2.25, flight: 0.66, at: 0.5, drop: 0.07, crowd: 0.14, air: 0.5, early: 0.17, late: 0.1, sweet: 0.3, pts: 750 }, // at: how far into the leap the ball arrives; early, late: when a press counts as perfect timing
+    putback: { range: 3, near: 1.5, reach: 0.66, from: 0.24, to: 0.76, miss: 0.08, pts: 500 },
+    spots: { ball: [0, 7.9], off: [[4.7, 5.2], [-3.6, 2.2]], gap: 2 }, // where a possession starts, and how far off the defence stands
 
     show: { slow: 1.35, impact: 1.8, near: 1.1 }, // big plays: slow motion, hit-stop and shake; how close the camera stays
     phase: { check: 0.85, scored: 2.125, swap: 1.7425 },

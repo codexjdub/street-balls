@@ -48,15 +48,17 @@
       }
     }
 
-    event(e, me) {
+    event(e, mine) {
       const T = e.type; if (!this.ctx) return;
       if (T === 'dribble') this.dribble(0.75); else if (T === 'bounce') this.dribble(Math.min(1.1, e.v / 7)); else if (T === 'rim') this.clang(Math.min(1.2, e.v / 5)); else if (T === 'board') { this.tone(190, 120, 0.16, 0.5); this.noise('bandpass', 420, 1, 0.09, 0.5); } else if (T === 'fence') { this.chain(0.7); this.noise('bandpass', 700, 0.6, 0.18, 0.25); }
       else if (T === 'trick') { this.squeak(); if (e.combo > 2) this.crowd('ooh', 0.45); } else if (T === 'dome') { this.slap(0.7); this.crowd('ooh', 1); } else if (T === 'ankles') { this.squeak(); this.noise('lowpass', 400, 0.6, 0.18, 0.6, 0.12); this.crowd('ooh', 1.3); this.duck(1); }
       else if (T === 'jump' || T === 'dunkStart') { this.squeak(); this.noise('bandpass', 500, 0.7, 0.1, 0.18, 0, null, 0.03); if (T === 'dunkStart') this.noise('bandpass', 300, 0.8, 0.5, 0.2, 0, null, 0.3, 1200); } else if (T === 'land') this.tone(110, 50, 0.09, 0.4);
+      else if (T === 'pass' && e.lob) { this.noise('bandpass', 500, 0.8, 0.7, 0.26, 0, null, 0.2, 1500); this.crowd('ooh', 0.55); } else if (T === 'sweet' && mine) this.tone(1320, 1320, 0.12, 0.08, 'sine'); else if (T === 'fumble') { this.slap(0.5); this.crowd('ooh', 0.7); } else if (T === 'catch' && e.oop) this.slap(0.8);
+      else if (T === 'pass') this.noise('bandpass', 900, 0.8, 0.14, 0.16, 0, null, 0.03); else if (T === 'catch') this.slap(0.32); else if (T === 'switch') this.click();
       else if (T === 'steal') { this.slap(0.8); this.crowd('ooh', 0.6); } else if (T === 'block') { this.slap(1.3); this.crowd('ooh', 1.2); this.duck(0.8); } else if (T === 'contact') { this.tone(90, 40, 0.2, 0.8); this.slap(0.6); } else if (T === 'clank') { this.clang(1.4); this.crowd('ooh', 0.8); } else if (T === 'bump') this.tone(100, 60, 0.07, 0.3);
       else if (T === 'score') { if (e.kind === 'dunk') this.boom(); else this.chain(1.1); this.crowd('yeah', e.kind === 'dunk' || e.gb ? 1.4 : 0.9); if (e.gb) { this.tone(70, 30, 1.2, 1); this.noise('lowpass', 900, 0.5, 0.9, 0.5); this.duck(1.4); } }
-      else if (T === 'meterFull' && e.who === me) for (let i = 0; i < 4; i++) this.tone([392, 523, 659, 784][i], [392, 523, 659, 784][i], 0.16, 0.12, 'square', i * 0.07); else if (T === 'gamebreaker') { this.tone(60, 480, 0.6, 0.3, 'sawtooth', 0, null, 0.05); this.spray(0.7); this.tone(80, 36, 0.8, 1, 'sine', 0.5); this.duck(1.2); this.crowd('yeah', 1); }
-      else if (T === 'shot' && e.grade === 'perfect' && e.who === me) this.tone(1320, 1320, 0.12, 0.08, 'sine'); else if (T === 'needClear' && e.who === me) this.tone(180, 140, 0.12, 0.2, 'square'); else if (T === 'over') this.crowd('yeah', 1.5);
+      else if (T === 'meterFull' && mine) for (let i = 0; i < 4; i++) this.tone([392, 523, 659, 784][i], [392, 523, 659, 784][i], 0.16, 0.12, 'square', i * 0.07); else if (T === 'gamebreaker') { this.tone(60, 480, 0.6, 0.3, 'sawtooth', 0, null, 0.05); this.spray(0.7); this.tone(80, 36, 0.8, 1, 'sine', 0.5); this.duck(1.2); this.crowd('yeah', 1); }
+      else if (T === 'shot' && e.grade === 'perfect' && mine) this.tone(1320, 1320, 0.12, 0.08, 'sine'); else if (T === 'needClear' && mine) this.tone(180, 140, 0.12, 0.2, 'square'); else if (T === 'over') this.crowd('yeah', 1.5);
     }
   }
   SH.Sound = Sound;
