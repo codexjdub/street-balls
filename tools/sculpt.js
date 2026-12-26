@@ -185,16 +185,20 @@ function sculpt(sp, fan = false) {
   // hair and headwear
   if (!fan) mats.misc = { color: '#ffffff', rough: 0.88, tint: true, code: `if(L.y>3.5){float k=abs(abs(L.y-4.172)-.011),e=fwidth(L.y);C=mix(${glc(sp.shoe && sp.shoe.sockT || '#f4f2ee')},C,smoothstep(.0055-e,.0055+e,k));}C*=.88+.2*nn(L.xy*420.+L.z*300.);` };
   const local = f => inF(FH, (x, y, z) => f(x / K, y / K, z / K) * K), hairBox = box([h(-0.13, -0.1, -0.2), h(0.13, 0.2, 0.2)], 0.01);
-  const worn = (name, f, c, hh = 0.0062, o = {}) => { const p = part({ name, group: 'misc', f, box: hairBox, h: hh, weights: headW, color: c, hide: 0.003, covers: [{ f: heads[0] }], ...o }); hats.push(p); return p; };
+  const worn = (name, f, c, hh = 0.0062, o = {}) => { const p = part({ name, group: 'misc', f, box: hairBox, h: hh, weights: headW, color: c, hide: 0.013, covers: [{ f: heads[0] }], ...o }); hats.push(o.under ? { f: o.under } : p); return p; };
+  // Skin under hair is dropped only well past the hairline (edge), or daylight shows between the two.
+  const beneath = (hair, edge) => (x, y, z) => max(hair(x, y, z) - 0.0045, edge(x, y, z) + 0.006);
   // A headband sits on top of the hair and presses it down; braids left level with it would poke through.
   const braided = sp.style === 'rows' || sp.style === 'braids', bandY = z => 0.062 - (z < 0 ? 0.14 * -z : -0.06 * z);
   let band = null;
-  if (sp.headband) { const c0 = cap(braided ? 0.0165 : 0.0125), c1 = e(0, 0.008, 0.022, 0.077, 0.095, 0.078), lim = local((x, y, z) => abs(y - bandY(z)) - 0.017); band = (x, y, z) => smax(smin(c0(x, y, z), c1(x, y, z), 0.02), lim(x, y, z), 0.006); }
+  if (sp.headband) { const c0 = cap(braided ? 0.0165 : 0.0125), c1 = e(0, 0.008, 0.022, 0.077, 0.095, 0.078), lim = local((x, y, z) => max(abs(y - bandY(z)) - 0.017, sp.style === 'fro' ? 0.012 - z : -1)); // under an afro it only shows in front
+    band = (x, y, z) => smax(smin(c0(x, y, z), c1(x, y, z), 0.02), lim(x, y, z), 0.006); }
   if (braided) {
     const c0 = cap(0.003), rows = local((x, y, z) => { const lane = x * (1 + 0.9 * max(0, -z)), r = abs(((lane / 0.0175) % 1 + 1.5) % 1 - 0.5) * 2; return -0.0085 * sqrt(max(0, 1 - r * r)) - 0.0007 * sin(z * 260 + y * 180); });
     const line = local((x, y, z) => max((0.07 - 0.055 * sst(0.052, 0.078, abs(x)) * (z > 0 ? 1 : 1.5) - (z < 0 ? 0.09 * sst(0, -0.08, z) : 0)) - y) * 0.8);
     const press = band ? local((x, y, z) => 0.005 * sst(0.021, 0.014, abs(y - bandY(z)))) : () => 0;
-    worn('rows', (x, y, z) => max(c0(x, y, z) + rows(x, y, z) + press(x, y, z), line(x, y, z)), sp.hair, 0.005, band ? { covers: [{ f: heads[0] }, { f: band }] } : {});
+    const hair = (x, y, z) => max(c0(x, y, z) + rows(x, y, z) + press(x, y, z), line(x, y, z));
+    worn('rows', hair, sp.hair, 0.005, Object.assign({ under: beneath(hair, line) }, band && { covers: [{ f: heads[0] }, { f: band }] }));
   }
   if (sp.style === 'braids') {
     const g = { P: [], N: [], idx: [], L: [] }, n = 9, st = 24, sd = 7, wts = [];
@@ -210,12 +214,13 @@ function sculpt(sp, fan = false) {
     const top = F.tail1.o.y, tailW = p => { const t = top - p.y, a = sst(0.0, 0.05, t), b = sst(0.09, 0.17, t), c = sst(0.22, 0.3, t); return [[B.head, 1 - a], [B.tail1, a * (1 - b)], [B.tail2, b * (1 - c)], [B.tail3, c]]; };
     part({ name: 'braids', group: 'misc', geo: g, weights: tailW, color: sp.hair });
   }
-  if (sp.style === 'fro') { const c0 = e(0, 0.078, -0.03, 0.118, 0.108, 0.12), face = local((x, y, z) => ((sp.headband ? 0.074 - 0.05 * sst(0.045, 0.082, abs(x)) : 0.052 - 0.03 * sst(0.03, 0.08, abs(x))) - (z < 0.02 ? 0.12 * sst(0.02, -0.06, z) : 0) - y) * 0.8); worn('fro', (x, y, z) => smax(c0(x, y, z) - 0.013 * noise(x * 80, y * 80, z * 80), face(x, y, z), 0.02), sp.hair, 0.0062); }
+  if (sp.style === 'fro') { const c0 = e(0, 0.078, -0.03, 0.118, 0.108, 0.12), face = local((x, y, z) => ((sp.headband ? 0.074 - 0.05 * sst(0.045, 0.082, abs(x)) : 0.052 - 0.03 * sst(0.03, 0.08, abs(x))) - (z < 0.02 ? 0.12 * sst(0.02, -0.06, z) : 0) - y) * 0.8); const hair = (x, y, z) => smax(c0(x, y, z) - 0.013 * noise(x * 80, y * 80, z * 80), face(x, y, z), 0.02); worn('fro', hair, sp.hair, 0.0062, { under: beneath(hair, face) }); }
   if (sp.style === 'cap') {
-    const c0 = cap(0.0095), bs = sp.capBack ? -1 : 1, seam = local((x, y, z) => { const a = atan2(x, z + 0.018), k = abs(((a / (PI / 3)) % 1 + 1.5) % 1 - 0.5) * 1.05; return 0.0012 * exp(-((k * sqrt(x * x + (z + 0.018) ** 2) / 0.0016) ** 2)); });
-    const crown = local((x, y, z) => 0.044 - 0.012 * sst(0.02, 0.085, abs(x)) - 0.05 * max(0, -z) - y), bill = local((x, y, z) => { z *= bs; return max(sqrt(x * x * 1.1 + (z - 0.06) ** 2) - 0.088, abs(y - (0.045 - 1.6 * x * x - (z - 0.06) * 0.3)) - 0.0045, 0.03 - z); });
+    const top = cap(0.0095), brow = e(0, 0.034, 0.023, 0.0745, 0.073, 0.0735), c0 = (x, y, z) => smin(top(x, y, z), brow(x, y, z), 0.02), bs = sp.capBack ? -1 : 1, // the crown stands clear of the forehead
+      seam = local((x, y, z) => { const a = atan2(x, z + 0.018), k = abs(((a / (PI / 3)) % 1 + 1.5) % 1 - 0.5) * 1.05; return 0.0012 * exp(-((k * sqrt(x * x + (z + 0.018) ** 2) / 0.0016) ** 2)); });
+    const crown = local((x, y, z) => 0.044 - 0.012 * sst(0.02, 0.085, abs(x)) - 0.05 * max(0, -z) - 0.01 * sst(0.045, 0.075, z * bs) - y), bill = local((x, y, z) => { z *= bs; return max(sqrt(x * x * 1.1 + (z - 0.06) ** 2) - 0.088, abs(y - (0.045 - 1.6 * x * x - (z - 0.06) * 0.3)) - 0.0045, 0.03 - z); });
     const gap = local((x, y, z) => bs > 0 ? 9 : max(sqrt((x / 1.25) ** 2 + (y - 0.0585) ** 2) - 0.0175, 0.0565 - y, 0.03 - z)), knob = e(0, 0.1435, -0.018, 0.008, 0.005, 0.008);
-    worn('cap', (x, y, z) => smin(smin(smax(smax(c0(x, y, z) + seam(x, y, z), crown(x, y, z), 0.003), -gap(x, y, z), 0.002), bill(x, y, z), 0.004), knob(x, y, z), 0.003), sp.capColor, 0.0048);
+    worn('cap', (x, y, z) => smin(smin(smax(smax(c0(x, y, z) + seam(x, y, z), crown(x, y, z), 0.006), -gap(x, y, z), 0.005), bill(x, y, z), 0.004), knob(x, y, z), 0.003), sp.capColor, 0.0048);
   }
   if (sp.style === 'beanie') { const c0 = cap(0.012), cuff = local((x, y) => 0.032 - y); worn('beanie', (x, y, z) => { const p = FH.loc(V(x, y, z)), r = p.y / K; return max(c0(x, y, z) - 0.0015 * sin(atan2(p.x, p.z) * 40) - (r < 0.07 && r > 0.032 ? 0.005 : 0), cuff(x, y, z)); }, sp.capColor); }
   if (band) worn('headband', band, sp.headband, 0.006);
