@@ -121,7 +121,8 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 @media (pointer: coarse) and (orientation: landscape) { .pads { transform-origin: 100% 100%; right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); } body.trio .pad.shoot { bottom: 0; } body.trio .pad.pass { right: 6px; bottom: 104px; } body.trio .pad.gb { right: 92px; bottom: 90px; } }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 430px) { :root { --u: clamp(4.5px, 1.24vh, 5.6px); } .pads { scale: 0.86; } }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 380px) { .pads { scale: 0.8; } }
-.pad { transition: opacity 0.15s; } .pad.see { opacity: 0.42; }
+.pad { transition: opacity 0.15s, background-color 0.15s; } .pad.see { opacity: 0.42; }
+.pad.guard.shoot { background: #6a3fb5; } .pad.guard.trick { background: #e07b16; } .pad.guard.pass { background: #3b4250; } body.guard .pad.gb { display: none; } /* defence; the Gamebreaker needs the ball */
 @media (max-height: 470px) and (orientation: landscape) { #team .sides button { width: 27vw; } body.trio #overTitle { width: 38vh; } body.trio #over { gap: 5px; } body.trio #over table { font-size: 14px; line-height: 1.08; } body.trio #over :is(td, th) { padding-top: 0; padding-bottom: 0; } }
 @media (max-height: 470px) and (orientation: landscape) { #team .sides i { font-size: 15px; padding: 3px 7px 4px; right: -7%; top: -20%; } }
 @media (max-height: 470px) and (orientation: landscape) { body.trio #over { gap: 5px; } body.trio #over .actions { margin-top: 9px; } }

@@ -72,10 +72,13 @@
   function finish() { const g = game, still = () => game === g && mode === 'play'; setTimeout(() => { if (!still()) return; hud.wipe(g.p[g.winner].id); sound.spray(0.5); setTimeout(() => { if (!still()) return; mode = 'over'; input.playing = false; hud.result(g, human); stage.podium(); stage.cheer('up', 6); $('#hud').hidden = $('#touch').hidden = true; show('over'); }, 370); }, 500); }
 
   const offence = () => !squads || game.ball.mode === 'pass' && game.ball.from.team === mine || (game.ball.mode === 'held' && game.p[game.ball.owner].team === mine);
+  // The thumb buttons say what they do right now. While the other side has the ball, shoot blocks and trick steals.
+  const duty = (pad, name, guard) => { const b = $('.pad.' + pad); if (b.textContent !== name) { b.textContent = name; b.classList.toggle('guard', guard); } };
+  function duties() { const guard = game.p[game.ball.last].team !== mine, on = offence(); duty('pass', on ? 'Pass' : 'Switch', !on); duty('shoot', guard ? 'Block' : 'Shoot', guard); duty('trick', guard ? 'Steal' : 'Trick', guard); document.body.classList.toggle('guard', guard); }
   function frame(now) {
     requestAnimationFrame(frame); const raw = now - last; last = now; const dt = Math.min(0.1, raw / 1000); input.poll(); if (mode === 'pause') return;
     const pace = stage.pace(dt), gdt = dt * pace; acc += gdt; let n = 0; while (acc >= STEP && n++ < 8) { step(); acc -= STEP; } if (n > 7) acc = 0;
-    stage.render(dt, acc / STEP, gdt); if (human >= 0 && mode === 'play') { if ($('.pad.pass').dataset.on !== String(offence())) { $('.pad.pass').dataset.on = offence(); $('.pad.pass').textContent = offence() ? 'Pass' : 'Switch'; } hud.update(stage, input.kind === 'keys' && input.arrows ? 'arrows' : input.kind); $('#touch').hidden = input.kind !== 'touch'; } if (mode === 'team') place(); if (!Q.has('fixed') && raw < 1500) stage.tune(raw);
+    stage.render(dt, acc / STEP, gdt); if (human >= 0 && mode === 'play') { duties(); hud.update(stage, input.kind === 'keys' && input.arrows ? 'arrows' : input.kind); $('#touch').hidden = input.kind !== 'touch'; } if (mode === 'team') place(); if (!Q.has('fixed') && raw < 1500) stage.tune(raw);
   }
 
   async function boot() {

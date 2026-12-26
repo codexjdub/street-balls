@@ -12,9 +12,9 @@ Download the project and open `index.html`. There is nothing to install or build
 |---|---|---|---|---|
 | Move | Arrows | WASD | Left stick | Drag on the left |
 | Turbo | Shift | Shift | Right trigger | Drag further |
-| Shoot, dunk, jump | X or Space | J or Space | X | Shoot |
-| Pass, switch player (3 on 3) | C | L | B | Pass |
-| Trick, steal | Z | K or E | A | Trick |
+| Shoot, dunk, jump | X or Space | J or Space | X | Shoot, or Block on defence |
+| Pass, switch player (3 on 3) | C | L | B | Pass, or Switch on defence |
+| Trick, steal | Z | K or E | A | Trick, or Steal on defence |
 | Gamebreaker | C, or V in 3 on 3 | L, or Q in 3 on 3 | Y | Break |
 | Pause | P or Esc | P or Esc | Start | Pause |
 
