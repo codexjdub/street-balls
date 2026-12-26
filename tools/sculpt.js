@@ -185,9 +185,9 @@ function sculpt(sp, fan = false) {
   // hair and headwear
   if (!fan) mats.misc = { color: '#ffffff', rough: 0.88, tint: true, code: `if(L.y>3.5){float k=abs(abs(L.y-4.172)-.011),e=fwidth(L.y);C=mix(${glc(sp.shoe && sp.shoe.sockT || '#f4f2ee')},C,smoothstep(.0055-e,.0055+e,k));}C*=.88+.2*nn(L.xy*420.+L.z*300.);` };
   const local = f => inF(FH, (x, y, z) => f(x / K, y / K, z / K) * K), hairBox = box([h(-0.13, -0.1, -0.2), h(0.13, 0.2, 0.2)], 0.01);
-  const worn = (name, f, c, hh = 0.0062, o = {}) => { const p = part({ name, group: 'misc', f, box: hairBox, h: hh, weights: headW, color: c, hide: 0.013, covers: [{ f: heads[0] }], ...o }); hats.push(o.under ? { f: o.under } : p); return p; };
+  const worn = (name, f, c, hh = 0.0062, o = {}) => { const p = part({ name, group: 'misc', f, box: hairBox, h: hh, weights: headW, color: c, hide: fan ? 0.03 : 0.013, covers: [{ f: heads[0] }], ...o }); hats.push(o.under ? { f: o.under } : p); return p; };
   // Skin under hair is dropped only well past the hairline (edge), or daylight shows between the two.
-  const beneath = (hair, edge) => (x, y, z) => max(hair(x, y, z) - 0.0045, edge(x, y, z) + 0.006);
+  const beneath = (hair, edge) => (x, y, z) => max(hair(x, y, z) + (fan ? 0.012 : -0.0045), edge(x, y, z) + (fan ? 0.022 : 0.006)); // the crowd's coarser heads need more
   // A headband sits on top of the hair and presses it down; braids left level with it would poke through.
   const braided = sp.style === 'rows' || sp.style === 'braids', bandY = z => 0.062 - (z < 0 ? 0.14 * -z : -0.06 * z);
   let band = null;
@@ -254,8 +254,8 @@ function sculpt(sp, fan = false) {
       + `vec3 e=vec3(L.x,L.y-${n4(TL - o.v * 0.35)},L.z-.13),r=vec3(${n4(0.082 * 0.75)},${n4(o.v)},.1);float k0=length(e/r),ec=sm(sm(cn(L,vec3(0.,${n4(0.99 * TL)},.05),vec3(0.,${n4(1.35 * TL)},.12),.082,.1066),cn(L,vec3(0.,${n4(TL)},-.03),vec3(0.,${n4(1.35 * TL)},-.03),.0697,.1066),.02),k0*(k0-1.)/length(e/(r*r)),.02)+.024*smoothstep(.02,-.05,L.z);if(min(ea,ec)<.021)C=${glc(o.trim)};`;
     const top = TL * 1.08 - hem, base1 = hex(o.color), trim = hex(o.trim || o.color);
     mats[group] = { color: o.color, rough: 0.72, art: o.art, code: (o.art ? `float X=L.x+sign(L.x)*.075*smoothstep(.12,0.,abs(L.z))*smoothstep(.1,.16,abs(L.x))*smoothstep(.44,.34,L.y);vec2 u=vec2((vON.z>0.?X:-X)/.6+.5,(L.y-(${hem.toFixed(3)}))/${top.toFixed(3)});u.x=clamp(u.x,.002,.998)*.5+(vON.z>0.?0.:.5);vec2 k=vec2(vON.z>0.?1.:-1.,1.)/vec2(1.2,${top.toFixed(3)});vec2 XY=vec2(X,L.y);vec4 t=texture2DGradEXT(art,u,dFdx(XY)*k,dFdy(XY)*k);C=mix(C,t.rgb,t.a);` : '') + (o.trim ? `if(L.y<${(hem + 0.034).toFixed(3)})C=${glc(o.trim)};${edge}` : '') + 'C*=.92+.1*nn(L.xy*260.);', bump: `float w=smoothstep(.4,-.1,L.y);float a=rn(vec2(L.x*12.+L.y*2.5,L.y*2.6+1.)),b=rn(vec2(L.x*6.-L.y*7.,L.y*7.+4.));H=.011*(.2+w)*a+.006*b;` };
-    const pt = part({ name: group, group, f, box: bx, h: 0.0135, keep: piped ? 0.55 : 0.36, lite: piped && !fan ? 0.36 : 0, loc: p => TF.loc(p), weights: topW, dark, hide: 0.012, covers: [{ f: trunk }], tint: (p, L) => o.trim && L.y < hem + 0.034 ? trim : base1 });
-    if (piped) part({ name: 'piping', group: 'misc', f: (x, y, z) => Math.hypot(base(x, y, z) + 0.004, cut(x, y, z) - 0.006) - (fan ? 0.0155 : 0.0098), box: bx, h: 0.0072, weights: topW, color: o.trim, noAO: true, hide: 0.003, covers: [{ f }, { f: trunk }] });
+    const pt = part({ name: group, group, f, box: bx, h: 0.0135, keep: piped ? 0.55 : 0.36, lite: piped && !fan ? 0.36 : 0, loc: p => TF.loc(p), weights: topW, dark, hide: fan ? 0.034 : 0.012, covers: [{ f: trunk }], tint: (p, L) => o.trim && L.y < hem + 0.034 ? trim : base1 });
+    if (piped) part({ name: 'piping', group: 'misc', f: (x, y, z) => Math.hypot(base(x, y, z) + 0.004, cut(x, y, z) - 0.006) - (fan ? 0.0155 : 0.0098), box: bx, h: 0.0072, weights: topW, color: o.trim, noAO: true, hide: fan ? 0.012 : 0.003, covers: [{ f }, { f: trunk }] });
     pt.inside = inside; pt.hem = hem; return pt;
   };
   const cover = []; if (sp.jersey) cover.push(shirt(sp.jersey, 'top')); if (sp.tee) cover.unshift(shirt(sp.tee, 'tee', cover[0] && (c => (x, y, z) => c.inside(x, y, z) - 1.2 * max(0, c.hem + 0.09 - ((x - pel.x) * up.x + (y - pel.y) * up.y + (z - pel.z) * up.z)))(cover[0]))); // free of the jersey near its hem, where it shows

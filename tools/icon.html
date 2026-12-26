@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<!-- The website icon, drawn at 1024 x 1024. The three pictures in assets/icon are screenshots of it, scaled down; the 32 one is cropped in a little. -->
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Hand; src: url(../assets/fonts/sedgwick-ave-display-latin-400-normal.woff2); }
+body { margin: 0; background: #121016; } svg { display: block; }
+</style>
+<svg width="1024" height="1024">
+  <filter id="rough"><feTurbulence baseFrequency=".018 .05" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="34"/></filter>
+  <path filter="url(#rough)" d="M40 250C300 170 700 190 990 215L975 760C700 800 330 780 55 815Z" fill="#c3202b"/>
+  <path d="M250 770v130M262 770v60M720 760v175M735 760v90" stroke="#c3202b" stroke-width="20" stroke-linecap="round"/><circle cx="250" cy="905" r="15" fill="#c3202b"/><circle cx="720" cy="940" r="16" fill="#c3202b"/>
+  <g font-family="Hand" font-size="690" text-anchor="middle" stroke-linejoin="round" transform="translate(500 735) rotate(-5)"><text stroke="#121016" stroke-width="92">SH</text><text fill="#f6efe0" stroke="#f6efe0" stroke-width="16">SH</text></g>
+</svg>
