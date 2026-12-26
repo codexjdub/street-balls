@@ -30,7 +30,7 @@
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
 
-  const NOISE = 'float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return nn(p)*.5+nn(p*2.1+3.)*.3+nn(p*4.3+7.)*.2;}\n';
+  const NOISE = 'float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return nn(p)*.5+nn(p*2.1+3.)*.3+nn(p*4.3+7.)*.2;}float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);float a=2.*mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y)-1.;return exp(-7.*a*a);}float cn(vec3 p,vec3 a,vec3 b,float ra,float rb){vec3 d=b-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);return length(p-a-d*t)-mix(ra,rb,t);}float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}\n';
   // Standard shading plus painted detail and baked occlusion.
   function material(m, uniforms) {
     const mat = new T.MeshStandardMaterial({ color: m.color, roughness: m.rough, metalness: m.metal || 0 }), loc = !!m.code;
@@ -42,11 +42,13 @@
       const L = loc ? 'vec3 L=vL;' : '';
       s.fragmentShader = decl + 'uniform vec2 look;uniform vec3 glow;' + (m.art ? 'uniform sampler2D art;' : '') + NOISE + s.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>\n{${L}vec3 C=${m.tint ? 'pow(vT,vec3(2.2))' : 'diffuseColor.rgb'};${m.code || ''}diffuseColor.rgb=C*(.12+.88*smoothstep(0.,.14,vA));}`)
+        // m.bump sets H, the height of a wrinkle in metres; the light then falls on it as if it were there.
+        .replace('#include <normal_fragment_maps>', m.bump ? `{${L}float H=0.;${m.bump}vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 g=sign(dt)*(dFdx(H)*r1+dFdy(H)*r2);normal=normalize(abs(dt)*normal-g);}` : '')
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{${L}${m.rcode || ''}}`)
         .replace('#include <aomap_fragment>', `{vec3 oc=${m.skin ? 'pow(vec3(vA),vec3(.72,1.,1.12))' : 'vec3(vA)'};reflectedLight.indirectDiffuse*=oc;reflectedLight.directDiffuse*=mix(1.,vA,.45);reflectedLight.indirectSpecular*=vA*vA;reflectedLight.directSpecular*=mix(.3,1.,vA);
 float fr=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.);reflectedLight.indirectDiffuse+=diffuseColor.rgb*fr*vA*${m.skin ? 'vec3(1.1,.62,.42)' : 'vec3(.55)'}+glow*fr;}`);
     };
-    mat.customProgramCacheKey = () => JSON.stringify([m.code, m.rcode, m.tint, !!m.art, m.skin]);
+    mat.customProgramCacheKey = () => JSON.stringify([m.code, m.rcode, m.bump, m.tint, !!m.art, m.skin]);
     return mat;
   }
 

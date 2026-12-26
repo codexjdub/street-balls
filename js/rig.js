@@ -64,9 +64,9 @@
   // For the animator: the forearm's direction, and the way the palm faces when the forearm is not turned (thumb up when the elbow is bent in front).
   function forearm(p, i, W, out) { np = 0; const a = limb(p, i, W, torso(p)), n = cross(a.po, a.u).multiplyScalar(i ? -1 : 1).normalize(); flat(n, a.fa).normalize(); out[0] = a.fa.x; out[1] = a.fa.y; out[2] = a.fa.z; out[3] = n.x; out[4] = n.y; out[5] = n.z; return out; }
 
-  // rig: { W build width }. out: array of Matrix4, one per bone. extra: { hem, tail }
+  // rig: { W build width, S shoulder width if it is not the same }. out: array of Matrix4, one per bone. extra: { hem, tail }
   function solve(p, rig, out, extra) {
-    np = 0; const W = rig.W || 1, L = LEN, body = torso(p), { pel, up, shoDir, sh, fw, at } = body, neck = v().copy(up).multiplyScalar(L.neck).add(pel);
+    np = 0; const W = rig.W || 1, S = rig.S || W, L = LEN, body = torso(p), { pel, up, shoDir, sh, fw, at } = body, neck = v().copy(up).multiplyScalar(L.neck).add(pel);
     const hip = get(p, 'hip').normalize(), hup = flat(v(0, 1, 0).add(up), hip).normalize(), hf = cross(hip, hup).normalize();
     basis(out[B.hips], hip, hup, hf, pel);
     const ms = mixv(hip, sh, 0.5).normalize(), mu = flat(mixv(hup, up, 0.6), ms).normalize(); basis(out[B.spine], ms, mu, cross(ms, mu), at(0.25));
@@ -78,7 +78,7 @@
     const joints = out.joints || (out.joints = {}); joints.head = (joints.head || new T.Vector3()).copy(hc);
 
     for (let i = 0; i < 2; i++) {
-      const s = i ? -1 : 1, c = i ? 'R' : 'L', { sj, mid, end, po, ua, fa } = limb(p, i, W, body), inner = v().copy(po).multiplyScalar(-1);
+      const s = i ? -1 : 1, c = i ? 'R' : 'L', { sj, mid, end, po, ua, fa } = limb(p, i, S, body), inner = v().copy(po).multiplyScalar(-1);
       const root0 = at(0.97, -0.01, s * 0.045); aim(out[B['clav' + c]], root0, v().copy(sj).sub(root0), fw);
       aim(out[B['arm' + c]], sj, ua, inner);
       const dir = get(p, 'a' + c + 'd'), dl = dir.length(), hdir = v().copy(fa).multiplyScalar(max(0, 1 - dl)).add(dir).normalize(), palm = flat(get(p, 'a' + c + 'n'), hdir).normalize();

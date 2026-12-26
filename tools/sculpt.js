@@ -11,8 +11,8 @@ const glc = h => `vec3(${hex(h).map(v => lin(v).toFixed(4)).join(',')})`;
 const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 function sculpt(sp, fan = false) {
-  const parts = [], mats = {}, W = sp.build || 1, M = sp.muscle || 1, q = fan ? 2.1 : 1, K = (sp.head || 1) * 1.06, TL = rig.LEN.neck;
-  const bones = rig.frames(); rig.solve(rig.pose(), { W, K, hands: sp.hands }, bones);
+  const parts = [], mats = {}, W = sp.build || 1, M = sp.muscle || 1, q = fan ? 2.1 : 1, K = (sp.head || 1) * 1.06, TL = rig.LEN.neck, S = sp.shoulders || W, X = W + (S - W) * 0.6, DP = 0.5 + 0.5 * W / 0.95; // hips, shoulders and the chest between them; how deep front to back
+  const bones = rig.frames(); rig.solve(rig.pose(), { W, S, K, hands: sp.hands }, bones);
   const F = {}; rig.BONES.forEach((b, i) => { F[b] = frameOf(bones[i]); });
   const pel = F.hips.o, up = V(...rig.BIND.neck).normalize(), sh = V(1, 0, 0), fw = sh.clone().cross(up).normalize();
   const TF = frame(pel, sh, up, fw), HF = F.hips, FH = F.head, hc = FH.o, hu = FH.Y, hd = FH.Z, at = (t, f = 0, s = 0) => TF.at(s, t * TL, f);
@@ -23,21 +23,22 @@ function sculpt(sp, fan = false) {
   // ------------------------------------------------------------- body
   const A = ['L', 'R'].map((c, i) => {
     const s = i ? -1 : 1, UF = F['arm' + c], FF = F['fore' + c], HM = F['hand' + c], sj = UF.o, mid = FF.o, end = HM.o, m = (sp.arms || 1) * M;
-    const f = U(0.035, cone(sj.clone().addScaledVector(sh, -s * 0.03), sj, 0.06 * m, 0.07 * m), ell(UF, 0, 0.045, -0.004, 0.071 * m, 0.105 * m, 0.074 * m), cone(sj, mid, 0.056 * m, 0.04 * m),
-      ell(UF, 0, 0.19, 0.026 * m, 0.043 * m, 0.095 * m, 0.041 * m), ell(UF, s * 0.012, 0.165, -0.03 * m, 0.045 * m, 0.105 * m, 0.036 * m), cone(mid, end, 0.041 * m, 0.0285 * m),
-      ell(FF, 0.012, 0.07, 0.006, 0.05 * m, 0.105 * m, 0.043 * m), ell(FF, -0.014, 0.085, -0.008, 0.036 * m, 0.095 * m, 0.034 * m));
+    const f = U(0.02, U(0.035, cone(sj.clone().addScaledVector(sh, -s * 0.045), sj, 0.064 * m, 0.068 * m), ell(UF, 0, 0.052, -0.002, 0.071 * m, 0.106 * m, 0.077 * m)), cone(sj, mid, 0.052 * m, 0.037 * m),
+      ell(UF, 0, 0.192, 0.026 * m, 0.041 * m, 0.088 * m, 0.04 * m), ell(UF, s * 0.012, 0.165, -0.03 * m, 0.045 * m, 0.105 * m, 0.036 * m), cone(mid, end, 0.037 * m, 0.0275 * m),
+      ell(FF, 0.012, 0.075, 0.006, 0.049 * m, 0.1 * m, 0.042 * m), ell(FF, -0.014, 0.085, -0.008, 0.035 * m, 0.09 * m, 0.033 * m));
     return { c, s, UF, FF, HM, sj, mid, end, f, m };
   });
   const Lg = ['L', 'R'].map((c, i) => {
     const s = i ? -1 : 1, TFm = F['thigh' + c], SF = F['calf' + c], j = TFm.o, mid = SF.o, end = F['foot' + c].o;
-    const f = U(0.03, cone(j, mid, 0.098, 0.056, 0.006), cone(mid, end, 0.05, 0.036), ell(SF, s * 0.006, 0.12, -0.03, 0.052, 0.12, 0.046), ell(TFm, 0, 0.455, 0.018, 0.046, 0.05, 0.036));
+    const f = U(0.024, cone(j, mid, 0.096, 0.054, 0.006), cone(mid, end, 0.047, 0.034), ell(SF, s * 0.012, 0.115, -0.028, 0.044, 0.105, 0.045), ell(SF, -s * 0.014, 0.13, -0.026, 0.036, 0.105, 0.04), ell(TFm, 0, 0.455, 0.02, 0.044, 0.045, 0.034));
     return { c, s, TFm, SF, j, mid, end, f };
   });
-  const chestS = ell(TF, 0, 0.7 * TL, 0, 0.18 * W, 0.165, 0.118 * W), waistS = ell(TF, 0, 0.36 * TL, 0, 0.148 * W, 0.17, 0.104 * W), hipS = ell(HF, 0, -0.02, 0, 0.158 * W, 0.12, 0.12 * W);
-  const traps = A.map(a => cone(at(1.02, -0.02), a.sj, 0.052, 0.05));
-  const torso = U(0.07, chestS, waistS, hipS, ell(TF, 0.078, 0.76 * TL, 0.07, 0.088 * W, 0.062, 0.045), ell(TF, -0.078, 0.76 * TL, 0.07, 0.088 * W, 0.062, 0.045), ...traps);
+  const pair = f => [1, -1].map(f), pecs = pair(i => ell(TF, i * 0.083 * X, 0.4, 0.07 * DP, 0.088 * X, 0.066, 0.052 * DP)), lats = pair(i => ell(TF, i * 0.125 * X, 0.32, -0.022 * DP, 0.058 * X, 0.14, 0.074 * DP)), blades = pair(i => ell(TF, i * 0.09 * X, 0.42, -0.075 * DP, 0.075 * X, 0.09, 0.045 * DP));
+  const chestS = U(0.05, ell(TF, 0, 0.37, -0.002, 0.168 * X, 0.19, 0.112 * DP), ...pecs, ...lats, ...blades), waistS = ell(TF, 0, 0.17, 0, 0.142 * W, 0.18, 0.098 * DP), hipS = U(0.05, ell(HF, 0, -0.02, 0, 0.156 * W, 0.12, 0.11 * DP), ...pair(i => ell(HF, i * 0.07 * W, -0.06, -0.06 * DP, 0.08, 0.085, 0.07 * DP)));
+  const traps = A.map(a => cone(at(1.08, -0.028), a.sj.clone().addScaledVector(sh, -a.s * 0.045).addScaledVector(up, 0.008), 0.05, 0.054));
+  const torso = U(0.05, chestS, waistS, hipS, ...traps);
   const h = (x, y, z) => FH.at(x * K, y * K, z * K), e = (x, y, z, a, b, c) => ell(FH, x * K, y * K, z * K, a * K, b * K, c * K), thick = sp.thick || 1;
-  const throat = U(0.03, cone(at(0.95, -0.012), hc.clone().addScaledVector(hu, -0.04).addScaledVector(hd, -0.018), 0.062 * thick, 0.0495 * thick), cone(at(0.98, 0.05, 0.03), h(0.05, -0.04, -0.005), 0.018, 0.02), cone(at(0.98, 0.05, -0.03), h(-0.05, -0.04, -0.005), 0.018, 0.02));
+  const throat = U(0.03, cone(at(0.95, -0.014), hc.clone().addScaledVector(hu, -0.04).addScaledVector(hd, -0.018), 0.068 * thick, 0.053 * thick), cone(at(0.98, 0.05, 0.03), h(0.05, -0.04, -0.005), 0.018, 0.02), cone(at(0.98, 0.05, -0.03), h(-0.05, -0.04, -0.005), 0.018, 0.02));
 
   // ------------------------------------------------------------- weights
   const segs = [[B.chest, chestS], [B.spine, waistS], [B.hips, hipS], [B.neck, cone(at(1.0, -0.01), at(1.12, 0), 0.06 * thick, 0.058 * thick)]];
@@ -62,7 +63,7 @@ function sculpt(sp, fan = false) {
     const L = TF.loc(p), out = [], arms = A.map(a => { const l = a.UF.loc(p), da = cone(a.sj, a.mid, 0.08 * a.m, 0.06 * a.m)(p.x, p.y, p.z), dt = min(chestS(p.x, p.y, p.z), waistS(p.x, p.y, p.z)); return pull * sst(-0.05, 0.1, l.y) * (1 / (1 + exp((da - dt) / 0.022))); });
     let rest = 1; A.forEach((a, i) => { out.push([B['arm' + a.c], arms[i]]); rest -= arms[i]; });
     const cl = 0.9 * sst(0.05, 0.17, abs(L.x)) * sst(0.36, 0.48, L.y); out.push([B[L.x > 0 ? 'clavL' : 'clavR'], cl * rest]); rest *= 1 - cl;
-    const chest = sst(0.2, 0.38, L.y), spine = (1 - chest) * sst(-0.02, 0.16, L.y), low = 1 - chest - spine, th = 0.5 * sst(0.02, -0.2, L.y), l = sst(-0.06, 0.06, L.x);
+    const chest = sst(0.2, 0.38, L.y), spine = (1 - chest) * sst(-0.02, 0.16, L.y), low = 1 - chest - spine, th = (0.42 + 0.5 * sst(-0.04, 0.1, L.z)) * sst(0.09, -0.12, L.y), l = sst(-0.045, 0.045, L.x);
     out.push([B.chest, chest * rest], [B.spine, spine * rest], [B.hem, low * (1 - th) * rest], [B.thighL, low * th * l * rest], [B.thighR, low * th * (1 - l) * rest]); return out;
   };
   const legW = jeans => p => {
@@ -179,7 +180,7 @@ function sculpt(sp, fan = false) {
   if (fan) makeHead(sp.mouth, 'head0'); else { makeHead(0.04, 'head0'); makeHead(0.8, 'head1'); }
 
   // hair and headwear
-  if (!fan) mats.misc = { color: '#ffffff', rough: 0.88, tint: true, code: 'C*=.88+.2*nn(L.xy*420.+L.z*300.);' };
+  if (!fan) mats.misc = { color: '#ffffff', rough: 0.88, tint: true, code: `if(L.y>3.5){float k=abs(abs(L.y-4.172)-.011),e=fwidth(L.y);C=mix(${glc(sp.shoe && sp.shoe.sockT || '#f4f2ee')},C,smoothstep(.0055-e,.0055+e,k));}C*=.88+.2*nn(L.xy*420.+L.z*300.);` };
   const local = f => inF(FH, (x, y, z) => f(x / K, y / K, z / K) * K), hairBox = box([h(-0.13, -0.1, -0.2), h(0.13, 0.2, 0.2)], 0.01);
   const worn = (name, f, c, hh = 0.0062, o = {}) => { const p = part({ name, group: 'misc', f, box: hairBox, h: hh, weights: headW, color: c, hide: 0.003, covers: [{ f: heads[0] }], ...o }); hats.push(p); return p; };
   if (sp.style === 'rows' || sp.style === 'braids') {
@@ -214,75 +215,87 @@ function sculpt(sp, fan = false) {
   // ------------------------------------------------------------- shirts
   const trunk = U(0.03, torso, throat); // the body without its arms: cloth in the armpit is seen when they go up
   const shirt = (o, group, under0) => {
-    const gr = o.grow || 0, hem = o.hem, pr = prof([[-0.32, 0.278 * W], [-0.14, 0.252 * W], [0.04, 0.226 * W], [0.2, 0.2 * W], [0.32, 0.198 * W], [0.44, 0.214 * W], [0.52, 0.2 * W], [0.6, 0.13 * W], [0.66, 0.08 * W]]);
+    // A sheet that hangs from the chest and the shoulder blades and falls straight past a flat stomach.
+    const gr = o.grow || 0, hem = o.hem, low = 0.5 * (W + X), wide = prof([[-0.2, 0.202 * low], [0, 0.195 * low], [0.16, 0.194 * low], [0.32, 0.201 * X], [0.44, 0.2 * X], [0.54, 0.17 * X], [0.62, 0.1 * X]]);
+    const front = prof([[-0.2, 0.152], [0, 0.141], [0.2, 0.137], [0.36, 0.138], [0.5, 0.11], [0.62, 0.07]]), back = prof([[-0.2, 0.168], [-0.06, 0.16], [0.16, 0.134], [0.4, 0.134], [0.52, 0.11], [0.62, 0.07]]);
     const tube = (x, y, z) => {
-      const w = sst(0.35, -0.3, y), qz = 0.7 + 0.1 * w, r = sqrt(x * x + z * z / (qz * qz)), a = atan2(z / qz, x), R = pr(y) + gr;
-      const f1 = ridge(cos(a) * 2.1 + y * 1.3 + 3.1, sin(a) * 2.1 - y * 1.1, y * 3.2 + a * 0.25), f2 = ridge(cos(a) * 3.6 + 7, sin(a) * 3.6 + y * 2.2, y * 5.5), amp = 0.011 + 0.019 * w;
-      return [(r - R - amp * (f1 - 0.42) - amp * 0.4 * (f2 - 0.4)) * 0.74, hem + 0.012 * sin(a * 2 + 1) + 0.06 * max(0, 1 - 1.12 * (r / R) ** 2) - y];
+      const w = sst(0.34, -0.12, y), R = wide(y) + gr, D = (z > 0 ? front(y) : back(y)) * DP + gr, u = abs(x) / R, v = abs(z) / D, q = (u ** 2.5 + v ** 2.5) ** 0.4 || 1e-6, r = sqrt(x * x + z * z), a = atan2(z / D, x / R);
+      const f1 = ridge(cos(a) * 2.7 + 3.1, sin(a) * 2.7 + 1.7, y * 1.3 + 0.4), f2 = ridge(cos(a) * 5 + y * 1.5 + 7, sin(a) * 5, y * 2.4), amp = 0.004 + 0.013 * w;
+      const d = r * (1 - 1 / q) - amp * (f1 - 0.42) - amp * 0.45 * (f2 - 0.4); return [d * 0.74, hem + 0.007 * sin(a * 2 + 1) + (fan ? 0.03 * sst(-0.035, -0.08, d) : 0.09 * sst(-0.016, -0.05, d)) - y, d];
     };
-    const col = inF(TF, (x, y, z) => { const [d, low] = tube(x, y, z); return max(smax(d, low, 0.02), y - TL * 1.07); });
-    const inside = inF(TF, (x, y, z) => tube(x, y, z)[0] + 0.014 - 1.6 * max(0, hem + 0.02 - y) - 3 * max(0, abs(x) - 0.165 * W) * sst(0.1, 0.24, y));
-    const under = U(0.05, torso), base0 = (x, y, z) => smin(col(x, y, z), max(under(x, y, z) - 0.012 - gr, 0.42 * TL - ((x - pel.x) * up.x + (y - pel.y) * up.y + (z - pel.z) * up.z)), 0.03);
+    const col = inF(TF, (x, y, z) => { const [d, low] = tube(x, y, z); return max(smax(d, low * 0.6, 0.016), y - TL * 1.07); });
+    const inside = inF(TF, (x, y, z) => tube(x, y, z)[0] + 0.014 - 0.5 * max(0, hem + 0.05 - y) - 3 * max(0, abs(x) - 0.165 * W) * sst(0.1, 0.24, y));
+    const under = U(0.05, torso), base0 = (x, y, z) => smin(col(x, y, z), max(under(x, y, z) - 0.012 - gr, 0.5 * TL - ((x - pel.x) * up.x + (y - pel.y) * up.y + (z - pel.z) * up.z)), 0.03);
     let base = base0, cuts;
     const collar = (d, w) => U(0.02, cone(at(0.99, 0.05), at(1.35, 0.12), w, w * 1.3), cone(at(1, -0.03), at(1.35, -0.03), w * 0.85, w * 1.3), ell(TF, 0, TL - d * 0.35, 0.13, w * 0.75, d, 0.1));
     if (o.sleeves) {
-      const L = o.sleeves, sl = A.map(a => { const e0 = a.sj.clone().addScaledVector(a.UF.Y, L).add(V(0, -0.012, 0)), c = cone(a.sj.clone().addScaledVector(sh, -a.s * 0.03), e0, 0.092 * a.m, 0.108 * a.m); return (x, y, z) => { const p = a.UF.loc(V(x, y, z)), r = sqrt(p.x * p.x + p.z * p.z) / (0.105 * a.m); return smax(c(x, y, z) - ridge(x * 9 + 2, y * 9, z * 9) * 0.016 + 0.008, p.y - L + 0.05 * max(0, 1 - 1.15 * r * r), 0.02); }; });
+      const L = o.sleeves, sl = A.map(a => { const e0 = a.sj.clone().addScaledVector(a.UF.Y, L).add(V(0, -0.012, 0)), c = cone(a.sj.clone().addScaledVector(sh, -a.s * 0.03), e0, 0.077 * a.m + 0.006, 0.096 * a.m); return (x, y, z) => { const p = a.UF.loc(V(x, y, z)), r = sqrt(p.x * p.x + p.z * p.z) / (0.094 * a.m); return smax(smin(c(x, y, z) - ridge(x * 9 + 2, y * 9, z * 9) * 0.012 + 0.006, a.f(x, y, z) - (fan ? 0.022 : 0.013), 0.03), p.y - L + 0.05 * max(0, 1 - 1.15 * r * r), 0.014); }; });
       base = (x, y, z) => smin(base0(x, y, z), smin(sl[0](x, y, z), sl[1](x, y, z), 0.01), 0.05); cuts = [collar(0.05, 0.075)];
-    } else cuts = [...A.map(a => cone(at(0.86).addScaledVector(sh, a.s * 0.155 * W), a.sj.clone().addScaledVector(sh, a.s * 0.25).addScaledVector(up, 0.02), 0.088 * o.arm * 0.9, 0.088 * o.arm * 1.25)), collar(o.v, 0.082)];
+    } else cuts = [...A.map(a => cone(at(0.86).addScaledVector(sh, a.s * 0.158 * X), a.sj.clone().addScaledVector(sh, a.s * 0.25).addScaledVector(up, 0.02), 0.088 * o.arm * 0.9, 0.088 * o.arm * 1.25)), collar(o.v, 0.082)];
     const cut = (x, y, z) => { let d = 9; for (const c of cuts) d = min(d, c(x, y, z)); return d; }, f0 = (x, y, z) => smax(base(x, y, z), -cut(x, y, z), 0.008), f = under0 ? (x, y, z) => smax(f0(x, y, z), under0(x, y, z), 0.01) : f0;
-    const bx = box([at(1.12, 0.24, 0.27 * W), at(1.12, -0.24, -0.27 * W), TF.at(0.3 * W, hem, 0.26), TF.at(-0.3 * W, hem, -0.26), ...(o.sleeves ? A.map(a => a.sj.clone().addScaledVector(a.UF.Y, o.sleeves + 0.06)) : [])], 0.03);
+    const bx = box([at(1.12, 0.22, 0.27 * X), at(1.12, -0.22, -0.27 * X), TF.at(0.27 * X, hem, 0.22), TF.at(-0.27 * X, hem, -0.22), ...(o.sleeves ? A.map(a => a.sj.clone().addScaledVector(a.UF.Y, o.sleeves + 0.06)) : [])], 0.03);
     // Undersides are painted black so the solid shape reads as open cloth.
-    const dark = (p, n) => { const y = TF.loc(p).y; if (y < hem + 0.09 && n.dot(up) < -0.35) return true; return !!o.sleeves && A.some(a => { const q = a.UF.loc(p); return q.y > o.sleeves - 0.07 && n.dot(a.UF.Y) > 0.45 && Math.hypot(q.x, q.z) < 0.1 * a.m; }); };
-    const piped = o.trim && !o.sleeves; // the trim under the arms is also painted on the cloth, by distance from the arm holes (L.z), so its edge stays clean
+    const dark = (p, n) => { const L = TF.loc(p), y = L.y; if (y < hem + 0.13 && y > hem + (fan ? 0.02 : -0.012) && max(tube(L.x, L.y, L.z)[2], under0 ? under0(p.x, p.y, p.z) : -1) < -0.012) return true; return !!o.sleeves && A.some(a => { const q = a.UF.loc(p); return q.y > o.sleeves - 0.07 && n.dot(a.UF.Y) > 0.45 && Math.hypot(q.x, q.z) < 0.1 * a.m; }); };
+    const piped = o.trim && !o.sleeves, n4 = v => v.toFixed(4), v3 = p => `vec3(${[p.x, p.y, p.z].map(n4)})`, tl = p => TF.loc(p), a0 = tl(A[0].sj); // the trim is also painted on the cloth beside the cord: the same arm holes and collar, worked out again for every dot, so its edge stays clean
+    const edge = !piped ? '' : `vec3 q=vec3(abs(L.x),L.yz);float ea=cn(q,${v3(V(0.158 * X, 0.86 * TL, 0))},${v3(V(a0.x + 0.25, a0.y + 0.02, a0.z))},${n4(0.088 * o.arm * 0.9)},${n4(0.088 * o.arm * 1.25)})+.01*smoothstep(-.1,.05,L.y-${n4(a0.y)});`
+      + `vec3 e=vec3(L.x,L.y-${n4(TL - o.v * 0.35)},L.z-.13),r=vec3(${n4(0.082 * 0.75)},${n4(o.v)},.1);float k0=length(e/r),ec=sm(sm(cn(L,vec3(0.,${n4(0.99 * TL)},.05),vec3(0.,${n4(1.35 * TL)},.12),.082,.1066),cn(L,vec3(0.,${n4(TL)},-.03),vec3(0.,${n4(1.35 * TL)},-.03),.0697,.1066),.02),k0*(k0-1.)/length(e/(r*r)),.02)+.024*smoothstep(.02,-.05,L.z);if(min(ea,ec)<.021)C=${glc(o.trim)};`;
     const top = TL * 1.08 - hem, base1 = hex(o.color), trim = hex(o.trim || o.color);
-    mats[group] = { color: o.color, rough: 0.72, art: o.art, code: (o.art ? `vec2 u=vec2((vON.z>0.?L.x:-L.x)/.6+.5,(L.y-(${hem.toFixed(3)}))/${top.toFixed(3)});u.x=clamp(u.x,.002,.998)*.5+(vON.z>0.?0.:.5);vec2 k=vec2(vON.z>0.?1.:-1.,1.)/vec2(1.2,${top.toFixed(3)});vec4 t=texture2DGradEXT(art,u,dFdx(L.xy)*k,dFdy(L.xy)*k);C=mix(C,t.rgb,t.a);` : '') + (o.trim ? `if(L.y<${(hem + 0.034).toFixed(3)}${piped ? '||L.z<.0235' : ''})C=${glc(o.trim)};` : '') + 'C*=.92+.1*nn(L.xy*260.);' };
-    const pt = part({ name: group, group, f, box: bx, h: 0.0135, loc: p => { const L = TF.loc(p); if (piped) L.z = min(0.1, cuts[0](p.x, p.y, p.z), cuts[1](p.x, p.y, p.z)) + 0.012 * max(...A.map(a => sst(-0.03, 0.02, p.clone().sub(a.sj).dot(up)))); return L; }, weights: topW, dark, hide: 0.012, covers: [{ f: trunk }], tint: (p, L) => o.trim && L.y < hem + 0.034 ? trim : base1 });
-    if (piped) part({ name: 'piping', group: 'misc', f: (x, y, z) => smax(base(x, y, z) - 0.006, abs(cut(x, y, z) - 0.012) - 0.0125, 0.012), box: bx, h: 0.0078, weights: topW, color: o.trim, noAO: true, hide: 0.003, covers: [{ f }, { f: trunk }] });
-    pt.inside = inside; return pt;
+    mats[group] = { color: o.color, rough: 0.72, art: o.art, code: (o.art ? `float X=L.x+sign(L.x)*.075*smoothstep(.12,0.,abs(L.z))*smoothstep(.1,.16,abs(L.x))*smoothstep(.44,.34,L.y);vec2 u=vec2((vON.z>0.?X:-X)/.6+.5,(L.y-(${hem.toFixed(3)}))/${top.toFixed(3)});u.x=clamp(u.x,.002,.998)*.5+(vON.z>0.?0.:.5);vec2 k=vec2(vON.z>0.?1.:-1.,1.)/vec2(1.2,${top.toFixed(3)});vec2 XY=vec2(X,L.y);vec4 t=texture2DGradEXT(art,u,dFdx(XY)*k,dFdy(XY)*k);C=mix(C,t.rgb,t.a);` : '') + (o.trim ? `if(L.y<${(hem + 0.034).toFixed(3)})C=${glc(o.trim)};${edge}` : '') + 'C*=.92+.1*nn(L.xy*260.);', bump: `float w=smoothstep(.4,-.1,L.y);float a=rn(vec2(L.x*12.+L.y*2.5,L.y*2.6+1.)),b=rn(vec2(L.x*6.-L.y*7.,L.y*7.+4.));H=.011*(.2+w)*a+.006*b;` };
+    const pt = part({ name: group, group, f, box: bx, h: 0.0135, keep: piped ? 0.55 : 0.36, lite: piped && !fan ? 0.36 : 0, loc: p => TF.loc(p), weights: topW, dark, hide: 0.012, covers: [{ f: trunk }], tint: (p, L) => o.trim && L.y < hem + 0.034 ? trim : base1 });
+    if (piped) part({ name: 'piping', group: 'misc', f: (x, y, z) => Math.hypot(base(x, y, z) + 0.004, cut(x, y, z) - 0.006) - (fan ? 0.0155 : 0.0098), box: bx, h: 0.0072, weights: topW, color: o.trim, noAO: true, hide: 0.003, covers: [{ f }, { f: trunk }] });
+    pt.inside = inside; pt.hem = hem; return pt;
   };
-  const cover = []; if (sp.jersey) cover.push(shirt(sp.jersey, 'top')); if (sp.tee) cover.unshift(shirt(sp.tee, 'tee', cover[0] && cover[0].inside));
+  const cover = []; if (sp.jersey) cover.push(shirt(sp.jersey, 'top')); if (sp.tee) cover.unshift(shirt(sp.tee, 'tee', cover[0] && (c => (x, y, z) => c.inside(x, y, z) - 1.2 * max(0, c.hem + 0.09 - ((x - pel.x) * up.x + (y - pel.y) * up.y + (z - pel.z) * up.z)))(cover[0]))); // free of the jersey near its hem, where it shows
   const outer = cover[cover.length - 1];
 
   // ------------------------------------------------------------- shorts or jeans
-  const b = sp.bottom, waist = U(0.05, ell(HF, 0, 0, 0, 0.183 * W, 0.13, 0.142 * W)), shortEnd = 1.05 * 0.47;
+  const b = sp.bottom, waist = U(0.05, ell(HF, 0, 0, -0.008, 0.176 * W, 0.13, 0.122 * DP)), shortEnd = 1.04 * 0.47;
   const legs = Lg.map((l, side) => {
     if (b.jeans) {
-      const e1 = l.end.clone().addScaledVector(l.SF.Y, -0.012), a1 = cone(l.j, l.mid, 0.125 * W * b.fit, 0.108 * b.fit), a2 = cone(l.mid, e1, 0.106 * b.fit, 0.128 * b.fit), L = l.mid.distanceTo(e1);
-      return (x, y, z) => { const p = l.SF.loc(V(x, y, z)), t = p.y, st = sst(0.1, 0.42, t), kn = exp(-t * t * 90), rg = ridge(p.x * 5 + p.z * 4, t * 15 + p.x * 4, p.z * 5 + 2), rg2 = ridge(x * 8 + 4, y * 4, z * 8), r = sqrt(p.x * p.x + p.z * p.z) / (0.128 * b.fit); const split = -0.12 + 0.134 * sst(-0.36, -0.24, t); // two separate legs, or the cloth webs between them in a wide stance
-        return smax(smax((smin(a1(x, y, z), a2(x, y, z), 0.05) - (rg * (0.012 + 0.026 * st + 0.014 * kn) + rg2 * 0.014) + 0.014) * 0.8, split - (side ? -x : x), 0.03), t - L + 0.04 * max(0, 1 - 1.15 * r * r), 0.018); };
+      const e1 = l.end.clone().addScaledVector(l.SF.Y, -0.006), a1 = cone(l.j, l.mid, 0.11 * b.fit, 0.095 * b.fit), a2 = cone(l.mid, e1, 0.094 * b.fit, 0.104 * b.fit), L = l.mid.distanceTo(e1), soft = fan ? 0.45 : 1;
+      return (x, y, z, depth) => {
+        const p = l.SF.loc(V(x, y, z)), t = p.y, an = atan2(p.z, p.x), r = sqrt(p.x * p.x + p.z * p.z), st = sst(0.2, 0.44, t), kn = exp(-(((t + 0.01) / 0.09) ** 2)) * (p.z > 0 ? 0.5 : 1), up1 = sst(0.05, -0.3, t);
+        // Cloth stacks up in soft rings above the shoe and behind the knee, and falls in long folds from the hip.
+        const ring = 0.5 + 0.5 * sin(t * 88 + 1.5 * sin(an + l.s) + 1.1 * sin(an * 2 + 1 + l.s) + 5 * noise(x * 5, y * 5, z * 5)), long = ridge(cos(an) * 2.3 + 3 + l.s, sin(an) * 2.3 + 2, t * 1.7 + 6) - 0.4;
+        const n = soft * ((ring - 0.5) * (0.017 * st + 0.007 * kn * sst(0.05, -0.05, p.z)) + long * (0.012 + 0.008 * up1)), split = -0.12 + 0.134 * sst(-0.36, -0.24, t), d = smin(a1(x, y, z), a2(x, y, z), 0.05) - n, s2 = split - (side ? -x : x), dd = max(d, s2); if (depth) return dd; // two separate legs, or the cloth webs between them in a wide stance
+        return smax(smax(d * 0.85, s2, 0.03), (t - L + (fan ? 0.03 : 0.09) * sst(-0.016, -0.05, dd)) * 0.6, 0.012); };
     }
-    const kEnd = l.j.clone().addScaledVector(l.TFm.Y, shortEnd), a1 = cone(l.j, kEnd, 0.128 * W, 0.17 * b.fit);
-    return (x, y, z) => {
-      const p = l.TFm.loc(V(x, y, z)), t = p.y - shortEnd, lo = sst(-0.42, 0, t), an = atan2(p.z, p.x), r = sqrt(p.x * p.x + p.z * p.z) / (0.17 * b.fit);
-      const n = ridge(cos(an) * 1.7 + l.s * 3, sin(an) * 1.7 + t * 1.1, t * 2.4 + 5) * (0.012 + 0.03 * lo) + ridge(cos(an) * 3.1, sin(an) * 3.1 + t * 2.5, t * 4 + l.s) * (0.006 + 0.01 * lo) + ridge(x * 7, y * 13, z * 7 + 4) * 0.01 * (1 - lo);
-      const split = -0.12 + 0.137 * sst(-0.37, -0.26, t); // keep the two legs apart below the crotch, or shorts read as a skirt
-      return smax(smax((a1(x, y, z) - n + 0.016) * 0.8, split - (side ? -x : x), 0.05), t + 0.01 * sin(an * 2 + 1) + 0.055 * max(0, 1 - 1.12 * r * r), 0.02);
+    const z0 = min(1, DP / b.fit * 0.98); // under the jersey the shorts are as deep as the body, not as wide as their fit
+    return (x, y, z, depth) => {
+      const p = l.TFm.loc(V(x, y, z)), t = p.y, lo = sst(0.05, shortEnd, t), px = p.x * Math.sign(l.TFm.X.x) * l.s, rx = (px > 0 ? 0.114 + 0.012 * lo : 0.1) * b.fit, rz = ((p.z > 0 ? 0.106 + 0.02 * sst(0.04, 0.24, t) : 0.13) + 0.008 * lo) * b.fit * (z0 + (1 - z0) * lo), an = atan2(p.z / rz, px / rx), r = sqrt(p.x * p.x + p.z * p.z), q = sqrt((p.x / rx) ** 2 + (p.z / rz) ** 2) || 1e-6;
+      const n = (ridge(cos(an) * 2.1 + l.s * 3, sin(an) * 2.1 + 4, t * 1.6 + 5) - 0.4) * (0.006 + 0.016 * lo) + (ridge(cos(an) * 4 + t * 2, sin(an) * 4 + t * 1.5, t * 3 + l.s) - 0.4) * (0.004 + 0.006 * lo) * (fan ? 0.3 : 1);
+      const split = -0.12 + 0.128 * sst(-0.37, -0.26, t - shortEnd); // keep the two legs apart below the crotch, or shorts read as a skirt
+      const d = r * (1 - 1 / q) - n, s2 = split - (side ? -x : x), dd = max(d, s2); if (depth) return dd; return smax(smax(smax(d * 0.78, s2, 0.035), -0.1 - t, 0.03), (t - shortEnd + 0.008 * sin(an * 2 + 1) + (fan ? 0.04 * sst(-0.035, -0.08, dd) : 0.1 * sst(-0.016, -0.05, dd))) * 0.6, 0.014);
     };
   });
-  const bottomF = (x, y, z) => smax(smin(smin(legs[0](x, y, z), legs[1](x, y, z), 0.018), waist(x, y, z) - ridge(x * 8, y * 5, z * 8) * 0.012 + 0.006, 0.06), cover[0].inside(x, y, z), 0.012);
+  const bottomF = (x, y, z) => smax(smin(smin(legs[0](x, y, z), legs[1](x, y, z), 0.018), waist(x, y, z) - ridge(x * 8, y * 5, z * 8) * 0.012 + 0.006, 0.06), cover[0].inside(x, y, z) + 0.007, 0.012);
   const legLoc = p => { const l = Lg[p.x > 0 ? 0 : 1], v = l.TFm.loc(p); return V(v.x * Math.sign(l.TFm.X.x) * l.s, v.y, v.z); };
   mats.bottom = { color: b.color, rough: b.jeans ? 0.92 : 0.66, code: b.jeans
     ? 'float wv=nn(L.xy*vec2(700.,120.))*.5+nn(L.zy*vec2(700.,120.))*.5,wear=smoothstep(.16,0.,abs(L.z-.1))*smoothstep(.1,.5,L.y)*smoothstep(.75,.45,L.y);C=mix(C,C*1.9+vec3(.03,.035,.04),wear*.55);C*=.8+.34*wv;'
-    : `float a=abs(L.z);if(L.x>0.&&L.y>-.12){if(a<.055)C=${glc(b.trim)};if(a<.034)C=${glc(b.trim2 || b.color)};}C*=.92+.1*nn(L.xy*260.);` };
+    : `float a=abs(L.z);if(L.x>0.&&L.y>-.12){if(a<.055)C=${glc(b.trim)};if(a<.034)C=${glc(b.trim2 || b.color)};}C*=.92+.1*nn(L.xy*260.);`, bump: b.jeans ? 'vec2 J=vec2((L.x-L.z)*9.,L.y);float lo=smoothstep(.62,.86,L.y),kn=exp(-pow((L.y-.47)/.1,2.));H=.009*rn(vec2(J.x+J.y*2.,J.y*2.4))+(.002+.006*lo+.004*kn*smoothstep(.06,-.06,L.z))*rn(vec2((L.x+L.z)*5.+J.y*2.,J.y*17.));' : 'float w=smoothstep(-.1,.45,L.y);float a=rn(vec2((L.x-L.z)*9.+L.y*2.5,L.y*2.6+L.x*2.)),b=rn(vec2((L.x+L.z)*5.-L.y*7.,L.y*6.+2.));H=.011*(.3+w)*a+.006*b;' };
   const bRGB = hex(b.color), tRGB = hex(b.trim || b.color);
-  const bottom = part({ name: 'bottom', group: 'bottom', f: bottomF, box: box([...Lg.flatMap(l => [l.j, l.mid, ...(b.jeans ? [l.end] : [])]), HF.at(0, 0.1, 0)], 0.19), h: 0.0135, loc: legLoc, weights: legW(b.jeans), hide: 0.02, covers: [outer], tint: (p, L) => !b.jeans && L.x > 0 && L.y > -0.12 && abs(L.z) < 0.05 ? tRGB : bRGB,
-    dark: (p, n) => { const l = Lg[p.x > 0 ? 0 : 1], ax = b.jeans ? l.SF : l.TFm, t = ax.loc(p).y; return n.dot(ax.Y) > 0.4 && t > (b.jeans ? 0.38 : shortEnd - 0.09); } });
+  const bottom = part({ name: 'bottom', group: 'bottom', f: bottomF, box: box([...Lg.flatMap(l => [l.j, l.mid, ...(b.jeans ? [l.end] : [])]), HF.at(0, 0.1, 0)], 0.19), h: 0.0135, loc: legLoc, weights: legW(b.jeans), hide: 0.02, covers: [outer, { f: (x, y) => pel.y + min(...cover.map(c => c.hem)) + 0.09 - y }], tint: (p, L) => !b.jeans && L.x > 0 && L.y > -0.12 && abs(L.z) < 0.05 ? tRGB : bRGB,
+    dark: (p, n) => { const l = Lg[p.x > 0 ? 0 : 1], ax = b.jeans ? l.SF : l.TFm, t = ax.loc(p).y; if (b.jeans) return t > 0.33 && legs[p.x > 0 ? 0 : 1](p.x, p.y, p.z, true) < (fan ? -0.03 : -0.012); return t > shortEnd - 0.2 && t < shortEnd + (fan ? -0.02 : 1) && legs[p.x > 0 ? 0 : 1](p.x, p.y, p.z, true) < (fan ? -0.03 : -0.012); } });
 
   // ------------------------------------------------------------- feet
   const shoes = Lg.map(l => {
     const s = sp.shoe, k = 1.13, F0 = F['foot' + l.c], E = (x, y, z, a, bb, c) => ell(F0, x * k, y * k, z * k, a * k, bb * k, c * k), boot = s.boot, hi = boot ? 0.13 : 0.085, at0 = (x, y, z) => F0.at(x * k, y * k, z * k);
-    const upper = U(0.032 * k, E(0, -0.028, -0.035, 0.043, 0.05, 0.05), E(0, -0.03, 0.04, 0.045, 0.047, 0.085), E(l.s * -0.004, -0.05, 0.145, boot ? 0.054 : 0.05, boot ? 0.04 : 0.031, 0.062), cone(at0(0, -0.02, -0.012), at0(0, hi, -0.02), 0.049 * k, (boot ? 0.066 : 0.056) * k));
+    const half = prof([[-0.085, 0.024], [-0.055, 0.038], [0, 0.036], [0.06, 0.043], [0.11, 0.0495], [0.155, 0.046], [0.19, 0.03]]), topY = prof([[-0.085, 0.02], [-0.05, 0.03], [0.02, 0.035], [0.06, 0.006], [0.105, -0.022], [0.15, -0.027], [0.185, -0.044]]);
+    const foot = inF(F0, (x, y, z) => { x /= k; y /= k; z /= k; const w = half(z) + (boot ? 0.004 : 0), hh = topY(z) + 0.075 + (boot && z > 0.08 ? 0.008 : 0), u = abs(x + l.s * 0.005 * sst(0.05, 0.15, z)) / w, v = max(0, y + 0.075) / hh, q = (u ** 2.6 + v ** 2.6) ** (1 / 2.6) || 1e-6, r = sqrt(x * x + max(0, y + 0.075) ** 2); return smax(smax(r * (1 - 1 / q) * 0.8, -0.075 - y, 0.004), max(z - 0.186, -0.082 - z), 0.02) * k; });
+    const shaft = inF(F0, (x, y, z) => { x /= k; y /= k; z = z / k - 0.002; const up1 = sst(-0.02, hi, y), rx = (boot ? 0.046 : 0.0405) + 0.006 * up1, rz = 0.048 + 0.004 * up1, q = sqrt((x / rx) ** 2 + (z / rz) ** 2) || 1e-6, r = sqrt(x * x + z * z), rim = hi + 0.014 * sst(-0.015, -0.05, z) + 0.012 * sst(0.015, 0.05, z), pad = 0.0035 * exp(-(((y - rim + 0.013) / 0.011) ** 2)); return smax(smax(r * (1 - 1 / q) - pad, -0.05 - y, 0.01), y - rim + (fan ? 0 : 0.05) * sst(0.92, 0.72, q), 0.007) * k; });
+    const upper = U(0.03 * k, foot, shaft);
     const sole = inF(F0, (x, y, z) => { x /= k; y /= k; z /= k; const t = max(0, min(1, (z + 0.05) / 0.2)), cx = l.s * -0.006 * t, r = 0.046 + 0.012 * sst(0.3, 1, t) - 0.007 * sin(t * PI) * 0.8, dz = z - (-0.05 + 0.2 * t), d = sqrt((x - cx) ** 2 + dz * dz) - r - (boot ? 0.007 : 0.004), top = -0.062 + 0.012 * sst(0.8, 1, t) + 0.004 * sst(0.2, 0, t), th = boot ? 0.036 : 0.03, yy = abs(y - (top - th / 2)) - th / 2, g = max(d + 0.008, 0), w = max(yy + 0.008, 0); return (sqrt(g * g + w * w) + min(max(d, yy) + 0.008, 0) - 0.008) * k; });
-    const collar = boot ? E(0, hi, -0.02, 0.072, 0.022, 0.075) : E(0, hi, -0.02, 0.058, 0.016, 0.062), tongue = cone(at0(0, -0.01, 0.095), at0(0, hi + 0.02, 0.03), 0.024 * k, 0.027 * k), lace = [];
-    for (let i = 0; i < 6; i++) { const t = i / 5, z = 0.092 - 0.115 * t, y = boot ? 0.004 + 0.115 * t * t + 0.02 * t : -0.006 + 0.085 * t * t + 0.012 * t; lace.push(cone(at0(-0.022, y, z), at0(0.022, y + 0.002, z - 0.004), 0.0052 * k, 0.0052 * k)); }
-    mats.shoes = { color: '#ffffff', rough: boot ? 0.9 : 0.45, code: `vec3 F=L/${k};float so=step(F.y,-.058+.012*smoothstep(.1,.16,F.z));vec3 U2=${glc(s.c2)};C=${glc(s.color)};` + (boot ? 'C*=.86+.22*fb(F.xz*40.);if(F.y>.108)C=U2;' : `C=mix(C,U2,step(F.z,-.012-.35*(F.y+.02))*step(F.y,.06));if(F.z>.112)C=mix(C,U2,smoothstep(0.,.006,F.z-.118+F.y*.2));C=mix(C,${glc(s.c3 || s.c2)},step(abs(F.y+.028-(F.z-.02)*.35),.008)*step(-.03,F.z)*step(F.z,.085));if(F.y>.074)C=U2;`) +
-      `float ls=0.;for(int i=0;i<6;i++){float t=float(i)/5.,z=.092-.115*t,y=${boot ? '.004+.115*t*t+.02*t' : '-.006+.085*t*t+.012*t'};if(abs(F.x)<.026&&length(vec2(F.z-z,F.y-y))<.0085)ls=1.;}C=mix(C,${glc(s.lace || '#ffffff')},ls);C=mix(C,${glc(s.sole)},so);${boot ? '' : `if(F.y<-.084)C=${glc(s.out || s.c2)};if(so>.5&&abs(F.y+.074)<.0022)C*=.6;`}C*=.93+.1*nn(F.xy*220.);` };
+    const tongue = cone(at0(0, -0.012, 0.08), at0(0, hi + 0.02, 0.05), 0.018 * k, 0.014 * k), body1 = U(0.012 * k, upper, tongue), laces = boot ? 8 : 6, laceAt = i => 0.014 + 0.0165 * i;
+    // Laces lie on the shoe, so they follow it: thin bands of its own surface, a little proud of it.
+    const lace = (x, y, z) => { const p = F0.loc(V(x, y, z)).divideScalar(k); if (p.z < 0.025 || p.z > 0.12 || abs(p.x) > 0.04) return 0.02; const a = (p.y + 0.016) * 0.88 - (p.z - 0.098) * 0.48; let d = 9; for (let i = 0; i < laces; i++) d = min(d, abs(a - laceAt(i) - 0.12 * abs(p.x)) - 0.0042); return max(smax(body1(x, y, z) - 0.0045 * k, d * k, 0.003), (abs(p.x) - 0.0235) * k); };
+    mats.shoes = { color: '#ffffff', rough: boot ? 0.9 : 0.45, code: `vec3 F=L/${k};float so=step(F.y,-.058+.012*smoothstep(.1,.16,F.z));vec3 U2=${glc(s.c2)};C=${glc(s.color)};` + (boot ? `C*=.86+.22*fb(F.xz*40.);if(F.y>${(hi - 0.02).toFixed(3)})C=U2;` : `if(F.z<-.03-.45*max(0.,F.y+.05)||F.z>.118-F.y*.2)C=U2;C=mix(C,${glc(s.c3 || s.c2)},step(abs(F.y+.028-(F.z-.02)*.35),.008)*step(-.045,F.z)*step(F.z,.075));if(F.y>${(hi - 0.012).toFixed(3)})C=U2;`) +
+      `float la=(F.y+.016)*.88-(F.z-.098)*.48-.12*abs(F.x),li=floor((la-.014)/.0165+.5);if(abs(F.x)<.0245&&F.z>.025&&li>-.5&&li<${laces - 0.5}&&abs(la-.014-li*.0165)<.0052)C=${glc(s.lace || '#ffffff')};C=mix(C,${glc(s.sole)},so);${boot ? '' : `if(F.y<-.084)C=${glc(s.out || s.c2)};if(so>.5&&abs(F.y+.074)<.0022)C*=.6;`}C*=.93+.1*nn(F.xy*220.);` };
     const cU = hex(s.color), c2 = hex(s.c2), cS = hex(s.sole);
-    const shoe = part({ name: 'shoe' + l.c, group: 'shoes', f: U(0.004 * k, U(0.01 * k, upper, tongue), sole, collar, ...lace), box: box([at0(0, -0.1, -0.1), at0(0, -0.1, 0.21), at0(0, hi + 0.03, -0.08), at0(0, hi + 0.03, 0.05)], 0.065), h: fan ? 0.0072 : 0.0078, loc: p => F0.loc(p), hide: b.jeans ? 0.02 : 0, covers: b.jeans ? [bottom] : [],
-      weights: p => { const w = b.jeans ? 0 : 0.5 * sst(0.05, 0.12, F0.loc(p).y); return [[B['foot' + l.c], 1 - w], [B['calf' + l.c], w]]; }, tint: (p, L) => { const y = L.y / k, z = L.z / k; return y < -0.056 ? cS : y > 0.074 || (!boot && (z > 0.118 || z < -0.012 - 0.35 * (y + 0.02))) ? c2 : cU; } });
+    const shoe = part({ name: 'shoe' + l.c, group: 'shoes', f: fan ? U(0.003 * k, body1, sole) : U(0.003 * k, body1, sole, lace), box: box([at0(0, -0.1, -0.1), at0(0, -0.1, 0.21), at0(0, hi + 0.03, -0.08), at0(0, hi + 0.03, 0.05)], 0.065), h: fan ? 0.0072 : 0.0078, loc: p => F0.loc(p), hide: b.jeans ? 0.02 : 0, covers: b.jeans ? [bottom] : [],
+      weights: p => { const w = b.jeans ? 0 : 0.92 * sst(0, 0.085, F0.loc(p).y); return [[B['foot' + l.c], 1 - w], [B['calf' + l.c], w]]; }, tint: (p, L) => { const y = L.y / k, z = L.z / k; return y < -0.056 ? cS : y > 0.074 || (!boot && (z > 0.118 || z < -0.012 - 0.35 * (y + 0.02))) ? c2 : cU; } });
     if (!b.jeans) {
-      const sF = aim(l.end, l.SF.Y.clone().multiplyScalar(-1), l.SF.Z), H1 = 0.21, white = hex('#f4f2ee'), stripe = hex(s.sockT || '#f4f2ee');
-      part({ name: 'sock' + l.c, group: 'misc', f: (x, y, z) => { const t = (x - l.end.x) * sF.Y.x + (y - l.end.y) * sF.Y.y + (z - l.end.z) * sF.Y.z; return max(l.f(x, y, z) - 0.0065 - 0.002 * ridge(x * 20, t * 60, z * 20), t - H1, -t); }, box: box([l.end, l.end.clone().addScaledVector(sF.Y, H1)], 0.08), h: 0.0085, hide: 0.008, covers: [shoe], weights: p => { const w = sst(0.1, 0.01, sF.loc(p).y); return [[B['foot' + l.c], w], [B['calf' + l.c], 1 - w]]; }, tint: p => { const y = sF.loc(p).y; return y > H1 - 0.045 && y < H1 - 0.02 ? stripe : white; } });
+      const sF = aim(l.end, l.SF.Y.clone().multiplyScalar(-1), l.SF.Z), H1 = 0.21, white = hex('#f4f2ee');
+      part({ name: 'sock' + l.c, group: 'misc', f: (x, y, z) => { const t = (x - l.end.x) * sF.Y.x + (y - l.end.y) * sF.Y.y + (z - l.end.z) * sF.Y.z; return max(l.f(x, y, z) - 0.0065 + 0.003 * sst(0.12, 0.05, t) - 0.0018 * ridge(x * 20, t * 60, z * 20), t - H1, -t); }, box: box([l.end, l.end.clone().addScaledVector(sF.Y, H1)], 0.08), h: 0.0085, hide: 0.008, covers: [shoe], weights: p => { const w = sst(0.1, 0.01, sF.loc(p).y); return [[B['foot' + l.c], w], [B['calf' + l.c], 1 - w]]; }, loc: p => V(p.x, 4 + sF.loc(p).y, p.z), tint: () => white });
     }
     return shoe;
   });
@@ -292,19 +305,28 @@ function sculpt(sp, fan = false) {
   skinPart.weights = p => { const d = under(p), k = max(sst(0, -0.01, d), pit(p) * sst(0.032, 0.008, d)), w = skinW(p); return k ? [...w.map(([b, v]) => [b, v * (1 - k)]), ...topW(p).map(([b, v]) => [b, v * k])] : w; };
   skinPart.sink = p => 0.007 * pit(p) * sst(0.032, 0.008, under(p)) + (sp.tee ? 0.016 * sst(0, -0.012, under(p)) : 0); skinPart.light = p => 0.5 * pit(p); if (sp.tee && sp.jersey) cover[0].sink = p => 0.02 * sst(0.018, 0.003, outer.f(p.x, p.y, p.z));
   if (sp.tee && sp.jersey) for (const c of cover) c.light = p => 0.7 * max(...A.map(a => sst(0.3, 0.2, p.distanceTo(a.sj)) * sst(0.05, 0.1, a.s * TF.loc(p).x))) * sst(0.02, -0.03, TF.loc(p).y - TF.loc(A[0].sj).y);
-  skinPart.covers = [outer, bottom, ...shoes]; if (cover.length > 1) { cover[0].covers.push(outer, bottom); skinPart.covers.push(cover[0]); }
+  const never = { f: (x, y) => max(abs(y - 0.92) - 0.22, abs(x) - 0.3) }; // from the waist to the middle of the thigh there is nothing to see
+  skinPart.covers = [outer, bottom, never, ...shoes]; if (cover.length > 1) { cover[0].covers.push(outer, bottom); skinPart.covers.push(cover[0]); }
 
   // ------------------------------------------------------------- chain
   if (sp.chain) {
-    const n = 74, g = { P: [], N: [], idx: [], L: [] }, tor = new T.TorusGeometry(0.0082, 0.0029, 5, 9), pt = t => { const a = t * PI * 2 - PI / 2, v = sin(a); return at(0.93).addScaledVector(sh, -cos(a) * 0.1).addScaledVector(fw, v < 0 ? -0.07 : 0.14 + 0.07 * v).addScaledVector(up, v < 0 ? 0.05 : 0.05 - 0.2 * v * sp.chain); };
+    const lies = (x, y, z) => min(outer.f(x, y, z), body(x, y, z)), M0 = 120, lift = 0.0055;
+    const push = p => { for (let k = 0; k < 6; k++) { const e = 0.003, v = lies(p.x, p.y, p.z) - lift; if (v > 0) break; const N = V(lies(p.x + e, p.y, p.z) - lies(p.x - e, p.y, p.z), lies(p.x, p.y + e, p.z) - lies(p.x, p.y - e, p.z), lies(p.x, p.y, p.z + e) - lies(p.x, p.y, p.z - e)).normalize(); p.addScaledVector(N, -v); } return p; };
+    let loop = Array.from({ length: M0 }, (_, i) => { const a = i / M0 * PI * 2 - PI / 2, v = sin(a), o = at(0.93).addScaledVector(sh, -cos(a) * (0.088 + 0.012 * max(0, -v))).addScaledVector(up, v < 0 ? 0.07 - 0.03 * v : 0.07 - 0.2 * v * sp.chain), out = v < 0 ? fw.clone().multiplyScalar(-1) : fw; // drop it onto the cloth, from in front or from behind
+      if (abs(v) < 0.12) { o.addScaledVector(up, 0.12); for (let k = 0; k < 60 && lies(o.x, o.y, o.z) > lift; k++) o.addScaledVector(up, -max(0.002, lies(o.x, o.y, o.z) * 0.6)); return push(o); }
+      o.addScaledVector(out, 0.26); for (let k = 0; k < 90 && lies(o.x, o.y, o.z) > lift && o.clone().sub(at(0.93)).dot(out) > -0.02; k++) o.addScaledVector(out, -max(0.002, lies(o.x, o.y, o.z) * 0.6)); return push(o); });
+    for (let k = 0; k < 40; k++) loop = loop.map((p, i) => push(p.clone().multiplyScalar(0.4).addScaledVector(loop[(i + 1) % M0], 0.3).addScaledVector(loop[(i + M0 - 1) % M0], 0.3)));
+    const run = [0]; for (let i = 0; i < M0; i++) run.push(run[i] + loop[i].distanceTo(loop[(i + 1) % M0])); const n = 2 * Math.round(run[M0] / 0.0262), pt = t => { const d = (t % 1) * run[M0]; let i = 0; while (run[i + 1] < d) i++; return mix(loop[i], loop[(i + 1) % M0], (d - run[i]) / (run[i + 1] - run[i])); };
+    const links = tor => { const g = { P: [], N: [], idx: [], L: [] };
     for (let i = 0; i < n; i++) {
       const o = new T.Object3D(); o.position.copy(pt(i / n)); o.quaternion.setFromUnitVectors(V(1, 0, 0), pt(i / n + 0.004).sub(o.position).normalize()); o.rotateX(i % 2 ? 0 : PI / 2); o.updateMatrix(); const k = tor.clone().applyMatrix4(o.matrix), b0 = g.P.length / 3;
       g.P.push(...k.attributes.position.array); g.N.push(...k.attributes.normal.array); g.idx.push(...[...k.index.array].map(v => v + b0));
     }
-    g.L = g.P.slice(); mats.chain = { color: '#ffc44d', rough: 0.24, metal: 1, code: '' };
-    part({ name: 'chain', group: 'chain', geo: g, weights: p => { const w = sst(0.5, 0.38, TF.loc(p).y); return [[B.chain, w], [B.chest, 1 - w]]; }, color: '#ffc44d' });
+    g.L = g.P.slice(); return g; };
+    mats.chain = { color: '#ffc44d', rough: 0.24, metal: 1, code: '' };
+    part({ name: 'chain', group: 'chain', geo: links(new T.TorusGeometry(0.0082, 0.0029, 5, 9)), geoLite: links(new T.TorusGeometry(0.0082, 0.0031, 3, 7)), weights: p => { const w = 0.4 * sst(0.46, 0.36, TF.loc(p).y); return [[B.chain, w], [B.chest, 1 - w]]; }, color: '#ffc44d' });
   }
   if (fan) for (const k in mats) delete mats[k]; if (fan) mats.all = { color: '#ffffff', rough: 0.78, tint: true, code: '' };
-  return { parts, mats, rig: { W, K } };
+  return { parts, mats, rig: { W, S, K } };
 }
 module.exports = { sculpt };

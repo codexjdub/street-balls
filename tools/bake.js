@@ -40,7 +40,7 @@ function bakePart(S, i) {
     return { group: o.group, name: o.name, P, N, L, C, A, J, X, idx };
   };
   const keep = o.keep || 0.36, g = cut(o.h), solid = o.f && o.group !== 'head1' && size > 0.12 && !/piping|band|eyes|mouth/.test(o.name);
-  return { full: pack(thin(g, keep, o.h * 4, 0.6)), lite: pack(thin(g, keep * LITE, o.h * 7, 1)), shade: solid ? pack(thin(cut(o.h * 2.5), SHADE, 0.09, 0, 0.006), true) : null };
+  return { full: pack(thin(g, keep, o.h * 4, 0.6)), lite: pack(thin(o.geoLite || g, o.lite || keep * LITE, o.h * 7, 1)), shade: solid ? pack(thin(cut(o.h * 2.5), SHADE, 0.09, 0, 0.006), true) : null };
 }
 
 if (!isMainThread) {
