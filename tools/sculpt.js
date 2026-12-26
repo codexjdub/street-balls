@@ -56,8 +56,10 @@ function sculpt(sp, fan = false) {
     w.forEach((v, i) => { const a = A.find(a => segs[i][0] === B['fore' + a.c]), q = a ? sst(0.05, 0.24, a.FF.loc(p).y) : 0; out.push([segs[i][0], v / t * rest * (1 - q)]); if (q) out.push([B['wrist' + a.c], v / t * rest * q]); }); return out;
   };
   // Clothes hang from the chest and hips, and give a little when a knee comes up.
+  // Sleeves follow the arms, a sleeveless jersey hardly does, and nor does what is under it.
   const topW = p => {
-    const L = TF.loc(p), out = [], arms = A.map(a => { const l = a.UF.loc(p), da = cone(a.sj, a.mid, 0.08 * a.m, 0.06 * a.m)(p.x, p.y, p.z), dt = min(chestS(p.x, p.y, p.z), waistS(p.x, p.y, p.z)); return sst(-0.05, 0.1, l.y) * (1 / (1 + exp((da - dt) / 0.022))); });
+    const pull = !sp.jersey ? 1 : !sp.tee ? 0.12 : 0.12 + 0.88 * sst(-0.004, 0.045, cover[cover.length - 1].f(p.x, p.y, p.z));
+    const L = TF.loc(p), out = [], arms = A.map(a => { const l = a.UF.loc(p), da = cone(a.sj, a.mid, 0.08 * a.m, 0.06 * a.m)(p.x, p.y, p.z), dt = min(chestS(p.x, p.y, p.z), waistS(p.x, p.y, p.z)); return pull * sst(-0.05, 0.1, l.y) * (1 / (1 + exp((da - dt) / 0.022))); });
     let rest = 1; A.forEach((a, i) => { out.push([B['arm' + a.c], arms[i]]); rest -= arms[i]; });
     const cl = 0.9 * sst(0.05, 0.17, abs(L.x)) * sst(0.36, 0.48, L.y); out.push([B[L.x > 0 ? 'clavL' : 'clavR'], cl * rest]); rest *= 1 - cl;
     const chest = sst(0.2, 0.38, L.y), spine = (1 - chest) * sst(-0.02, 0.16, L.y), low = 1 - chest - spine, th = 0.5 * sst(0.02, -0.2, L.y), l = sst(-0.06, 0.06, L.x);
@@ -210,6 +212,7 @@ function sculpt(sp, fan = false) {
   if (sp.headband) { const c0 = cap(0.0125), c1 = e(0, 0.008, 0.022, 0.077, 0.095, 0.078), lim = local((x, y, z) => abs(y - (0.062 - (z < 0 ? 0.14 * -z : -0.06 * z))) - 0.017); worn('headband', (x, y, z) => smax(smin(c0(x, y, z), c1(x, y, z), 0.02), lim(x, y, z), 0.006), sp.headband, 0.006); }
 
   // ------------------------------------------------------------- shirts
+  const trunk = U(0.03, torso, throat); // the body without its arms: cloth in the armpit is seen when they go up
   const shirt = (o, group, under0) => {
     const gr = o.grow || 0, hem = o.hem, pr = prof([[-0.32, 0.278 * W], [-0.14, 0.252 * W], [0.04, 0.226 * W], [0.2, 0.2 * W], [0.32, 0.198 * W], [0.44, 0.214 * W], [0.52, 0.2 * W], [0.6, 0.13 * W], [0.66, 0.08 * W]]);
     const tube = (x, y, z) => {
@@ -230,10 +233,11 @@ function sculpt(sp, fan = false) {
     const bx = box([at(1.12, 0.24, 0.27 * W), at(1.12, -0.24, -0.27 * W), TF.at(0.3 * W, hem, 0.26), TF.at(-0.3 * W, hem, -0.26), ...(o.sleeves ? A.map(a => a.sj.clone().addScaledVector(a.UF.Y, o.sleeves + 0.06)) : [])], 0.03);
     // Undersides are painted black so the solid shape reads as open cloth.
     const dark = (p, n) => { const y = TF.loc(p).y; if (y < hem + 0.09 && n.dot(up) < -0.35) return true; return !!o.sleeves && A.some(a => { const q = a.UF.loc(p); return q.y > o.sleeves - 0.07 && n.dot(a.UF.Y) > 0.45 && Math.hypot(q.x, q.z) < 0.1 * a.m; }); };
+    const piped = o.trim && !o.sleeves; // the trim under the arms is also painted on the cloth, by distance from the arm holes (L.z), so its edge stays clean
     const top = TL * 1.08 - hem, base1 = hex(o.color), trim = hex(o.trim || o.color);
-    mats[group] = { color: o.color, rough: 0.72, art: o.art, code: (o.art ? `vec2 u=vec2((vON.z>0.?L.x:-L.x)/.6+.5,(L.y-(${hem.toFixed(3)}))/${top.toFixed(3)});u.x=clamp(u.x,.002,.998)*.5+(vON.z>0.?0.:.5);vec4 t=texture2D(art,u);C=mix(C,t.rgb,t.a);` : '') + (o.trim ? `if(L.y<${(hem + 0.034).toFixed(3)})C=${glc(o.trim)};` : '') + 'C*=.92+.1*nn(L.xy*260.);' };
-    const pt = part({ name: group, group, f, box: bx, h: 0.0135, loc: p => TF.loc(p), weights: topW, dark, hide: 0.012, covers: [{ f: bodyF }], tint: (p, L) => o.trim && L.y < hem + 0.034 ? trim : base1 });
-    if (o.trim && !o.sleeves) part({ name: 'piping', group: 'misc', f: (x, y, z) => smax(base(x, y, z) - 0.006, abs(cut(x, y, z) - 0.012) - 0.0125, 0.012), box: bx, h: 0.0078, weights: topW, color: o.trim, noAO: true, hide: 0.003, covers: [{ f }, { f: bodyF }] });
+    mats[group] = { color: o.color, rough: 0.72, art: o.art, code: (o.art ? `vec2 u=vec2((vON.z>0.?L.x:-L.x)/.6+.5,(L.y-(${hem.toFixed(3)}))/${top.toFixed(3)});u.x=clamp(u.x,.002,.998)*.5+(vON.z>0.?0.:.5);vec2 k=vec2(vON.z>0.?1.:-1.,1.)/vec2(1.2,${top.toFixed(3)});vec4 t=texture2DGradEXT(art,u,dFdx(L.xy)*k,dFdy(L.xy)*k);C=mix(C,t.rgb,t.a);` : '') + (o.trim ? `if(L.y<${(hem + 0.034).toFixed(3)}${piped ? '||L.z<.0235' : ''})C=${glc(o.trim)};` : '') + 'C*=.92+.1*nn(L.xy*260.);' };
+    const pt = part({ name: group, group, f, box: bx, h: 0.0135, loc: p => { const L = TF.loc(p); if (piped) L.z = min(0.1, cuts[0](p.x, p.y, p.z), cuts[1](p.x, p.y, p.z)) + 0.012 * max(...A.map(a => sst(-0.03, 0.02, p.clone().sub(a.sj).dot(up)))); return L; }, weights: topW, dark, hide: 0.012, covers: [{ f: trunk }], tint: (p, L) => o.trim && L.y < hem + 0.034 ? trim : base1 });
+    if (piped) part({ name: 'piping', group: 'misc', f: (x, y, z) => smax(base(x, y, z) - 0.006, abs(cut(x, y, z) - 0.012) - 0.0125, 0.012), box: bx, h: 0.0078, weights: topW, color: o.trim, noAO: true, hide: 0.003, covers: [{ f }, { f: trunk }] });
     pt.inside = inside; return pt;
   };
   const cover = []; if (sp.jersey) cover.push(shirt(sp.jersey, 'top')); if (sp.tee) cover.unshift(shirt(sp.tee, 'tee', cover[0] && cover[0].inside));
@@ -282,6 +286,12 @@ function sculpt(sp, fan = false) {
     }
     return shoe;
   });
+  // Skin under a shirt, and the armpit at the edge of it, moves with the shirt, or it folds out through the side when the arms go up.
+  // The armpit also sits a little deeper, and is painted for a raised arm: nobody sees it otherwise.
+  const under = p => min(...cover.map(c => c.f(p.x, p.y, p.z))), pit = p => p.distanceTo(hc) < 0.15 ? 0 : max(...A.map(a => { const q = p.clone().sub(a.sj); return q.length() > 0.2 ? 0 : sst(0.1, 0.045, a.UF.loc(p).y) * sst(0.01, -0.03, q.dot(up)); })) * sst(0.08, 0.13, abs(TF.loc(p).x));
+  skinPart.weights = p => { const d = under(p), k = max(sst(0, -0.01, d), pit(p) * sst(0.032, 0.008, d)), w = skinW(p); return k ? [...w.map(([b, v]) => [b, v * (1 - k)]), ...topW(p).map(([b, v]) => [b, v * k])] : w; };
+  skinPart.sink = p => 0.007 * pit(p) * sst(0.032, 0.008, under(p)) + (sp.tee ? 0.016 * sst(0, -0.012, under(p)) : 0); skinPart.light = p => 0.5 * pit(p); if (sp.tee && sp.jersey) cover[0].sink = p => 0.02 * sst(0.018, 0.003, outer.f(p.x, p.y, p.z));
+  if (sp.tee && sp.jersey) for (const c of cover) c.light = p => 0.7 * max(...A.map(a => sst(0.3, 0.2, p.distanceTo(a.sj)) * sst(0.05, 0.1, a.s * TF.loc(p).x))) * sst(0.02, -0.03, TF.loc(p).y - TF.loc(A[0].sj).y);
   skinPart.covers = [outer, bottom, ...shoes]; if (cover.length > 1) { cover[0].covers.push(outer, bottom); skinPart.covers.push(cover[0]); }
 
   // ------------------------------------------------------------- chain

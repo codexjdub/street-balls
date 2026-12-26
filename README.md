@@ -52,7 +52,7 @@ Run the tests of the rules and the movement (Node 20 or newer):
 node --test
 ```
 
-The menu and the pause screen show the version. Raise it in `index.html` with every release, both where it is shown and in each `?v=`: a new number makes browsers fetch the new files instead of using saved ones. The tests check that they all match.
+The menu and the pause screen show the version. Raise it in `index.html` with every release, both where it is shown and in each `?v=` (the one for the character files too): a new number makes browsers fetch the new files instead of using saved ones. The tests check that they all match.
 
 Rebuild the characters after changing `tools/`. Takes under a minute; add a name such as `tempo` or `crowd` to do just one:
 

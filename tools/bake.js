@@ -24,7 +24,7 @@ function bakePart(S, i) {
   const thin = (g, part, reach, tuck, shrink) => { // thin out the flat areas, then settle what is left back onto the true surface
     const idx = g.idx, pts = Array.from({ length: g.P.length / 3 }, (_, k) => V(g.P[k * 3], g.P[k * 3 + 1], g.P[k * 3 + 2])), nor = pts.map((_, k) => V(g.N[k * 3], g.N[k * 3 + 1], g.N[k * 3 + 2])); if (!o.f || part >= 1) return { g, pts, nor, idx };
     const s = simplify(g.P, idx, idx.length / 3 * part, reach), e = o.h * 0.5;
-    for (const v of new Set(s.idx)) { let x = s.P[v * 3], y = s.P[v * 3 + 1], z = s.P[v * 3 + 2]; for (let k = 0; k < 2; k++) { const a = o.f(x + e, y, z) - o.f(x - e, y, z), b = o.f(x, y + e, z) - o.f(x, y - e, z), c = o.f(x, y, z + e) - o.f(x, y, z - e), l = Math.hypot(a, b, c) || 1; if (k) { nor[v].set(a / l, b / l, c / l); break; } const d = Math.max(-o.h * 0.4, Math.min(o.h * 0.4, o.f(x, y, z) / Math.max(0.5, l / (2 * e)))); const under = shrink || (o.covers && o.covers.some(q => q && q.f(x, y, z) < -0.001) ? o.h * tuck : 0); x -= a / l * (d + under); y -= b / l * (d + under); z -= c / l * (d + under); pts[v].set(x, y, z); } } // skin under cloth sits a little deeper, or the bigger triangles poke through
+    for (const v of new Set(s.idx)) { let x = s.P[v * 3], y = s.P[v * 3 + 1], z = s.P[v * 3 + 2]; for (let k = 0; k < 2; k++) { const a = o.f(x + e, y, z) - o.f(x - e, y, z), b = o.f(x, y + e, z) - o.f(x, y - e, z), c = o.f(x, y, z + e) - o.f(x, y, z - e), l = Math.hypot(a, b, c) || 1; if (k) { nor[v].set(a / l, b / l, c / l); break; } const d = Math.max(-o.h * 0.4, Math.min(o.h * 0.4, o.f(x, y, z) / Math.max(0.5, l / (2 * e)))); const under = shrink || (o.covers && o.covers.some(q => q && q.f(x, y, z) < -0.001) ? o.h * tuck : 0) + (o.sink ? o.sink(V(x, y, z)) : 0); x -= a / l * (d + under); y -= b / l * (d + under); z -= c / l * (d + under); pts[v].set(x, y, z); } } // skin under cloth sits a little deeper, or the bigger triangles poke through
     return { g, pts, nor, idx: s.idx };
   };
   const pack = ({ g, pts, nor, idx }, plain) => {
@@ -32,7 +32,7 @@ function bakePart(S, i) {
     const P = [], N = [], L = [], C = [], J = [], X = []; for (const v of order) { P.push(...pts[v]); N.push(...nor[v]); }
     const A = plain ? [] : occlusion(P, N, solids);
     order.forEach((v, k) => {
-      const p = pts[v]; if (!plain) { const l = g.L ? V(g.L[v * 3], g.L[v * 3 + 1], g.L[v * 3 + 2]) : o.loc ? o.loc(p) : p; L.push(l.x, l.y, l.z); C.push(...o.tint(p, l)); if (o.dark && o.dark(p, nor[v])) A[k] = 0; }
+      const p = pts[v]; if (!plain) { const l = g.L ? V(g.L[v * 3], g.L[v * 3 + 1], g.L[v * 3 + 2]) : o.loc ? o.loc(p) : p; L.push(l.x, l.y, l.z); C.push(...o.tint(p, l)); if (o.light) A[k] = Math.max(A[k], o.light(p)); if (o.dark && o.dark(p, nor[v])) A[k] = 0; }
       const m = new Map(); for (const [b, w] of o.weights(p)) if (w > 0) m.set(b, (m.get(b) || 0) + w);
       const top = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((t, w) => t + w[1], 0); const left = 255, q = top.map(w => Math.round(w[1] / s * 255)); q[0] += left - q.reduce((a, b) => a + b, 0);
       for (let j = 0; j < 4; j++) { J.push(top[j] ? top[j][0] : 0); X.push(q[j] || 0); }
