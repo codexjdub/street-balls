@@ -1,7 +1,7 @@
 // Three on three: passing, team mates, team defence and the shared score. Run with: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, config: C } = require('../js/game.js');
+const { Game, STATS, against, config: C } = require('../js/game.js');
 const { Team } = require('../js/team.js');
 
 const DT = C.step, SIX = ['tempo', 'sky', 'moose', 'dime', 'rain', 'brick'];
@@ -79,4 +79,15 @@ test('computer teams always finish, stay on the court, pass, and harder teams wi
 });
 test('the same seed plays the same three on three', () => {
   const once = () => { const g = new Game({ players: SIX, seed: 5 }), T = [new Team(0, 'baller', 1), new Team(1, 'baller', 2)]; for (let i = 0; i < 3000; i++) { const o = []; for (const t of T) t.think(g, DT, o); g.update(DT, o); g.drain(); } return g.p.map(p => [p.x, p.z, p.score]).concat([g.ball.x, g.ball.z]).join(); }; assert.equal(once(), once());
+});
+test('any three can play any other three, all the way to the end', () => {
+  const ids = Object.keys(STATS); for (let n = 0; n < 16; n++) { // over sixteen games everybody plays with and against everybody
+    const a = ids.map((_, i) => ids[(i * [1, 3, 5, 7][n & 3] + (n >> 2)) % 8]), g = new Game({ players: [...a.slice(0, 3), ...against(a.slice(0, 3), a.slice(3, 6))], target: 5, seed: 60 + n, first: n & 1 }), T = [new Team(0, 'baller', n), new Team(1, 'baller', n + 50)]; let t = 0;
+    for (; g.phase !== 'over' && t < 900; t += DT) { const o = []; for (const q of T) q.think(g, DT, o); g.update(DT, o); g.drain(); }
+    assert.equal(g.phase, 'over', `${a} never ended`); assert.ok(g.p.every(p => [p.x, p.y, p.z, p.score].every(Number.isFinite)), `${a} went wrong`);
+  }
+});
+test('players of the same build start out guarding each other, whatever order they were picked in', () => {
+  assert.deepEqual(against(['moose', 'tempo', 'sky'], ['brick', 'dime', 'rain']), ['brick', 'dime', 'rain']); assert.deepEqual(against(['tempo', 'sky', 'moose'], ['brick', 'dime', 'rain']), ['dime', 'rain', 'brick']);
+  const them = ['ghost', 'moose', 'wonder'], out = against(['brick', 'dime', 'rain'], them); assert.equal(out[0], 'moose'); assert.deepEqual(out.slice().sort(), them.slice().sort()); assert.deepEqual(them, ['ghost', 'moose', 'wonder']);
 });

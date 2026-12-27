@@ -713,5 +713,8 @@
   }
 
   SH.Game = Game; SH.STATS = STATS; SH.shotChance = shotChance; SH.math = { clamp, lerp, smooth, wrap };
-  if (typeof module !== 'undefined') module.exports = { Game, STATS, shotChance, config: C };
+  // Three on three: at the check each player guards whoever stands in the same place on the other side. Put their three in the order that has players of the same build facing each other.
+  const against = (us, them) => { const heft = k => STATS[k].strength + STATS[k].block, rank = ids => ids.slice().sort((a, b) => heft(a) - heft(b)), mine = rank(us), theirs = rank(them); return us.map(k => theirs[mine.indexOf(k)]); };
+  SH.against = against;
+  if (typeof module !== 'undefined') module.exports = { Game, STATS, shotChance, against, config: C };
 })(typeof window !== 'undefined' ? window : globalThis);

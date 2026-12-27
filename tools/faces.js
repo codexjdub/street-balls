@@ -1,7 +1,7 @@
 // Takes the players' faces for the versus screen, from the game itself. Run again after changing who somebody is or what they wear.
 // Needs Playwright with Chromium: node tools/faces.js
 const { chromium } = require('playwright'), path = require('path'), at = f => path.join(__dirname, '..', f);
-const IDS = ['tempo', 'sky', 'moose', 'wonder', 'dime', 'rain', 'brick', 'ghost'], SIZE = 176; // in the order the screen shows them, one row to a team
+const IDS = ['tempo', 'sky', 'moose', 'wonder', 'dime', 'rain', 'brick', 'ghost'], SIZE = 176; // in the order the screen shows them
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
@@ -11,7 +11,7 @@ const IDS = ['tempo', 'sky', 'moose', 'wonder', 'dime', 'rain', 'brick', 'ghost'
   for (const id of IDS) {
     await page.evaluate(id => {
       const S = SH.app.stage, R = S.renderer, T = THREE, F = window.F = window.F || { draw: R.render.bind(R), camera: S.camera.bind(S), wall: new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshBasicMaterial({ toneMapped: false })) }, head = new T.Vector3();
-      const g = S.lineup([id, id === 'brick' ? 'dime' : 'brick']); g.p[0].place(0, 3.35, 0.28); g.p[1].place(30, 3.35, 0); g.ball.x = 40; S.scene.add(F.wall); F.wall.position.set(0, 1.5, 1.6); F.wall.material.color.set(SH.COLOR[id]);
+      const g = S.lineup([id, id === 'brick' ? 'dime' : 'brick']); g.p[0].place(0, 3.35, 0.28); g.p[1].place(30, 3.35, 0); g.ball.x = 40; S.scene.add(F.wall); F.wall.position.set(0, 1.5, 1.6); F.wall.material.color.set('#5b5560');
       S.camera = (...a) => { F.camera(...a); S.bodies[id].joint('head', head); S.cam.clearViewOffset(); S.cam.fov = 4.5; S.cam.position.set(-0.7, head.y + 0.12, 8.95); S.cam.lookAt(head.x, head.y + 0.012, head.z); S.cam.updateProjectionMatrix(); };
       S.snap(); R.render = () => {}; for (let i = 0; i < 14; i++) S.render(1 / 60, 1, 1 / 60); R.render = F.draw; S.render(1 / 60, 1, 1 / 60);
     }, id);

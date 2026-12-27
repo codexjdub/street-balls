@@ -26,12 +26,12 @@ Download the project and open `index.html`. There is nothing to install or build
 - **Scoring:** 1 point inside the arc, 2 outside. After a steal or a defensive rebound, take the ball back past the arc.
 - **Gamebreaker:** style fills the meter, and Wonder's tricks, steals and dunks fill it faster. Use it when it is full, and your next basket is worth one more and takes one from them.
 
-- **3 on 3:** you play whoever has the ball. Push towards a teammate and pass; the ring shows who gets it, and you become them. On defence the same button takes over the player nearest the ball.
+- **3 on 3:** you play whoever has the ball. Blue rings mark your side, the biggest one your player. Push towards a teammate and pass; the white ring shows who gets it, and you become them. On defence the same button takes over the player nearest the ball.
 - **Alley-oop:** hold the pass button instead of tapping it when a teammate near the rim says so. Press shoot just as they catch it for perfect timing, or trick on the way up for a 360.
 - **No-look:** pass while on turbo. It costs some turbo, fools the defence and earns style.
 - **Put-back:** hold shoot under the rim while your side's shot is up, and slam the miss.
 
-One on one, press Play and pick any two of the eight: tap a face for yourself, then one for your opponent, or let Random find you one. To change either, tap them on the court and then a new face. The game remembers the pair. Three on three, pick Blacktop (Tempo, Sky, Moose, Wonder) or Eastside (Dime, Rain, Brick, Ghost). Each side rests one of its four every game, never the same one twice in a row. Then choose one of three levels, and a game to 11 or 21.
+One on one, press Play and pick any two of the eight: tap a face for yourself, then one for your opponent, or let Random find you one. To change either, tap them on the court and then a new face. The game remembers the pair. Three on three works the same way: tap three for yourself, then three for them. Tap somebody you just picked to take them back. Blue is always you and red is always them. On the menu, choose one of three levels, and a game to 11 or 21.
 
 ## Work on it
 
@@ -82,7 +82,7 @@ Rebuild the movement after changing `tools/motion-clips.js`, which lists the rec
 node tools/motion.js path/to/cmu-mocap/data
 ```
 
-Handy while testing: `index.html?play&auto=legend` lets the computer play your side, and `&seed=5` repeats the same game. `index.html?play=3&team=eastside` starts a three on three.
+Handy while testing: `index.html?play&auto=legend` lets the computer play your side, and `&seed=5` repeats the same game. `index.html?play=3` starts a three on three.
 
 ## Credits
 
