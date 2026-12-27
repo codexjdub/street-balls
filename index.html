@@ -6,10 +6,10 @@
 <title>Street Hoops</title>
 <meta name="description" content="One-on-one and three-on-three streetball in the browser. Break ankles, dunk on people, first to 11.">
 <meta name="theme-color" content="#1b1720">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/icon/icon-32.png?v=20">
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon/icon-512.png?v=20">
-<link rel="apple-touch-icon" href="assets/icon/icon-180.png?v=20">
-<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon/icon-32.png?v=21">
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon/icon-512.png?v=21">
+<link rel="apple-touch-icon" href="assets/icon/icon-180.png?v=21">
+<link rel="stylesheet" href="css/style.css?v=21">
 </head>
 <body>
 <canvas id="game" aria-label="Street Hoops court"></canvas>
@@ -43,7 +43,7 @@
 <canvas id="wipe" aria-hidden="true"></canvas>
 
 <section id="menu" class="screen" hidden>
-  <p class="ver">Version 20</p>
+  <p class="ver">Version 21</p>
   <h1><canvas id="logo" role="img" aria-label="Street Hoops"></canvas></h1>
   <fieldset class="players"><legend>Your player</legend>
     <label class="card tempo"><input type="radio" name="who" value="tempo" checked><canvas></canvas><span class="name">Tempo</span><span class="note">Quick, slick handles</span></label>
@@ -77,7 +77,7 @@
   <h2>Paused</h2>
   <button class="go" data-act="resume"><canvas></canvas><span>Resume</span></button>
   <button class="plain" data-act="help">Controls</button><button class="plain" data-act="sound">Sound on</button><button class="plain" data-act="music">Music on</button><button class="plain" data-act="fps">FPS off</button><button class="plain" data-act="quit">Quit to menu</button>
-  <p class="ver">Version 20</p>
+  <p class="ver">Version 21</p>
 </section>
 
 <section id="over" class="screen" hidden>
@@ -102,8 +102,9 @@
     </tbody></table>
   <ul>
     <li>Hold shoot, then let go at the top of the jump.</li>
-    <li>Turbo at the hoop and press shoot to dunk. Tap trick in the air to show off: more points for style, more risk.</li>
-    <li>A trick goes the way you are pushing: sideways to cross over, forward to spin, back to step back. Push nothing up close to bounce it off their head.</li>
+    <li>Turbo at the hoop and press shoot to dunk. Tap trick in the air for your player's own special dunk, twice for a 360: more points for style, more risk.</li>
+    <li>Up close without turbo, push sideways and shoot to step around a defender. Push away from the hoop and shoot for a fadeaway: harder to block, a little harder to make.</li>
+    <li>A trick goes the way you are pushing: sideways to cross over, forward to spin, back to step back. Tap twice quickly while pushing sideways for a double crossover. Push nothing up close to bounce it off their head.</li>
     <li>Mixed-up tricks fill the Gamebreaker faster. When it is full, use it: your next basket is worth one more and takes one from them.</li>
     <li>After a steal or a rebound, take the ball back past the arc.</li>
     <li>3 on 3: push towards a teammate and pass. The ring shows who gets it. Hold the button instead and it goes up as an alley-oop: press shoot as they catch it for perfect timing. Pass on turbo for a no-look. Hold shoot under the rim to put back a miss. On defence the same button takes over the player nearest the ball.</li>
@@ -118,26 +119,26 @@
 {
   const lite = matchMedia('(pointer: coarse)').matches || /[?&]low\b/.test(location.search), got = {}, bar = document.querySelector('#load b'); let mb = 0;
   document.addEventListener('load', e => { if (e.target.dataset && e.target.dataset.mb) { mb += +e.target.dataset.mb; bar.style.transform = `scaleX(${0.05 + Math.min(1, mb / 8.5) * 0.8})`; } }, true);
-  const fetch1 = n => got[n] = got[n] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/models/${lite ? 'lite/' : ''}${n}.js?v=20`; s.dataset.mb = 2.1; s.onload = ok; s.onerror = () => { got[n] = null; s.remove(); no(new Error('could not load ' + n)); }; document.head.append(s); });
+  const fetch1 = n => got[n] = got[n] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/models/${lite ? 'lite/' : ''}${n}.js?v=21`; s.dataset.mb = 2.1; s.onload = ok; s.onerror = () => { got[n] = null; s.remove(); no(new Error('could not load ' + n)); }; document.head.append(s); });
   window.SH = { lite, want: names => Promise.all(names.map(fetch1)) }; SH.want(['tempo', 'brick', 'crowd']).catch(() => {});
 }
 </script>
 <script src="vendor/three.min.js" data-mb="0.6"></script>
-<script src="js/screen.js?v=20"></script>
-<script src="js/config.js?v=20"></script>
-<script src="js/game.js?v=20"></script>
-<script src="js/ai.js?v=20"></script>
-<script src="js/team.js?v=20"></script>
-<script src="js/rig.js?v=20"></script>
-<script src="js/characters.js?v=20"></script>
+<script src="js/screen.js?v=21"></script>
+<script src="js/config.js?v=21"></script>
+<script src="js/game.js?v=21"></script>
+<script src="js/ai.js?v=21"></script>
+<script src="js/team.js?v=21"></script>
+<script src="js/rig.js?v=21"></script>
+<script src="js/characters.js?v=21"></script>
 <script src="assets/motion.js" data-mb="1.5"></script>
-<script src="js/motion.js?v=20"></script>
-<script src="js/animate.js?v=20"></script>
-<script src="js/world.js?v=20"></script>
-<script src="js/stage.js?v=20"></script>
-<script src="js/audio.js?v=20"></script>
-<script src="js/input.js?v=20"></script>
-<script src="js/hud.js?v=20"></script>
-<script src="js/main.js?v=20"></script>
+<script src="js/motion.js?v=21"></script>
+<script src="js/animate.js?v=21"></script>
+<script src="js/world.js?v=21"></script>
+<script src="js/stage.js?v=21"></script>
+<script src="js/audio.js?v=21"></script>
+<script src="js/input.js?v=21"></script>
+<script src="js/hud.js?v=21"></script>
+<script src="js/main.js?v=21"></script>
 </body>
 </html>

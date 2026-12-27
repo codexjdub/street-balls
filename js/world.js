@@ -13,8 +13,8 @@
     for (const [p, w] of octaves) { const g = Array.from({ length: p * p }, rnd); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = i / n * p, v = j / n * p, a0 = u | 0, b0 = v | 0; let s = u - a0, t = v - b0; s = s * s * (3 - 2 * s); t = t * t * (3 - 2 * t); const q = (c, d) => g[(d % p) * p + c % p]; a[j * n + i] += w * ((q(a0, b0) * (1 - s) + q(a0 + 1, b0) * s) * (1 - t) + (q(a0, b0 + 1) * (1 - s) + q(a0 + 1, b0 + 1) * s) * t); } }
     for (let i = 0; i < n * n; i++) { const v = Math.max(0, Math.min(255, ((a[i] - 0.5) * contrast + 0.5) * 255)); im.data.set([v, v, v, 255], i * 4); } x.putImageData(im, 0, 0);
   });
-  let cloudT, grit, wearT;
-  const kit = () => { if (cloudT) return; cloudT = tile(512, [[4, 0.5], [9, 0.27], [20, 0.15], [45, 0.08]], 2.6); grit = tile(512, [[256, 0.6], [128, 0.4]], 1.9); wearT = tile(512, [[6, 0.3], [14, 0.25], [40, 0.2], [110, 0.25]], 5.2); };
+  let cloudT, grit, wearT, patchT;
+  const kit = () => { if (cloudT) return; cloudT = tile(512, [[4, 0.5], [9, 0.27], [20, 0.15], [45, 0.08]], 2.6); grit = tile(512, [[256, 0.6], [128, 0.4]], 1.9); wearT = tile(512, [[6, 0.3], [14, 0.25], [40, 0.2], [110, 0.25]], 5.2); patchT = tile(512, [[4, 0.34], [9, 0.28], [23, 0.2], [70, 0.18]], 2.5); };
   const over = (x, c, w, h, s, mode, alpha) => { x.save(); x.globalCompositeOperation = mode; x.globalAlpha = alpha; x.scale(s, s); x.fillStyle = x.createPattern(c, 'repeat'); x.fillRect(0, 0, w / s, h / s); x.restore(); };
   const wearAway = (layer, c, s, amount = 1) => { const w = layer.width, h = layer.height, x = layer.getContext('2d'), m = canvas(w, h, y => { y.scale(s, s); y.fillStyle = y.createPattern(c, 'repeat'); y.fillRect(0, 0, w / s, h / s); }), a = x.getImageData(0, 0, w, h), b = m.getContext('2d').getImageData(0, 0, w, h).data; for (let i = 3; i < a.data.length; i += 4) a.data[i] *= 1 - amount * (1 - b[i - 3] / 255); x.putImageData(a, 0, 0); };
   const tag = (x, t, X, Y, s, c, r = 0) => { x.save(); x.translate(X, Y); x.rotate(r); x.font = `${s}px "Sedgwick Ave Display"`; x.fillStyle = c; x.fillText(t, 0, 0); x.restore(); };
@@ -59,10 +59,15 @@
   }
 
   // ------------------------------------------------------------- blacktop
+  // Paint goes where shoes go: under the hoop, along the arc, at the line. Everywhere else it holds.
+  function scuff(layer, busy, f) {
+    const w = layer.width, h = layer.height, x = layer.getContext('2d'), read = (t, s) => canvas(w, h, y => { y.scale(s, s); y.fillStyle = y.createPattern(t, 'repeat'); y.fillRect(0, 0, w / s, h / s); }).getContext('2d').getImageData(0, 0, w, h).data, a = read(patchT, 3.1 * f), g = read(grit, 1), q = 256, b = canvas(q, q, y => { y.fillStyle = '#000'; y.fillRect(0, 0, q, q); y.globalCompositeOperation = 'lighter'; busy(y, q); }).getContext('2d').getImageData(0, 0, q, q).data, im = x.getImageData(0, 0, w, h), d = im.data;
+    for (let j = 0; j < h; j++) { const v = (j * q / h | 0) * q; for (let i = 0; i < w; i++) { const o = (j * w + i) * 4, n = a[o] / 255 + b[(v + (i * q / w | 0)) * 4] / 255 * 0.34 + (g[o] / 255 - 0.5) * 0.22, u = Math.max(0, Math.min(1, (n - 0.77) / 0.2)); d[o + 3] *= (1 - 0.88 * u) * (0.93 + 0.07 * g[o] / 255); } } x.putImageData(im, 0, 0);
+  }
   function ground(P, N) {
     const W = 20, k = N / W, X = v => (v + W / 2) * k, Z = v => (v + 5) * k, f = N / 3072;
     const c = canvas(N, N, x => {
-      x.fillStyle = P.asphalt; x.fillRect(0, 0, N, N); over(x, cloudT, N, N, 3 * f, 'soft-light', 0.75); over(x, grit, N, N, 1, 'overlay', 0.6);
+      x.fillStyle = P.asphalt; x.fillRect(0, 0, N, N); over(x, cloudT, N, N, 3 * f, 'soft-light', 0.5); over(x, grit, N, N, 1, 'overlay', 0.2);
       for (let i = 0; i < 16; i++) { x.fillStyle = `rgba(${rnd() < 0.5 ? '20,18,18' : '120,112,102'},${rand(0.08, 0.2)})`; x.beginPath(); x.ellipse(rand(0, N), rand(0, N), rand(30, 150) * f, rand(20, 90) * f, rand(0, 3), 0, 7); x.fill(); }
       const paint = canvas(N, N, y => {
         y.save(); y.beginPath(); y.rect(X(-7.6), Z(-1.6), 15.2 * k, 18 * k); y.clip(); y.fillStyle = P.out; y.fillRect(0, 0, N, N); const disc = (a, b, r) => { y.beginPath(); y.arc(X(a), Z(b), r * k, 0, 7); };
@@ -70,9 +75,12 @@
         y.strokeStyle = P.line; y.lineWidth = 0.075 * k; y.strokeRect(X(-2.45), Z(-1.55), 4.9 * k, 5.85 * k); for (const q of [[0, 4.3, 1.8], [0, 0, 6.5], [0, 0, 1.25]]) { disc(...q); y.stroke(); } y.strokeRect(X(-7.5), Z(-1.55), 15 * k, 16 * k);
         y.globalAlpha = 0.92; y.translate(X(0), Z(9.6)); y.scale(1, 0.92); piece(y, 'HOOPS', 0, 0, 0, { deep: '#1b3a36', halo: '#efe9db', ink: '#17302c', fill: ['#efe9db', '#d9a33a', '#a5493a'] }, 5.6 * k); y.restore();
       });
-      wearAway(paint, wearT, 2.6 * f, P.wear); wearAway(paint, grit, 1, 0.35); x.drawImage(paint, 0, 0);
-      x.lineCap = 'round'; for (let i = 0; i < 26; i++) { let a = rand(0, N), b = rand(0, N), d = rand(0, 6.3); x.strokeStyle = `rgba(18,15,14,${rand(0.35, 0.75)})`; x.lineWidth = rand(1.2, 3.6) * f; x.beginPath(); x.moveTo(a, b); for (let q = 0; q < 26; q++) { d += rand(-0.7, 0.7); a += Math.cos(d) * 17 * f; b += Math.sin(d) * 17 * f; x.lineTo(a, b); } x.stroke(); }
-      over(x, cloudT, N, N, 1.4 * f, 'multiply', 0.22); for (let i = 0; i < 50; i++) { x.fillStyle = `rgba(25,22,22,${rand(0.25, 0.6)})`; x.beginPath(); x.arc(rand(0, N), rand(0, N), rand(2, 5) * f, 0, 7); x.fill(); }
+      { const y = paint.getContext('2d'); y.globalCompositeOperation = 'source-atop'; y.save(); y.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 90; i++) { const X0 = rand(0, N), Y0 = rand(0, N), L = rand(60, 260) * f, r = rand(0, 3.1); y.strokeStyle = `rgba(${rnd() < 0.5 ? '255,244,224' : '30,22,18'},${rand(0.03, 0.08)})`; y.lineWidth = rand(8, 40) * f; y.beginPath(); y.moveTo(X0, Y0); y.lineTo(X0 + Math.cos(r) * L, Y0 + Math.sin(r) * L); y.stroke(); } y.restore(); }
+      scuff(paint, (y, q) => { const spot = (a, b, r, k) => { const X1 = (a + W / 2) / W * q, Y1 = (b + 5) / W * q, R1 = r / W * q, g = y.createRadialGradient(X1, Y1, 0, X1, Y1, R1); g.addColorStop(0, `rgba(255,255,255,${k})`); g.addColorStop(1, 'rgba(255,255,255,0)'); y.fillStyle = g; y.fillRect(0, 0, q, q); }; spot(0, 0.9, 2.6, 0.95); spot(0, 4.3, 1.7, 0.6); spot(0, 6.9, 2.4, 0.7); spot(-5, 4.2, 1.8, 0.5); spot(5, 4.2, 1.8, 0.5); spot(0, 9.6, 2.6, 0.35); }, f); x.drawImage(paint, 0, 0);
+      // A few long cracks that branch, with the paint chipped off along them.
+      x.lineCap = x.lineJoin = 'round'; const crack = (a, b, d, len, wide) => { const pts = [[a, b]]; for (let q = 0; q < len; q++) { d += rand(-0.55, 0.55); a += Math.cos(d) * 20 * f; b += Math.sin(d) * 20 * f; pts.push([a, b]); if (wide > 1.6 && rnd() < 0.05) crack(a, b, d + rand(0.6, 1.2) * (rnd() < 0.5 ? -1 : 1), len * 0.4 | 0, wide * 0.6); } for (const [c, w] of [['rgba(141,133,122,0.55)', 3.4], ['rgba(20,16,14,0.9)', 1.25]]) { x.strokeStyle = c; for (let q = 1; q < pts.length; q++) { x.lineWidth = Math.max(0.8, wide * f * w * (1 - q / pts.length * 0.7) * (w > 1 ? rand(0.3, 1.2) : 1)); x.beginPath(); x.moveTo(...pts[q - 1]); x.lineTo(...pts[q]); x.stroke(); } } };
+      for (const [a, b, d, n] of [[-7.4, 7.2, 0.3, 44], [7.3, 3.1, 2.7, 40], [-3.2, -1.4, 1.2, 26], [3.4, 12.6, -2.2, 34], [-6.6, 12.9, -0.4, 26], [6.9, 9.4, 3.4, 22]]) crack(X(a), Z(b), d, n, 3.4);
+      over(x, cloudT, N, N, 1.7 * f, 'multiply', 0.13); over(x, grit, N, N, 1, 'overlay', 0.13); for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(25,22,22,${rand(0.2, 0.45)})`; x.beginPath(); x.arc(rand(0, N), rand(0, N), rand(2, 4.5) * f, 0, 7); x.fill(); }
     });
     const G = new T.Group(); add(G, new T.PlaneGeometry(W, W), new T.MeshStandardMaterial({ map: texture(c), roughness: 0.86, bumpMap: texture(grit, 30, 30, false), bumpScale: 0.6, envMapIntensity: 0.7 }), 0, 0, W / 2 - 5, { rx: -Math.PI / 2, cast: false });
     add(G, new T.PlaneGeometry(120, 80), std(P.side, 0.95), 0, -0.015, -10, { rx: -Math.PI / 2, cast: false }); return G;
@@ -84,7 +92,7 @@
   function mural(o) {
     const px = 110, w = o.w * px, h = o.h * px, b = bricks(w, h, o.brick, o.mortar, 26, 10), x = b.getContext('2d'), p = canvas(w, h, y => o.paint(y, w, h, px)); wearAway(p, wearT, 3.2, 0.42); x.drawImage(p, 0, 0);
     x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.2; x.drawImage(courses(w, h, 26, 10), 0, 0); x.restore(); const g = x.createLinearGradient(0, h * 0.7, 0, h); g.addColorStop(0, '#0000'); g.addColorStop(1, '#2a1a1260'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const G = new T.Group(); add(G, new T.PlaneGeometry(o.w, o.h), new T.MeshStandardMaterial({ map: texture(b), bumpMap: texture(courses(w >> 1, h >> 1, 13, 5), 0, 0, false), bumpScale: 1.2, roughness: 0.92 }), 0, o.h / 2, 0); slab(G, o.w + 0.3, 0.28, 0.7, std(o.cap), 0, o.h + 0.12, -0.2); slab(G, o.w, o.h, 0.5, std(o.brick), 0, o.h / 2, -0.27); return G;
+    const G = new T.Group(); add(G, new T.PlaneGeometry(o.w, o.h), new T.MeshStandardMaterial({ map: texture(b), bumpMap: texture(courses(w >> 1, h >> 1, 13, 5), 0, 0, false), bumpScale: 1.2, roughness: 0.92, color: o.calm || '#fff' }), 0, o.h / 2, 0); slab(G, o.w + 0.3, 0.28, 0.7, std(o.cap), 0, o.h + 0.12, -0.2); slab(G, o.w, o.h, 0.5, std(o.brick), 0, o.h / 2, -0.27); return G;
   }
 
   function tenement(o) {
@@ -160,7 +168,7 @@
   // ------------------------------------------------------------- the block
   const LOOK = SH.LOOK = {
     sun: [-3.6, 8, 8.2], sunColor: '#ffeccb', sunPower: 4.4, sky: [[0, '#3f78b4'], [0.45, '#86b2d4'], [0.75, '#d6e0dc'], [1, '#e9e2cf']], clouds: 9, haze: '#cfd6d2', near: 22, far: 120, exposure: 1.12,
-    ground: { asphalt: '#8d857a', out: '#3d6e63', in: '#a5493a', key: '#d9a33a', line: '#efe9db', wear: 0.62, side: '#8d857a' }, hoop: { pole: '#3c4348', board: '#cfcabb', mark: '#a8322a', rim: '#c8401f' },
+    ground: { asphalt: '#8d857a', out: '#5f877a', in: '#b3654f', key: '#d9b063', line: '#e6dfd0', side: '#8d857a' }, hoop: { pole: '#3c4348', board: '#cfcabb', mark: '#a8322a', rim: '#c8401f' },
   };
   const warm = { cloud: '#f3ead6', cloud2: '#f3ead6', deep: '#1b2f6b', halo: '#ffffff', ink: '#15131c', fill: ['#ffe14a', '#ff8a2b', '#e2283a'] }, cool = { cloud: '#1e6f73', cloud2: '#7fd0c4', deep: '#5b1330', halo: '#f7f2e6', ink: '#15131c', fill: ['#ffffff', '#7fd4e8', '#2a62c4'] };
 
@@ -170,7 +178,7 @@
     const sun = new T.DirectionalLight(P.sunColor, P.sunPower); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 8.5, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.024; sun.shadow.radius = 2; scene.add(sun, sun.target, new T.HemisphereLight(P.sky[2][1], P.ground.in, 1.12));
     const floor = ground(P.ground, low ? 2048 : 3072); floor.traverse(o => { o.renderOrder = 1; }); scene.add(floor);
 
-    const S = new T.Group(), wall = mural({ w: 26, h: 4.7, brick: '#8a4a36', mortar: '#a08c7a', cap: '#9a917f', paint: (x, w, h, px) => {
+    const S = new T.Group(), wall = mural({ calm: '#a9a3a6', w: 26, h: 4.7, brick: '#8a4a36', mortar: '#a08c7a', cap: '#9a917f', paint: (x, w, h, px) => {
       x.fillStyle = '#c98a34'; x.fillRect(0, h * 0.12, w, h * 0.88); x.fillStyle = '#27605f'; x.beginPath(); x.moveTo(0, h * 0.55); for (let i = 0; i <= 40; i++) x.lineTo(w * i / 40, h * (0.62 + 0.14 * Math.sin(i * 0.55))); x.lineTo(w, h); x.lineTo(0, h); x.fill(); x.fillStyle = '#b23a2c'; for (let i = 0; i < 9; i++) { x.beginPath(); x.arc(w * (i + 0.5) / 9, h * (0.35 + 0.12 * Math.sin(i * 2)), px * 0.5, 0, 7); x.fill(); }
       piece(x, 'STREET', w * 0.5 - px * 4.7, h * 0.45, 0, warm, px * 7); piece(x, 'HOOPS', w * 0.5 + px * 4.6, h * 0.45, 0, cool, px * 5.8); piece(x, 'BRICK', w * 0.93, h * 0.5, 0, warm, px * 3); piece(x, 'TEMPO', w * 0.085, h * 0.5, 0, cool, px * 3.4);
       tag(x, 'one time', w * 0.5 - px * 0.75, h * 0.3, h * 0.13, '#f6efe0', -0.12); tag(x, 'king of the court', w * 0.5 + px * 2.2, h * 0.9, h * 0.12, '#f6efe0', -0.04); tag(x, 'Brick 44', w * 0.03, h * 0.92, h * 0.15, '#f6efe0', -0.08); tag(x, 'one love', w * 0.93, h * 0.9, h * 0.13, '#ffe14a', -0.1);

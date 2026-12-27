@@ -68,6 +68,7 @@
       if (me.state === 'shoot') { if (!this.hold) this.hold = C.shot.ideal + this.gauss() * L.aim; o.shoot = me.t < this.hold; return; }
       this.hold = null;
       if (me.state === 'dunk') { if (me.act.level < 1 && me.t > 0.12 && this.rnd() < L.sharp * dt * 2.2) this.tap(o, 'trick', 0.3); return; }
+      if (me.state === 'trick' && me.act.kind === 'cross' && away < 2 && me.t > 0.1 && me.t < C.double.mid - 0.02 && this.rnd() < L.trick * dt * 1.8) { this.tapT = 0; this.tap(o, 'trick', 0.45); return; } // and back again
       if (me.state !== 'move') return;
 
       if (g.needClear) { // take it back past the arc, away from the defender
@@ -86,6 +87,7 @@
         let ax = fx, az = fz; if (blocked) { const w = off > 0 ? -1 : 1, k = 1.15 * (1 - abs(off) / 1.6); ax += sx * w * k; az += sz * w * k; }
         const n = hypot(ax, az) || 1; o.x = ax / n; o.z = az / n; o.turbo = canTurbo && (L.turbo > 0.6 || r < 5 || !blocked);
         this.stuck = blocked && away < 1.25 ? this.stuck + dt : max(0, this.stuck - dt);
+        if (blocked && !me.gb && away > 0.8 && away < 1.9 && r > 1.5 && r < 3.4 && me.z > 0.4 && me.speed > 1.8 && this.rnd() < L.sharp * dt * 2.6) { const w = off > 0 ? -1 : 1; o.x = sx * w * 0.85 + fx * 0.5; o.z = sz * w * 0.85 + fz * 0.5; o.turbo = false; this.tap(o, 'shoot', 0.5); return; } // step around them
         if (inDunk && r > 0.7 && me.z > -0.2 && (!blocked || away > 1.5 || this.stuck > 0.5 || me.gb) && this.rnd() < dt * 9) { this.tap(o, 'shoot', 0.4); return; }
         if (blocked && away < 1.7 && this.rnd() < L.trick * dt * 3.2) { const w = off > 0 ? -1 : 1; if (this.rnd() < 0.7) { o.x = sx * w; o.z = sz * w; } this.tap(o, 'trick', 0.45); return; }
         if (this.stuck > 1.1) { this.stuck = 0; this.plan = this.rnd() < 0.5 ? 'pull' : 'dance'; this.planT = 1; }
@@ -95,6 +97,7 @@
         if (open > 2.3 && r < 7.6 && this.rnd() < dt * 2) this.tap(o, 'shoot', 0.5);
       } else { // pull up
         const want = this.side > 0 ? 7.0 : 4.6; const a = atan2(me.x, me.z) + this.side * 0.25; this.go(me, sin(a) * want, Math.max(1, cos(a) * want), o); o.turbo = away < 1.6 && canTurbo;
+        if (r > 2.4 && r < 6.6 && away < 1.6 && this.rnd() < L.sharp * (this.taste ? this.taste.shoot : 1) * dt * 0.7) { o.x = -fx; o.z = -fz; o.turbo = false; this.tap(o, 'shoot', 0.5); return; } // no room: lean away from them
         if (r < 7.9 && (open > 1.75 || this.planT < 0.15) && this.rnd() < dt * 5) { o.x = o.z = 0; this.tap(o, 'shoot', 0.5); }
       }
     }

@@ -34,19 +34,20 @@
   // Standard shading plus painted detail and baked occlusion.
   function material(m, uniforms) {
     const mat = new T.MeshStandardMaterial({ color: m.color, roughness: m.rough, metalness: m.metal || 0 }), loc = !!m.code;
-    const decl = (loc ? 'varying vec3 vL;' : '') + (m.tint ? 'varying vec3 vT;' : '') + 'varying float vA;varying vec3 vON;\n', u = { look: uniforms.look, glow: uniforms.glow };
+    const decl = (loc ? 'varying vec3 vL;' : '') + (m.tint ? 'varying vec3 vT;' : '') + 'varying float vA;varying vec3 vON;\n', u = { look: uniforms.look, glow: uniforms.glow, edge: uniforms.edge };
     if (m.art) u.art = { value: jerseyArt(m.art) };
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
       s.vertexShader = (loc ? 'attribute vec3 loc;' : '') + (m.tint ? 'attribute vec3 tint;' : '') + 'attribute float ao;' + decl + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${loc ? 'vL=loc;' : ''}${m.tint ? 'vT=tint;' : ''}vA=ao;vON=normal;`);
       const L = loc ? 'vec3 L=vL;' : '';
-      s.fragmentShader = decl + 'uniform vec2 look;uniform vec3 glow;' + (m.art ? 'uniform sampler2D art;' : '') + NOISE + s.fragmentShader
+      s.fragmentShader = decl + 'uniform vec2 look;uniform vec3 glow;uniform float edge;' + (m.art ? 'uniform sampler2D art;' : '') + NOISE + s.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>\n{${L}vec3 C=${m.tint ? 'pow(vT,vec3(2.2))' : 'diffuseColor.rgb'};${m.code || ''}diffuseColor.rgb=C*(.12+.88*smoothstep(0.,.14,vA));}`)
         // m.bump sets H, the height of a wrinkle in metres; the light then falls on it as if it were there.
         .replace('#include <normal_fragment_maps>', m.bump ? `{${L}float H=0.;${m.bump}vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 g=sign(dt)*(dFdx(H)*r1+dFdy(H)*r2);normal=normalize(abs(dt)*normal-g);}` : '')
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{${L}${m.rcode || ''}}`)
         .replace('#include <aomap_fragment>', `{vec3 oc=${m.skin ? 'pow(vec3(vA),vec3(.72,1.,1.12))' : 'vec3(vA)'};reflectedLight.indirectDiffuse*=oc;reflectedLight.directDiffuse*=mix(1.,vA,.45);reflectedLight.indirectSpecular*=vA*vA;reflectedLight.directSpecular*=mix(.3,1.,vA);
-float fr=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.);reflectedLight.indirectDiffuse+=diffuseColor.rgb*fr*vA*${m.skin ? 'vec3(1.1,.62,.42)' : 'vec3(.55)'}+glow*fr;}`);
+float fr=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.);reflectedLight.indirectDiffuse+=diffuseColor.rgb*fr*vA*${m.skin ? 'vec3(1.1,.62,.42)' : 'vec3(.55)'}+glow*fr;
+if(edge>0.){vec3 sd=normalize((viewMatrix*vec4(-.75,.75,-.55,0.)).xyz);float k=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),2.2)*smoothstep(.05,.75,dot(geometryNormal,sd));reflectedLight.directDiffuse+=vec3(1.,.86,.62)*(.25+diffuseColor.rgb*2.6)*k*edge*vA;}else{reflectedLight.directDiffuse*=.8;reflectedLight.indirectDiffuse*=.8;}}`);
     };
     mat.customProgramCacheKey = () => JSON.stringify([m.code, m.rcode, m.bump, m.tint, !!m.art, m.skin]);
     return mat;
@@ -59,7 +60,7 @@ float fr=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.);reflectedLight
       R.solve(R.pose(), rig, this.frames); rig.restL = this.frames.rest.L; rig.restR = this.frames.rest.R;
       const inv = this.frames.map(m => m.clone().invert());
       this.bones = R.BONES.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }); this.skeleton = new T.Skeleton(this.bones, inv);
-      this.look = { value: new T.Vector2() }; this.glow = { value: new T.Vector3() }; this.group = new T.Group(); this.world = new T.Matrix4(); this.meshes = {}; this.tail = [0, 1, 2].map(() => new T.Vector3()); this.soft = { hem: new T.Vector3(), chain: new T.Vector3(), tail: this.tail };
+      this.look = { value: new T.Vector2() }; this.glow = { value: new T.Vector3() }; this.edge = { value: 1 }; this.group = new T.Group(); this.world = new T.Matrix4(); this.meshes = {}; this.tail = [0, 1, 2].map(() => new T.Vector3()); this.soft = { hem: new T.Vector3(), chain: new T.Vector3(), tail: this.tail };
       for (const k in model.groups) {
         const g = model.groups[k], geo = g.geo || (g.geo = geometry(g)), m = new T.SkinnedMesh(geo, material(g.mat, this)); m.bind(this.skeleton, new T.Matrix4()); m.frustumCulled = false; m.castShadow = !model.shade; m.receiveShadow = true; this.group.add(m); this.meshes[k] = m;
       }

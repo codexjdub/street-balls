@@ -21,12 +21,12 @@
   };
 
   const STATS = {
-    tempo: { name: 'Tempo', speed: 1.05, handles: 1.2, shot: 1.0, dunk: 1.08, block: 0.95, steal: 1.05, strength: 0.88 },
-    brick: { name: 'Brick', speed: 0.96, handles: 0.88, shot: 0.97, dunk: 1.0, block: 1.12, steal: 0.95, strength: 1.18 },
-    sky: { name: 'Sky', speed: 1.02, handles: 0.98, shot: 0.95, dunk: 1.2, block: 1.02, steal: 0.98, strength: 0.96, size: 1.03 },
-    moose: { name: 'Moose', speed: 0.92, handles: 0.82, shot: 0.88, dunk: 1.05, block: 1.2, steal: 0.88, strength: 1.25, board: 1.35, size: 1.06 },
-    dime: { name: 'Dime', speed: 1.07, handles: 1.12, shot: 1.0, dunk: 0.9, block: 0.86, steal: 1.2, strength: 0.84, pass: 1.25, size: 0.95 },
-    rain: { name: 'Rain', speed: 1.0, handles: 1.0, shot: 1.2, dunk: 0.95, block: 0.96, steal: 1.0, strength: 0.96 },
+    tempo: { name: 'Tempo', dunks: 'reverse', speed: 1.05, handles: 1.2, shot: 1.0, dunk: 1.08, block: 0.95, steal: 1.05, strength: 0.88 },
+    brick: { name: 'Brick', dunks: 'pump', speed: 0.96, handles: 0.88, shot: 0.97, dunk: 1.0, block: 1.12, steal: 0.95, strength: 1.18 },
+    sky: { name: 'Sky', dunks: 'legs', speed: 1.02, handles: 0.98, shot: 0.95, dunk: 1.2, block: 1.02, steal: 0.98, strength: 0.96, size: 1.03 },
+    moose: { name: 'Moose', dunks: 'hammer', speed: 0.92, handles: 0.82, shot: 0.88, dunk: 1.05, block: 1.2, steal: 0.88, strength: 1.25, board: 1.35, size: 1.06 },
+    dime: { name: 'Dime', dunks: 'cradle', speed: 1.07, handles: 1.12, shot: 1.0, dunk: 0.9, block: 0.86, steal: 1.2, strength: 0.84, pass: 1.25, size: 0.95 },
+    rain: { name: 'Rain', dunks: 'mill', speed: 1.0, handles: 1.0, shot: 1.2, dunk: 0.95, block: 0.96, steal: 1.0, strength: 0.96 },
   };
 
   // Chance that a jump shot goes in.
@@ -161,7 +161,7 @@
           if (this.needClear && hypot(p.x, p.z) > C.court.arc + 0.15) { this.needClear = false; this.emit('cleared', p.i); }
           if (this.trio) p.aim = this.passTarget(p, inp, mag);
           if (press('gb')) this.startGamebreaker(p);
-          if (press('shoot')) this.startShot(p, wantTurbo);
+          if (press('shoot')) this.startShot(p, wantTurbo, inp);
           else if (this.trio && press('pass')) this.startPass(p, wantTurbo);
           else if (press('trick')) this.startTrick(p, inp, mag);
         } else if (due) { /* hands up for the catch */ } else {
@@ -374,9 +374,17 @@
       this.steer(p, a.vx * push, a.vz * push, 60 * dt);
       p.spin = a.kind === 'spin' ? a.dir * 2 * PI * smooth(0.05, 0.92, k) : 0;
       this.turn(p, atan2(-p.x, -p.z), 14 * dt);
+      if ((a.kind === 'cross' || a.kind === 'behind') && inp.trick && !p.prev.trick && p.t < C.double.mid && !a.twice && p.turbo > 0) this.doubleUp(p, a); // tapped again: and back the other way
+      if (a.kind === 'double') { const D = C.double, w = smooth(D.mid - 0.07, D.mid + 0.09, p.t), out = 1 - smooth(D.time - 0.12, D.time, p.t) * 0.45; this.steer(p, lerp(a.wx, a.vx, w) * out, lerp(a.wz, a.vz, w) * out, 70 * dt); if (!a.checked2 && p.t > D.mid + 0.1) { a.checked2 = true; this.checkAnkles(p, foe, a); } if (p.t > (D.mid + D.time) / 2 && !a.back) { a.back = true; p.hand = a.from; this.emit('dribble', p.i, { x: this.ball.x, z: this.ball.z }); } }
       if (!a.checked && p.t > 0.14) { a.checked = true; this.checkAnkles(p, foe, a); }
-      if (p.t >= a.time * 0.5 && !a.bounced) { a.bounced = true; p.hand = a.to; this.emit(a.kind === 'dome' ? 'dome' : 'dribble', p.i, { x: this.ball.x, z: this.ball.z }); }
+      if (p.t >= (a.kind === 'double' ? C.trick.time : a.time) * 0.5 && !a.bounced) { a.bounced = true; p.hand = a.to; this.emit(a.kind === 'dome' ? 'dome' : 'dribble', p.i, { x: this.ball.x, z: this.ball.z }); }
       if (k >= 1) { p.spin = 0; p.phase = 0.05; p.set('move'); }
+    }
+    // Crossing over a second time before the first has settled.
+    doubleUp(p, a) {
+      p.buffer.trick = 0; p.turbo = max(0, p.turbo - C.trick.cost); const fx = -p.x, fz = -p.z, h = hypot(fx, fz) || 1, s = (a.vx * fx + a.vz * fz) / h; // keep what goes towards the hoop, turn the rest round
+      Object.assign(a, { kind: 'double', twice: true, wrap: a.kind === 'behind', wx: a.vx, wz: a.vz, vx: 2 * s * fx / h - a.vx, vz: 2 * s * fz / h - a.vz, dir: -a.dir, time: C.double.time });
+      const near = hypot(this.other(p).x - p.x, this.other(p).z - p.z) < 3.2 ? 1 : 0.4, pts = Math.round(200 * near * min(p.combo, 5) / 10) * 10; p.recent[0] = 'double'; p.style += pts; this.fill(p, C.meter.trick * near); this.emit('trick', p.i, { kind: 'double', pts, combo: p.combo });
     }
     checkAnkles(p, foe, a) {
       const A = C.ankles, d = hypot(p.x - foe.x, p.z - foe.z);
@@ -385,7 +393,7 @@
       let c = A.base * p.stats.handles + min(p.combo - 1, 4) * A.combo;
       const caught = foe.state === 'steal' || foe.whiff > 0; if (caught) c += A.whiff;
       const s = hypot(a.vx, a.vz); if (s > 1 && (foe.vx * a.vx + foe.vz * a.vz) / s < -1.2) c += A.wrongWay;
-      if (a.kind === 'legs') c *= 0.5; if (a.tired) c *= 0.5;
+      if (a.kind === 'legs') c *= 0.5; if (a.tired) c *= 0.5; if (a.checked2) c *= C.double.ankles;
       if (this.rnd() < c) {
         const hard = caught || p.combo >= 4 || this.rnd() < 0.25;
         foe.set(hard ? 'fall' : 'stumble', { time: hard ? A.fall : A.stumble, why: 'ankles' });
@@ -441,7 +449,7 @@
         if (front && this.rnd() < C.dunk.block * d.stats.block / o.stats.dunk * (o.gb ? 0.5 : 1)) { this.swat(d); o.set('fall', { time: 1.2, why: 'block' }); o.vy = 0; }
         return;
       }
-      if (q < 0.46 || (q < 0.62 && this.rnd() < 0.03)) { d.act.swat = true; this.swat(d); o.set('follow'); }
+      const far = o.act && o.act.fade ? C.fade.reach : 1; if (q < 0.46 * far || (q < 0.62 * far && this.rnd() < 0.03)) { d.act.swat = true; this.swat(d); o.set('follow'); }
     }
     swat(d) {
       const o = this.lead(1 - d.team), a = atan2(this.ball.x, this.ball.z) + (this.rnd() - 0.5) * 1.5, v = 4.5 + this.rnd() * 2;
@@ -455,13 +463,17 @@
     }
 
     // ---------------------------------------------------------------- scoring
-    startShot(p, turbo) {
+    startShot(p, turbo, inp = {}) {
       if (this.needClear) { this.emit('needClear', p.i); return; }
       const d = this.distHoop(p), to = d > 0.01 ? (p.vx * -p.x + p.vz * -p.z) / d : 0, D = C.dunk;
       const behind = p.z < -0.35;
       const range = p.gb ? D.gbRange : turbo ? D.turboRange * lerp(1, p.stats.dunk, 0.6) : D.range;
       p.tally.shots++;
       const value = d > C.court.arc ? 2 : 1;
+      const ix = inp.x || 0, iz = inp.z || 0, push = hypot(ix, iz), hx = -p.x / (d || 1), hz = -p.z / (d || 1), ahead = push > 0.3 ? (ix * hx + iz * hz) / push : 0, wide = push > 0.3 ? (ix * hz - iz * hx) / push : 0; // where the player is pushing: at the hoop, and to its left
+      if (!behind && !turbo && !p.gb && d > C.euro.near && d < C.euro.range && abs(wide) > 0.45 && ahead > -0.35 && p.speed > 1.5) { // somebody in the way: step one way, then the other
+        const foe = this.foes(p.team).find(q => !q.down && hypot(q.x - p.x, q.z - p.z) < C.euro.foe && (q.x - p.x) * hx + (q.z - p.z) * hz > 0.15); if (foe) { this.startEuro(p, Math.sign(wide), hx, hz, d, value); return; }
+      }
       if (!behind && d < range && d > 0.35 && (to > 1 || d < D.range || p.gb)) {
         const ux = p.x / d, uz = max(0.3, p.z / d), n = hypot(ux, uz), sx = ux / n * 0.56, sz = uz / n * 0.56;
         p.buffer = {}; p.set('dunk', { x0: p.x, z0: p.z, x1: sx, z1: sz, time: 0.56 + max(0, d - 0.8) * 0.1, level: p.gb ? 2 : 0, flip: this.rnd() < 0.5, two: this.rnd() < 0.4 });
@@ -469,13 +481,24 @@
       }
       if (!behind && d < C.layup.range && to > 1.2) {
         const s = p.x > 0.15 ? 1 : p.x < -0.15 ? -1 : p.hand;
-        p.set('layup', { x0: p.x, z0: p.z, x1: s * 0.62, z1: 0.5, time: C.layup.time, value }); p.vx = p.vz = 0; this.emit('jump', p.i); return;
+        p.set('layup', { x0: p.x, z0: p.z, x1: s * 0.62, z1: 0.5, time: C.layup.time, value, roll: this.contest(p).amount < 0.4 }); p.vx = p.vz = 0; this.emit('jump', p.i); return;
       }
-      p.set('shoot', { value, d, speed: p.speed, up: false, let: null }); this.emit('gather', p.i);
+      const back = ahead < -0.6 && d < 8 && d > 1.2; // pushing away from the hoop: a fadeaway
+      p.set('shoot', { value, d, speed: back ? 0 : p.speed, up: false, let: null, ...(back ? { fade: [-hx, -hz] } : {}) }); this.emit(back ? 'fade' : 'gather', p.i);
+    }
+    // Along the path of a eurostep: u from 0 to 3, one for each stretch.
+    euroAt(a, u) {
+      const i = min(2, u | 0), f = u - i, P = a.path, q = j => P[clamp(j, 0, 3)], c = (m, j) => (q(m + 1)[j] - q(m - 1)[j]) / 2, f2 = f * f, f3 = f2 * f;
+      return [0, 1].map(j => { const m0 = i ? c(i, j) : a.v0[j] * a.time / 3 * 0.8, m1 = c(i + 1, j); return (2 * f3 - 3 * f2 + 1) * q(i)[j] + (f3 - 2 * f2 + f) * m0 + (3 * f2 - 2 * f3) * q(i + 1)[j] + (f3 - f2) * m1; });
+    }
+    // One long step to the wrong side, one to the right side, and up.
+    startEuro(p, side, hx, hz, d, value) {
+      const E = C.euro, lx = hz * side, lz = -hx * side, go = min(d - 0.95, 1.9), at = (f, s) => [p.x + hx * go * f + lx * s, p.z + hz * go * f + lz * s], end = at(1, E.side * 0.75), n = hypot(...end) || 1, k = max(1, 0.82 / n); if (end[1] < 0.25) end[1] = 0.25;
+      p.set('layup', { euro: side, path: [[p.x, p.z], at(0.34, -0.46), at(0.72, E.side), [end[0] * k, end[1] * k]], v0: [p.vx, p.vz], time: E.steps + C.layup.time * 0.95, lift: E.steps, value, roll: true }); p.hand = side; const a = p.act, w1 = this.euroAt(a, 0.55), w2 = this.euroAt(a, 1.28); a.plant = [[w1[0] - lx * 0.24, w1[1] - lz * 0.24], [w2[0] + lx * 0.2, w2[1] + lz * 0.2]]; this.emit('euro', p.i, { side });
     }
     do_shoot(p, inp, dt) {
       const S = C.shot, a = p.act;
-      this.turn(p, atan2(-p.x, -p.z), 16 * dt); this.slide(p, (a.up ? 4 : 18) * dt);
+      this.turn(p, atan2(-p.x, -p.z), 16 * dt); if (a.fade) { const v = p.t > S.jumpAt * 0.5 ? C.fade.speed : 0.5; this.steer(p, a.fade[0] * v, a.fade[1] * v, (a.up ? 9 : 26) * dt); } else this.slide(p, (a.up ? 4 : 18) * dt);
       if (!a.up && p.t >= S.jumpAt) { a.up = true; p.vy = S.jumpV; this.emit('jump', p.i); }
       if (a.let === null && !inp.shoot) a.let = p.t;
       if (a.let === null && p.t >= S.latest) a.let = p.t;
@@ -489,24 +512,31 @@
       return { amount: clamp(1 - (q - 0.75) / (S.contestRange - 0.75), 0, 1) * lerp(0.35, 1, clamp(front * 0.5 + 0.5, 0, 1)), air: d.state === 'block' && d.y > 0.2 };
     }
     release(p, timing) {
-      const a = p.act, c = this.contest(p), chance = shotChance({ dist: a.d, timing, contest: c.amount, air: c.air, speed: a.speed, gb: p.gb, stat: p.stats.shot });
+      const a = p.act, c = this.contest(p), chance = max(0.02, shotChance({ dist: a.d, timing, contest: c.amount, air: c.air, speed: a.speed, gb: p.gb, stat: p.stats.shot }) - (a.fade ? C.fade.miss : 0));
       const e = abs(timing), grade = e <= C.shot.perfect ? 'perfect' : e <= C.shot.good ? 'good' : timing < 0 ? 'early' : 'late';
-      this.launch(p, { value: a.value, kind: 'jumper', make: this.rnd() < chance, short: timing < 0, apex: max(4.35, 3.95 + a.d * 0.13) });
-      p.set('follow'); this.emit('shot', p.i, { grade, value: a.value, chance, contested: c.amount > 0.45 });
+      this.launch(p, { value: a.value, kind: 'jumper', make: this.rnd() < chance, short: timing < 0, apex: max(4.35, 3.95 + a.d * 0.13), fade: !!a.fade });
+      p.set('follow'); this.emit('shot', p.i, { grade, value: a.value, chance, contested: c.amount > 0.45, fade: !!a.fade });
     }
     do_follow(p, inp, dt) { this.slide(p, 6 * dt); if (p.y <= 0 && p.t > 0.3) p.set('move'); }
     do_layup(p, inp, dt) {
-      const a = p.act, k = min(1, p.t / a.time);
+      const a = p.act; let k = min(1, p.t / a.time);
+      if (a.euro) { // two steps on the ground, then the same way up as any other lay-up
+        const [nx, nz] = this.euroAt(a, clamp(p.t / a.time, 0, 1) * 3);
+        p.vx = (nx - p.x) / dt; p.vz = (nz - p.z) / dt; k = (p.t - a.lift) / (a.time - a.lift); this.turn(p, atan2(-p.x, -p.z), 12 * dt);
+        if (k <= 0) { if (!a.stepped && p.t > a.time / 3) { a.stepped = true; this.emit('step', p.i); } return; } if (!a.up) { a.up = true; this.emit('jump', p.i); }
+        p.y = max(0, C.layup.height * (1 - (1 - k / 0.8) ** 2)); if (k >= 0.86) this.layIn(p, C.euro.base); return;
+      }
       p.x = lerp(a.x0, a.x1, smooth(0, 1.15, k)); p.z = lerp(a.z0, a.z1, smooth(0, 1.15, k)); p.y = C.layup.height * (1 - (1 - k / 0.8) ** 2); p.y = max(0, p.y);
       this.turn(p, atan2(-p.x, -p.z), 12 * dt);
-      if (k >= 0.86) {
-        const c = this.contest(p), chance = clamp(C.layup.base - c.amount * C.layup.contest * (c.air ? 1.2 : 0.8) + (p.gb ? 0.2 : 0), 0.1, 0.97);
-        this.launch(p, { value: 1, kind: 'layup', make: this.rnd() < chance, short: false, apex: 3.62 });
-        p.set('follow'); p.vy = -0.5; this.emit('shot', p.i, { grade: 'layup', value: 1, chance });
-      }
+      if (k >= 0.86) this.layIn(p, C.layup.base);
+    }
+    layIn(p, base) {
+      const a = p.act, c = this.contest(p), chance = clamp(base - c.amount * C.layup.contest * (c.air ? 1.2 : 0.8) + (p.gb ? 0.2 : 0), 0.1, 0.97);
+      this.launch(p, { value: 1, kind: 'layup', make: this.rnd() < chance, short: false, apex: a.roll ? 3.95 : 3.62 });
+      p.set('follow', { roll: a.roll }); p.vy = -0.5; p.vx *= 0.5; p.vz *= 0.5; this.emit('shot', p.i, { grade: 'layup', value: 1, chance, euro: !!a.euro, roll: !!a.roll });
     }
     // Send the ball on an arc. Makes aim at the middle, misses at the iron.
-    launch(p, { value, kind, make, short, apex }) {
+    launch(p, { value, kind, make, short, apex, fade = false }) {
       const b = this.ball, r = C.rim, g = C.gravity;
       let tx = (this.rnd() - 0.5) * 0.07, tz = (this.rnd() - 0.5) * 0.07;
       if (!make) {
@@ -514,13 +544,13 @@
         tx = sin(a) * off; tz = cos(a) * off;
       }
       apex = max(apex, b.y + 0.12); const up = sqrt(2 * g * (apex - b.y)), T = up / g + sqrt(2 * (apex - r.y) / g);
-      Object.assign(b, { mode: 'flight', owner: -1, last: p.i, vx: (tx - b.x) / T, vy: up, vz: (tz - b.z) / T, loose: 0, shot: { by: p.i, value, kind, sure: make, gb: p.gb, touched: false } }); this.board = p.team;
+      Object.assign(b, { mode: 'flight', owner: -1, last: p.i, vx: (tx - b.x) / T, vy: up, vz: (tz - b.z) / T, loose: 0, shot: { by: p.i, value, kind, sure: make, gb: p.gb, touched: false, fade } }); this.board = p.team;
       p.cool = 0.45;
     }
     do_dunk(p, inp, dt) {
       const a = p.act, D = C.dunk, foe = this.trio ? this.nearest(p) : this.other(p), k = min(1, p.t / a.time);
       const b = this.ball, off = a.oop || a.putback;
-      if (inp.trick && !p.prev.trick && k < (off ? 0.4 : 0.6) && a.level < (p.gb ? 3 : 2)) { if (off) a.level = a.level < 2 ? 2 : 3; else { a.level++; a.time += 0.07; } this.emit('dunkUp', p.i, { level: a.level }); } // no hand free for a windmill: a tap turns it into a 360
+      if (inp.trick && !p.prev.trick && k < (off ? 0.4 : 0.6) && a.level < (p.gb ? 3 : 2)) { if (off) a.level = a.level < 2 ? 2 : 3; else { a.level++; a.time += 0.07; if (a.level === 1) { a.sig = p.stats.dunks; a.from = k; } } this.emit('dunkUp', p.i, { level: a.level, sig: a.level === 1 ? a.sig : undefined }); } // no hand free for a windmill: a tap turns it into a 360
       if (a.oop && !a.sweet && inp.shoot && !p.prev.shoot) { const e = a.got === undefined ? b.t - b.T : p.t - a.got; if (e > -C.oop.early && e < C.oop.late) { a.sweet = true; this.emit('sweet', p.i); } }
       this.rise(p, k);
       this.turn(p, atan2(-p.x, -p.z), 12 * dt);
@@ -539,15 +569,16 @@
         if (foe.state === 'block' && !a.hit && hypot(foe.x - p.x, foe.z - p.z) < 1.1 && this.rnd() < D.poster) this.posterize(p, foe);
         const pts = 500 + a.level * 750 + (a.hit ? 1000 : 0) + (p.gb ? 1500 : 0) + (a.oop ? C.oop.pts + (a.sweet ? 250 : 0) : a.putback ? C.putback.pts : 0), level = a.level, hit = !!a.hit;
         Object.assign(this.ball, { x: 0, y: C.rim.y - 0.06, z: 0, vx: 0, vy: -5.5, vz: 0.3, mode: 'flight', owner: -1, last: p.i, shot: null });
-        p.tally.dunks++; if (a.oop) p.tally.oops++; if (a.putback) p.tally.putbacks++; p.set('hang', { level }); this.fill(p, C.meter.dunk + level * C.meter.dunkLevel + (hit ? C.meter.poster : 0) + (off ? C.meter.oop : 0));
-        this.basket(p, 1, 'dunk', { level, poster: hit, pts, ...(off ? { oop: !!a.oop, putback: !!a.putback, sweet: !!a.sweet } : {}) });
+        p.tally.dunks++; if (a.oop) p.tally.oops++; if (a.putback) p.tally.putbacks++; p.set('hang', { level, sig: level === 1 ? a.sig : undefined, two: a.two }); if (level === 1 && a.sig === 'reverse') p.face = wrap(p.face + PI * (a.flip ? 1 : -1)); this.fill(p, C.meter.dunk + level * C.meter.dunkLevel + (hit ? C.meter.poster : 0) + (off ? C.meter.oop : 0));
+        this.basket(p, 1, 'dunk', { level, ...(level === 1 ? { sig: a.sig } : {}), poster: hit, pts, ...(off ? { oop: !!a.oop, putback: !!a.putback, sweet: !!a.sweet } : {}) });
       }
     }
     // The path of a dunk: from the floor to the rim, k of the way through.
     rise(p, k) {
       const a = p.act, e = smooth(-0.15, 1.08, k), e0 = smooth(-0.15, 1.08, 0), m = (e - e0) / (1 - e0);
       p.x = lerp(a.x0, a.x1, m); p.z = lerp(a.z0, a.z1, m); p.y = C.dunk.height * (p.gb ? 1.12 : 1) * max(0, 1 - (1 - k / 0.72) ** 2 * (k < 0.72 ? 1 : 0.9));
-      p.spin = a.level >= 2 ? (a.flip ? 1 : -1) * 2 * PI * smooth(0.12, 0.86, k) : 0; if (a.lean) { p.x += a.lean[0]; p.z += a.lean[1]; }
+      const back = a.level === 1 && a.sig === 'reverse'; if (back) { const f = 1 - 0.34 * smooth(a.from, 0.95, k); p.x = lerp(a.x0, a.x1 * f, m); p.z = lerp(a.z0, a.z1 * f, m); } // closer in, with the hoop behind
+      p.spin = back ? (a.flip ? 1 : -1) * PI * smooth(a.from, max(0.74, a.from + 0.3), k) : a.level >= 2 ? (a.flip ? 1 : -1) * 2 * PI * smooth(0.12, 0.86, k) : 0; if (a.lean) { p.x += a.lean[0]; p.z += a.lean[1]; }
     }
     posterize(p, foe) { p.act.hit = true; foe.set('fall', { time: 1.9, why: 'poster' }); foe.vx = foe.x * 0.5 - p.x * 0.5; foe.vz = 1.6; foe.vy = 0; this.emit('contact', p.i); }
     do_hang(p, inp, dt) {
@@ -594,7 +625,7 @@
         const h = air ? this.hands(p) : null, flat = hypot(p.x - b.x, p.z - b.z);
         // Shots still on the way up or towards the rim can be swatted, not caught.
         if (b.mode === 'flight' && b.shot && !b.shot.touched) {
-          if (air && p.team !== this.p[b.shot.by].team && p.y > 0.15 && !p.act.swat && (b.vy > 0 || hypot(b.x, b.z) > 0.6) && hypot(h.x - b.x, h.y - b.y, h.z - b.z) < 0.46) { p.act.swat = true; this.swat(p); return; }
+          if (air && p.team !== this.p[b.shot.by].team && p.y > 0.15 && !p.act.swat && (b.vy > 0 || hypot(b.x, b.z) > 0.6) && hypot(h.x - b.x, h.y - b.y, h.z - b.z) < 0.46 * (b.shot.fade ? C.fade.reach : 1)) { p.act.swat = true; this.swat(p); return; }
           continue;
         }
         const ok = air ? hypot(h.x - b.x, (h.y - b.y) * 0.6, h.z - b.z) < 0.62 : flat < 0.72 * (p.stats.board || 1) && b.y < 2.3 + p.y;
@@ -647,6 +678,7 @@
       } else if (p.state === 'trick') {
         const k = clamp(p.t / a.time, 0, 1), v = abs(2 * k - 1), low = 0.13 + 0.66 * v ** 1.2, sx = lerp(a.from, a.to, smooth(0.12, 0.88, k)) * 0.44;
         if (a.kind === 'cross') put(sx, low, 0.44);
+        else if (a.kind === 'double') { const D = C.double, T = C.trick.time, u = clamp((p.t - D.mid) / (D.time - D.mid), 0, 1), k1 = min(p.t, D.mid) / T, v0 = abs(2 * D.mid / T - 1), v1 = p.t < D.mid ? abs(2 * k1 - 1) : u < 0.5 ? v0 * (1 - 2 * u) : 2 * u - 1, x1 = lerp(a.from, a.to, smooth(0.12, 0.88, k1)); put(lerp(x1, a.from, smooth(0.05, 0.92, u)) * 0.46, 0.13 + 0.62 * v1 ** 1.2, a.wrap ? lerp(-0.3, 0.46, smooth(0, 0.42, u)) : 0.46); } // the first one may have gone round the back
         else if (a.kind === 'legs') put(sx * 0.9, low, 0.08);
         else if (a.kind === 'behind') put(sx * 1.05, low * 0.9 + 0.1, -0.3);
         else if (a.kind === 'stepback') put(h * 0.4, 0.3 + 0.6 * v, 0.22);
@@ -663,11 +695,12 @@
       } else if (p.state === 'shoot') {
         const k = smooth(0, C.shot.jumpAt + 0.1, p.t); put(h * -0.05 * k + h * 0.3 * (1 - k), p.y + lerp(1.0, 2.18, k), lerp(0.36, 0.2, k));
       } else if (p.state === 'layup') {
-        const k = clamp(p.t / a.time, 0, 1); put(h * 0.24, p.y + lerp(1.05, 2.42, smooth(0.1, 0.85, k)), 0.34);
+        if (a.euro && p.t < a.lift) { const u = p.t / a.time * 3, w = u < 1 ? -smooth(0, 0.85, u) : lerp(-1, 1, smooth(0.05, 0.8, u - 1)); put(a.euro * 0.3 * w, 1.0 + 0.14 * sin(PI * clamp(u - 1, 0, 1)), 0.38); }
+        else { const k = clamp((p.t - (a.lift || 0)) / (a.time - (a.lift || 0)), 0, 1); put(h * 0.24, p.y + lerp(1.05, 2.42, smooth(0.1, 0.85, k)), 0.34); }
       } else if (p.state === 'dunk') {
         const k = clamp(p.t / a.time, 0, 1), up = smooth(0.02, 0.5, k); yaw += p.spin;
-        if (a.level === 1) { const w = smooth(0.2, 0.82, k) * 2 * PI; put(h * 0.42, p.y + 1.62 + 0.72 * cos(w + PI) * -1 * up + (1 - up) * -0.5, 0.05 + 0.5 * sin(w) + 0.2 * smooth(0.8, 1, k)); }
-        else put(a.two ? 0 : h * 0.26, p.y + lerp(1.0, 2.36, up), lerp(0.36, a.two ? -0.12 : 0.08, smooth(0.25, 0.6, k)) + 0.3 * smooth(0.7, 1, k));
+        if (a.level === 1 && a.sig === 'mill') { const w = smooth(0.2, 0.82, k) * 2 * PI; put(h * 0.42, p.y + 1.62 + 0.72 * cos(w + PI) * -1 * up + (1 - up) * -0.5, 0.05 + 0.5 * sin(w) + 0.2 * smooth(0.8, 1, k)); }
+        else put(a.two && a.level !== 1 ? 0 : h * 0.26, p.y + lerp(1.0, 2.36, up), lerp(0.36, a.two ? -0.12 : 0.08, smooth(0.25, 0.6, k)) + 0.3 * smooth(0.7, 1, k));
         b.x = p.x + cos(yaw) * lx + sin(yaw) * lz; b.z = p.z - sin(yaw) * lx + cos(yaw) * lz; b.y = y;
         const s = smooth(0.8, 1, k); b.x = lerp(b.x, 0, s); b.z = lerp(b.z, 0, s); b.y = lerp(b.y, C.rim.y + 0.2, s); return;
       }

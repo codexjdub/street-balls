@@ -19,11 +19,14 @@
       perfectBonus: 0.34, goodBonus: 0.14, badTiming: 0.26,
       contestRange: 1.9, contest: 0.26, contestAir: 0.4, moving: 0.07, gamebreaker: 0.3,
     },
+    fade: { speed: 2.4, miss: 0.09, reach: 0.5 }, // a jumper going away from the hoop: harder to reach (reach: how close a blocking hand has to get, 1 is as usual), harder to make
     layup: { range: 2.7, time: 0.5, height: 0.62, base: 0.86, contest: 0.36 },
+    euro: { near: 1.1, range: 3.6, foe: 2.1, steps: 0.5, side: 0.72, base: 0.8 }, // steps: time spent on the ground, one foot each way
     dunk: { range: 2, turboRange: 3.875, gbRange: 6.5, height: 1.666, miss: 0.04, missPerLevel: 0.08, block: 0.403, poster: 0.77, crowded: 0.3, hang: 0.5 },
     jump: { v: 4.0, reach: 2.45 },
 
     steal: { time: 0.46, hitAt: 0.12, range: 1.3, chance: 0.26, idle: 0.1, turbo: 0.14 },
+    double: { mid: 0.32, time: 0.66, ankles: 0.35 }, // ankles: the second change of direction fools them less often than the first
     trick: { time: 0.42, cost: 0.09, speed: 6.05, safeFrom: 0.03, safeTo: 0.36, comboWindow: 2.4 },
     ankles: { range: 2.1, base: 0.0512, whiff: 0.416, wrongWay: 0.128, combo: 0.04, stumble: 0.9, fall: 1.6 },
 

@@ -19,8 +19,10 @@ Download the project and open `index.html`. There is nothing to install or build
 | Pause | P or Esc | P or Esc | Start | Pause |
 
 - **Shooting:** hold, then let go at the top of the jump.
-- **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for a fancier one, which is worth more style but easier to miss.
-- **Tricks:** the way you push picks the move. Sideways is a crossover, forward a spin, back a step back. Push nothing up close to bounce the ball off the defender's head. Mix them up to break ankles.
+- **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for your player's own special dunk, or twice for a 360: worth more style, but easier to miss. Moose has a tomahawk, Brick a double pump, Tempo a reverse, Dime a cradle, Sky goes between the legs and Rain has the windmill.
+- **Eurostep:** close to the hoop without turbo, push sideways and press shoot to step around a defender in your way.
+- **Fadeaway:** push away from the hoop and shoot. It is harder to block and a little harder to make.
+- **Tricks:** the way you push picks the move. Sideways is a crossover (tap twice quickly for a double), forward a spin, back a step back. Push nothing up close to bounce the ball off the defender's head. Mix them up to break ankles.
 - **Scoring:** 1 point inside the arc, 2 outside. After a steal or a defensive rebound, take the ball back past the arc.
 - **Gamebreaker:** style fills the meter. Use it when it is full, and your next basket is worth one more and takes one from them.
 

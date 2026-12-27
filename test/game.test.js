@@ -132,3 +132,38 @@ test('the same seed and inputs replay the same game', () => {
   const play = () => { const g = new Game({ seed: 7 }), ai = [new AI(0, 'baller', 1), new AI(1, 'baller', 2)]; for (let i = 0; i < 3600; i++) g.update(DT, ai.map(a => a.think(g, DT))); return JSON.stringify([g.p.map(p => [p.x, p.z, p.score, p.style]), g.ball.x]); };
   assert.equal(play(), play());
 });
+
+test('one tap in the air is the player\'s own dunk, two is a 360', () => {
+  const seenKinds = new Set();
+  for (const id of ['tempo', 'brick', 'sky', 'moose', 'dime', 'rain']) for (const taps of [1, 2]) {
+    const g = live({ players: [id, id === 'tempo' ? 'brick' : 'tempo'], seed: 4 }); park(g); put(g.p[0], 0, 5);
+    const ev = run(g, 3, G => { const p = G.p[0], t = p.t; return p.state === 'dunk' ? { trick: (t > 0.08 && t < 0.12) || (taps > 1 && t > 0.18 && t < 0.22) } : { z: -1, turbo: true, shoot: Math.hypot(p.x, p.z) < 3.4 }; }, {}, e => seen(e, 'score') || seen(e, 'clank'));
+    const up = ev.filter(e => e.type === 'dunkUp'); assert.equal(up.length, taps, id); assert.equal(up[0].sig, g.p[0].stats.dunks); seenKinds.add(up[0].sig);
+    const s = seen(ev, 'score'); if (s) { assert.equal(s.level, taps); assert.equal(s.sig, taps === 1 ? g.p[0].stats.dunks : undefined); }
+  }
+  assert.equal(seenKinds.size, 6);
+});
+
+test('a second quick tap crosses back over, whichever way the first one went', () => {
+  for (const x of [1, -1]) {
+    const g = live(), p = g.p[0]; park(g); put(p, 0, 6); const hand = p.hand; let far = 0;
+    const ev = run(g, 1, (G) => ({ x, trick: p.state === 'move' ? !far : p.state === 'trick' && p.t > 0.12 && p.t < 0.18 }), {}, () => { far = Math.max(far, x * p.x); return far > 0 && p.state === 'move'; });
+    assert.deepEqual(ev.filter(e => e.type === 'trick').map(e => e.kind).slice(1), ['double']); assert.ok(far > 0.6, `went ${far}`); assert.ok(x * p.x < far - 0.4, 'came back'); assert.equal(p.hand, hand);
+  }
+});
+
+test('pushing sideways up close steps around a defender, and only if there is one', () => {
+  const drive = seed => { const g = live({ seed }); put(g.p[0], 0, 4.6); return g; }, go = g => run(g, 3, G => { const p = G.p[0]; return p.state === 'move' && G.has(p) ? { x: Math.hypot(p.x, p.z) < 3.6 ? 0.8 : 0, z: -0.7, shoot: Math.hypot(p.x, p.z) < 3.3 } : {}; }, {}, e => seen(e, 'score') || seen(e, 'miss'));
+  let g = drive(3); park(g); assert.ok(!seen(go(g), 'euro'));
+  let made = 0; for (let seed = 1; seed <= 20; seed++) { g = drive(seed); put(g.p[1], 0, 2); const ev = go(g); assert.ok(seen(ev, 'euro'), `seed ${seed}`); const s = seen(ev, 'score'); if (s) { made++; assert.equal(s.value, 1); assert.equal(s.kind, 'layup'); } }
+  assert.ok(made > 6 && made < 20, `${made} of 20 went in`);
+});
+
+test('pushing away from the hoop is a fadeaway: it drifts back and is blocked less', () => {
+  const blocks = [0, 0]; for (const away of [0, 1]) for (let seed = 1; seed <= 150; seed++) {
+    const g = live({ seed }), p = g.p[0], q = g.p[1]; put(p, 0, 4.6); put(q, 0, 4.6 - 0.95 - seed % 5 * 0.06); const z = p.z;
+    const ev = run(g, 1.6, () => ({ z: away, shoot: p.state === 'move' ? g.has(p) : p.t < C.shot.ideal }), () => ({ shoot: p.state === 'shoot' && p.t > 0.16 }), e => seen(e, 'shot') || seen(e, 'block'));
+    assert.equal(!!seen(ev, 'fade'), !!away); if (seen(ev, 'block')) blocks[away]++; else if (away) assert.ok(p.z > z + 0.3, `drifted ${p.z - z}`); else assert.ok(Math.abs(p.z - z) < 0.3);
+  }
+  assert.ok(blocks[1] < blocks[0] * 0.7, `blocked ${blocks[1]} fadeaways and ${blocks[0]} straight jumpers of 150`);
+});
