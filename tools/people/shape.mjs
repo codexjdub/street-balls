@@ -42,7 +42,7 @@ export function chest(body, heads, by) {
 export function cheeks(heads, by) { for (const t of heads) for (const q of t.v) { const k = Math.exp(-(((q.p.y - 1.768) / 0.042) ** 2)), side = sst(0.012, 0.05, Math.abs(q.p.x)); q.p.x *= 1 + by * k * side; q.p.z += 0.05 * by * k * side * sst(0.02, 0.09, q.p.z); q.p.y -= 0.03 * by * sst(0.035, 0, Math.abs(q.p.y - 1.725)); } }
 
 // A borrowed head on bare shoulders: the edge of its neck is sewn to the edge of the body, all the way round, with a strip that has its own place on the body's picture.
-export function sew(heads, body, z0) {
+export function sew(heads, body, z0, bare) {
   const turn = q => Math.atan2(q.p.x, q.p.z - z0), loop = list => { // the open edge round the neck, starting at the front
     const E = new Map(); for (const t of list) for (let i = 0; i < 3; i++) { const a = t.v[i], b = t.v[(i + 1) % 3], k = pair(a, b); E.set(k, E.has(k) ? null : [a, b]); }
     const next = new Map(); for (const e of E.values()) if (e && e[0].p.y > 1.3 && e[0].p.y < 1.72) for (const [a, b] of [e, [e[1], e[0]]]) (next.get(at4(a)) || next.set(at4(a), { q: a, to: [] }).get(at4(a))).to.push(at4(b));
@@ -54,7 +54,7 @@ export function sew(heads, body, z0) {
     const near = (q, r) => { let b, d = r; for (const a of A) { const e = a.p.distanceTo(q.p); if (e < d) { d = e; b = a; } } return b && [b, d]; };
     for (const t of body) if (t.part === 'top') for (const q of t.v) if (q.p.y > 1.5) { const h = near(q, 0.03); if (h) q.n.lerp(h[0].n, 1 - h[1] / 0.03).normalize(); } for (const q of C) { const h = near(q, 0.05); if (h) q.n.copy(h[0].n); }
     // The hem of the old neckline lies flat: it takes the light of the cloth around it, or it would show as a bright line.
-    const at = new Map(); for (const q of [...body.filter(t => t.part === 'top').flatMap(t => t.v), ...C]) if (q.p.y > 1.34 && q.p.y < 1.62 && q.p.z > 0 && Math.abs(q.p.x) < 0.135) { const k = at4(q); (at.get(k) || at.set(k, { p: q.p, n: V(), all: [] }).get(k)).all.push(q); }
+    const at = new Map(); if (!bare) for (const q of [...body.filter(t => t.part === 'top').flatMap(t => t.v), ...C]) if (q.p.y > 1.34 && q.p.y < 1.62 && q.p.z > 0 && Math.abs(q.p.x) < 0.135) { const k = at4(q); (at.get(k) || at.set(k, { p: q.p, n: V(), all: [] }).get(k)).all.push(q); }
     for (const r of at.values()) for (const q of r.all) r.n.add(q.n); const list = [...at.values()]; for (const r of list) r.n.normalize();
     for (let turn = 0; turn < 3; turn++) { for (const r of list) { r.m = V(); for (const e of list) { const d = e.p.distanceTo(r.p); if (d < 0.035) r.m.addScaledVector(e.n, (1 - d / 0.035) ** 2 * Math.max(0.02, e.n.dot(r.n))); } r.m.normalize(); } for (const r of list) r.n.copy(r.m); }
     for (const r of list) for (const q of r.all) q.n.lerp(r.n, sst(1.34, 1.38, q.p.y) * sst(0, 0.03, q.p.z)).normalize();
