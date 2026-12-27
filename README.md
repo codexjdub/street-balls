@@ -31,7 +31,7 @@ Download the project and open `index.html`. There is nothing to install or build
 - **No-look:** pass while on turbo. It costs some turbo, fools the defence and earns style.
 - **Put-back:** hold shoot under the rim while your side's shot is up, and slam the miss.
 
-One on one, pick Tempo (quick) or Brick (strong). Three on three, pick Blacktop (Tempo, Sky, Moose, Wonder) or Eastside (Dime, Rain, Brick, Ghost). Each side rests one of its four every game, never the same one twice in a row. Then choose one of three levels, and a game to 11 or 21.
+One on one, press Play and pick any two of the eight: tap a face for yourself, then one for your opponent, or let Random find you one. To change either, tap them on the court and then a new face. The game remembers the pair. Three on three, pick Blacktop (Tempo, Sky, Moose, Wonder) or Eastside (Dime, Rain, Brick, Ghost). Each side rests one of its four every game, never the same one twice in a row. Then choose one of three levels, and a game to 11 or 21.
 
 ## Work on it
 
@@ -47,7 +47,8 @@ One on one, pick Tempo (quick) or Brick (strong). Three on three, pick Blacktop 
 | `js/screen.js` | Keeps the whole game in view when a phone or tablet browser zooms the page |
 | `tools/people/` | Dresses people from the Rocketbox library and fits them to the game's skeleton |
 | `tools/motion.js`, `tools/motion-clips.js` | The converter for the recorded movement |
-| `assets/models/`, `assets/motion.js` | What the tools write. Do not edit by hand. Phones load the lighter `assets/models/lite/` |
+| `tools/faces.js` | Takes the players' faces for the screen where you pick who plays |
+| `assets/models/`, `assets/motion.js`, `assets/faces.jpg` | What the tools write. Do not edit by hand. Phones load the lighter `assets/models/lite/` |
 
 Run the tests of the rules and the movement (Node 20 or newer):
 
@@ -67,6 +68,12 @@ Then point the tool at the library. It takes about a minute; add a name such as 
 
 ```bash
 node tools/people/bake.mjs path/to/Microsoft-Rocketbox
+```
+
+Then take their faces again for the screen where you pick who plays (needs Playwright with Chromium):
+
+```bash
+node tools/faces.js
 ```
 
 Rebuild the movement after changing `tools/motion-clips.js`, which lists the recordings used. The recordings themselves are not in this repository: get them as `.bvh` files, for example from [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), and point the tool at their folder:

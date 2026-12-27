@@ -26,7 +26,7 @@
     sky: { name: 'Sky', dunks: 'legs', speed: 1.02, handles: 0.98, shot: 0.95, dunk: 1.2, block: 1.02, steal: 0.98, strength: 0.96, size: 1.03 },
     moose: { name: 'Moose', dunks: 'hammer', speed: 0.92, handles: 0.82, shot: 0.88, dunk: 1.05, block: 1.2, steal: 0.88, strength: 1.25, board: 1.35, size: 1.06 },
     dime: { name: 'Dime', dunks: 'cradle', speed: 1.07, handles: 1.12, shot: 1.0, dunk: 0.9, block: 0.86, steal: 1.2, strength: 0.84, pass: 1.25, size: 0.95 },
-    wonder: { name: 'Wonder', dunks: 'statue', speed: 1.0, handles: 1.1, shot: 1.0, dunk: 1.0, block: 0.92, steal: 1.08, strength: 0.86, size: 0.974, spark: 1.5 }, // spark: her tricks, steals and dunks fill the Gamebreaker that much faster
+    wonder: { name: 'Wonder', dunks: 'statue', speed: 1.0, handles: 1.1, shot: 1.0, dunk: 1.0, block: 0.92, steal: 1.08, strength: 0.86, size: 0.974, spark: 1.5, solo: 1.15 }, // spark: her tricks, steals and dunks fill the Gamebreaker that much faster. solo: the same one on one, where every one of them is hers
     ghost: { name: 'Ghost', dunks: 'split', speed: 1.13, handles: 1.02, shot: 1.0, dunk: 1.08, block: 0.92, steal: 1.08, strength: 0.86 },
     rain: { name: 'Rain', dunks: 'mill', speed: 1.0, handles: 1.0, shot: 1.2, dunk: 0.95, block: 0.96, steal: 1.0, strength: 0.96 },
   };
@@ -601,7 +601,7 @@
     }
     // Who holds a side's meter does not matter: it is shared.
     // Tricks, steals and dunks go through here: some players get more out of them.
-    flair(p, v) { const more = p.stats.spark || 1, was = p.meter; this.fill(p, v * more); if (more > 1 && p.meter > was) this.emit('spark', p.i); }
+    flair(p, v) { const more = (this.trio ? p.stats.spark : p.stats.solo) || 1, was = p.meter; this.fill(p, v * more); if (more > 1 && p.meter > was) this.emit('spark', p.i); }
     fill(p, v) { const was = p.meter; p.meter = clamp(p.meter + (p.gb && v > 0 ? 0 : v), 0, 1); if (was < 1 && p.meter >= 1) this.emit('meterFull', p.i); }
     startGamebreaker(p) {
       if (p.meter < 1 || p.gb) return;

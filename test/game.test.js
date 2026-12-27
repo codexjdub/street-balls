@@ -1,7 +1,7 @@
 // Run with: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, shotChance, config: C } = require('../js/game.js');
+const { Game, STATS, shotChance, config: C } = require('../js/game.js');
 const { AI } = require('../js/ai.js');
 
 const DT = C.step;
@@ -144,9 +144,11 @@ test('one tap in the air is the player\'s own dunk, two is a 360', () => {
   assert.equal(seenKinds.size, 8);
 });
 test('Wonder fills the Gamebreaker faster with tricks, steals and dunks, and with nothing else', () => {
-  const g = live({ players: ['wonder', 'tempo'] }), [w, t] = g.p, gain = (p, how, v) => { p.meter = 0.3; g[how](p, v); return p.meter - 0.3; };
-  assert.ok(Math.abs(gain(w, 'flair', 0.1) - 0.15) < 1e-9); assert.ok(Math.abs(gain(t, 'flair', 0.1) - 0.1) < 1e-9); assert.ok(Math.abs(gain(w, 'fill', 0.1) - 0.1) < 1e-9); assert.ok(Math.abs(gain(w, 'fill', -0.1) + 0.1) < 1e-9);
-  assert.deepEqual(g.drain().filter(e => e.type === 'spark').map(e => e.who), [0]);
+  for (const [players, spark] of [[['wonder', 'tempo'], 0.115], [['wonder', 'sky', 'moose', 'tempo', 'dime', 'rain'], 0.15]]) { // half as fast again in a team, less on her own
+    const g = new Game({ players }), w = g.p[0], t = g.p.find(p => p.id === 'tempo'), gain = (p, how, v) => { p.meter = 0.3; g[how](p, v); return p.meter - 0.3; }; g.drain();
+    assert.ok(Math.abs(gain(w, 'flair', 0.1) - spark) < 1e-9); assert.ok(Math.abs(gain(t, 'flair', 0.1) - 0.1) < 1e-9); assert.ok(Math.abs(gain(w, 'fill', 0.1) - 0.1) < 1e-9); assert.ok(Math.abs(gain(w, 'fill', -0.1) + 0.1) < 1e-9);
+    assert.deepEqual(g.drain().filter(e => e.type === 'spark').map(e => e.who), [0]);
+  }
 });
 
 test('a second quick tap crosses back over, whichever way the first one went', () => {
@@ -171,4 +173,12 @@ test('pushing away from the hoop is a fadeaway: it drifts back and is blocked le
     assert.equal(!!seen(ev, 'fade'), !!away); if (seen(ev, 'block')) blocks[away]++; else if (away) assert.ok(p.z > z + 0.3, `drifted ${p.z - z}`); else assert.ok(Math.abs(p.z - z) < 0.3);
   }
   assert.ok(blocks[1] < blocks[0] * 0.7, `blocked ${blocks[1]} fadeaways and ${blocks[0]} straight jumpers of 150`);
+});
+test('any two players can play each other one on one, all the way to the end', () => {
+  const ids = Object.keys(STATS); let n = 0;
+  ids.forEach((a, i) => ids.slice(i + 1).forEach(b => {
+    const g = new Game({ players: [a, b], target: 5, seed: 40 + n++ }), ai = [new AI(0, 'baller', n), new AI(1, 'baller', n + 50)]; let t = 0;
+    for (; g.phase !== 'over' && t < 900; t += DT) { g.update(DT, ai.map(q => q.think(g, DT))); g.drain(); }
+    assert.equal(g.phase, 'over', `${a} against ${b} never ended`); assert.ok(g.p.every(p => [p.x, p.y, p.z, p.score].every(Number.isFinite)), `${a} against ${b} went wrong`); assert.equal(g.p[g.winner].score >= 5, true);
+  })); assert.equal(n, 28);
 });
