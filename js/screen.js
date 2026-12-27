@@ -17,5 +17,5 @@
   // Two thumbs on the controls look like a pinch, and quick taps like a double tap. Keep Safari from zooming on either. A page that is already zoomed can still be pinched back from the menus.
   const hold = e => { if (e.cancelable && (S.zoom === 1 || S.playing())) e.preventDefault(); };
   for (const e of ['gesturestart', 'gesturechange']) document.addEventListener(e, hold, still);
-  document.addEventListener('touchstart', e => { if (e.cancelable && S.playing() && !(e.target.closest && e.target.closest('#pauseBtn'))) e.preventDefault(); }, still);
+  document.addEventListener('touchstart', e => { if (e.cancelable && S.playing()) e.preventDefault(); }, still);
 })();

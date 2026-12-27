@@ -58,6 +58,7 @@ html, body { height: 100%; overflow: hidden; background: #1b1720; color: var(--p
 #shot.perfect b { background: #54e07f; } #shot.good b { background: var(--gold); } #shot.early b, #shot.late b { background: #ff5a48; }
 .round { position: absolute; right: var(--r); top: max(2.6vh, env(safe-area-inset-top)); width: 44px; height: 44px; border: 0; border-radius: 50%; background: #121016b0; pointer-events: auto; cursor: pointer; padding: 11px; }
 #fps { position: absolute; right: var(--r); top: calc(max(2.6vh, env(safe-area-inset-top)) + 48px); width: 44px; text-align: center; font: 600 15px/1 var(--text); white-space: nowrap; color: var(--paper); text-shadow: 0 1px 3px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+.round::after { content: ""; position: absolute; inset: -14px; } /* easier to hit than it looks */
 .round svg { width: 100%; height: 100%; fill: none; stroke: var(--paper); stroke-width: 4; stroke-linecap: round; display: block; }
 
 #wipe { position: fixed; top: -10vh; left: 0; height: 120vh; width: 190vw; pointer-events: none; transform: translateX(-200vw); }
@@ -117,6 +118,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 #team .sides { margin-top: auto; display: flex; justify-content: space-around; width: 100%; } #team .sides button { position: relative; border: 0; background: none; cursor: pointer; width: min(33vw, 390px); aspect-ratio: 430 / 88; color: #fff; opacity: 0.66; } #team .sides canvas { position: absolute; inset: -12% auto auto 0; width: 100%; } #team .sides span { position: absolute; inset: 0; display: grid; place-items: center; font: 400 clamp(26px, 4vw, 52px)/1 var(--hand); -webkit-text-stroke: 0.16em var(--ink); paint-order: stroke fill; } #team .sides i { display: none; position: absolute; right: 3%; top: -6%; font: 600 18px/1 var(--text); background: var(--gold); color: var(--ink); padding: 4px 9px 5px; border-radius: 5px; }
 #team .sides button:hover, #team .sides:not(:has(:hover)) button:focus { opacity: 1; scale: 1.04; } #team .sides:not(:has(:hover)) button:focus i, #team .sides button:hover i { display: block; }
 @media (orientation: portrait) { #team .sides { flex-direction: column; align-items: center; gap: 16px; } #team .sides button { width: 78vw; opacity: 1; } #team .sides span { font-size: 11vw; } #team .who div { font-size: 4.3vw; width: 6em; } #team .who small { display: none; } #team .sides i { display: none !important; } }
+@media (orientation: portrait) { .round { margin-top: 10px; } #fps { margin-top: 10px; } }
 @media (orientation: portrait) { .tip.teach { top: max(24%, calc(max(2.6vh, env(safe-area-inset-top)) + var(--u) * 32.4)); } #team h2 { margin-top: 7vh; font-size: 13vw; white-space: nowrap; } }
 .mate.lob::after { content: attr(data-lob); font: 600 0.62em/1 var(--text); -webkit-text-stroke: 0; background: var(--gold); color: var(--ink); padding: 0.16em 0.42em 0.22em; border-radius: 0.25em; margin-top: 0.22em; } .mate.lob { display: grid; } .mate[hidden] { display: none; }
 @media (orientation: landscape) { .right { transition: margin-top 0.2s; } #hud:has(.tip.teach.on) .right { margin-top: calc(var(--u) * 5.6); } }
