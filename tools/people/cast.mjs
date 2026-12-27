@@ -3,7 +3,7 @@
 const kid = { up: 1.06, waist: 1.03, deep: 1.1, arm: 1.1, fore: 1.1, hand: 1.1, thigh: 1.12, calf: 1.12, foot: 1.1 }, big = { up: 1.1, waist: 1.02, deep: 1.24, arm: 1.3, fore: 1.24, hand: 1.18, thigh: 1.24, calf: 1.2, foot: 1.14 };
 export const LEGS = 'Professions/Sports_Male_04'; // bare calves, socks and sneakers, for everybody whose trousers we cut or whose boots we take off
 export const players = {
-  tempo: { from: 'Adults/Male_Adult_18', ...kid, W: 0.98, S: 1.12, shorts: { cut: 0.49, wide: 1.32 } }, // cut: how high above the ground they end
+  tempo: { from: 'Adults/Male_Adult_20', head: 'Professions/Sports_Male_03', locs: true, sink: 0.024, ...kid, W: 0.98, S: 1.12, shorts: { cut: 0.49, wide: 1.32 } }, // locs: dreadlocks. sink: how far the chest goes back under the collar. cut: how high above the ground the shorts end
   sky: { from: 'Adults/Male_Adult_04', ...kid, W: 0.98, S: 1.12, shorts: { cut: 0.5, wide: 1.24 }, curls: true },
   dime: { from: 'Adults/Male_Adult_17', ...kid, W: 0.97, S: 1.1, shorts: { cut: 0.5, wide: 1.32 } },
   rain: { from: LEGS, head: 'Adults/Male_Adult_12', ...kid, W: 1, S: 1.14, arm: 1.16, fore: 1.12, longer: { to: 0.51, wide: 1.22 } },

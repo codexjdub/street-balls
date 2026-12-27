@@ -34,9 +34,11 @@ function dress(id, o) {
     add(tuck(rest.filter(t => !(isLeg(t) && t.v.every(q => q.p.y > o.longer.to + 0.24))), o.longer.to), 'body'); add(cloth, 'body');
   } else add(body, 'body');
   // The head may be somebody else's. Its neck widens to fill the collar.
-  const headed = o.head ? person(lib, o.head, o) : me, heads = headed.tris.filter(t => t.kind === 'head'), crown = org('head'), hair = headed.tris.filter(t => t.kind === 'hair'); if (o.head && o.neck !== 0) { const z = org('neck').z, by = o.neck || 0.42; for (const t of heads) for (const q of t.v) { const k = sst(1.72, 1.63, q.p.y); q.p.x *= 1 + by * k; q.p.z = z + (q.p.z - z) * (1 + by * k); q.p.y -= 0.035 * k; } }
+  const headed = o.head ? person(lib, o.head, o) : me, heads = headed.tris.filter(t => t.kind === 'head'), crown = org('head'), hair = headed.tris.filter(t => t.kind === 'hair'); if (o.head && o.neck !== 0) { const z = org('neck').z, by = o.neck || 0.42; for (const t of heads) for (const q of t.v) { const k = sst(1.72, 1.63, q.p.y); q.p.x *= 1 + by * k; q.p.z = z + (q.p.z - z) * (1 + by * k); q.p.y -= 0.035 * k; if (o.sink && q.p.z > 0) q.p.z -= o.sink * sst(1.69, 1.61, q.p.y); } }
   // Hair is loose sheets, seen from both sides. Lit as if it were one round shape, it looks like a head of hair.
   const scalp = new Set(); if (o.curls) { const M = JSON.parse(fs.readFileSync(path.join(tmp, id + '-scalp.json'))), dark = q => { const d = 1 - q.v; return d < 0.47 && M[Math.min(127, Math.floor(d * 128)) * 128 + Math.min(127, Math.floor(q.u * 128))]; }, fold = v => { v = ((v % 2) + 2) % 2; return v > 1 ? 2 - v : v; }; for (const t of heads) if (t.v.every(dark)) { scalp.add(t); hair.push({ ...t, v: t.v.map(v => { const q = copy(v); q.u = (108 + 95 * fold(v.u * 7)) / 640; q.v = 1 - (347 + 95 * fold((1 - v.v) * 7)) / 640; return q; }) }); } }
+  // Dreadlocks: the locks painted on the scalp join the loose ones, which have the top half of the hair picture.
+  if (o.locs) { const M = JSON.parse(fs.readFileSync(path.join(tmp, id + '-scalp.json'))), dark = q => M[Math.min(255, Math.floor((1 - q.v) * 256)) * 256 + Math.min(255, Math.floor(q.u * 256))]; for (const t of hair) for (const q of t.v) q.v = 0.5 + q.v * 0.5; for (const t of heads) if (t.v.every(dark)) { scalp.add(t); hair.push({ ...t, v: t.v.map(v => { const q = copy(v); q.v = v.v * 0.5; return q; }) }); } }
   for (const t of hair) for (const q of t.v) q.n.copy(q.p).sub(crown).normalize(); add(heads.filter(t => !scalp.has(t)), 'face'); add(hair.flatMap(t => [t, { ...t, v: [t.v[0], t.v[2], t.v[1]] }]).map(t => ({ ...t, loose: true })), 'hair'); return { tris, rig: me.rig, body, theirs };
 }
 // Outlines of each piece on the surface pictures, so paint.py can change the colours piece by piece.
@@ -78,7 +80,7 @@ function pack(id, { tris, rig }, fan) {
   return set => ({ rig, groups: Object.fromEntries(Object.entries(groups).map(([k, g]) => [k, { mat: { ...kind[k], map: picture(`${id}-${k}_color`, set), nmap: picture(`${id}-${k}_normal`, set) }, ...g }])) });
 }
 const paint = id => new Promise((ok, no) => { const o = players[id] || crowd[+id.slice(3)]; spawn('python3', [path.join(here, 'paint.py'), lib, tmp, id, o.from, o.head || o.from, LEGS], { stdio: 'inherit' }).on('exit', c => c ? no(new Error(`paint.py failed for ${id}`)) : ok()); });
-async function make(id, o) { fs.existsSync(tmp) || fs.mkdirSync(tmp); outlines(id, dress(id, { ...o, curls: false }), o); await paint(id); return pack(id, dress(id, o), !players[id]); }
+async function make(id, o) { fs.existsSync(tmp) || fs.mkdirSync(tmp); outlines(id, dress(id, { ...o, curls: false, locs: false }), o); await paint(id); return pack(id, dress(id, o), !players[id]); }
 const write = (name, what) => { for (const set of ['full', 'lite']) { const f = path.join(models, set === 'lite' ? 'lite' : '', name + '.js'), js = `(window.SH=window.SH||{}).models=Object.assign(window.SH.models||{},{${name}:${JSON.stringify(what(set))}});\n`; fs.writeFileSync(f, js); console.log(`  ${set} ${name}: ${(js.length / 1e6).toFixed(2)} MB`); } };
 try {
   const want = only.length ? only : [...Object.keys(players), 'crowd'];

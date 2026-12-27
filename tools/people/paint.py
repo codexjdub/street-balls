@@ -32,7 +32,11 @@ def save(a, name, full, lite):
 uv = json.load(open(f'{TMP}/{ID}.json')); M = {k: mask(v) for k, v in uv['body'].items()}; Z = np.zeros((S, S), F); top = np.clip(M.get('top', Z) + M.get('hand', Z), 0, 1); body = load(BODY, 'body_color'); head = load(HEAD, 'head_color'); legs = load(LEGS, 'body_color') if 'legs' in uv else None; tone = cheeks(head) * 1.02
 W = {k: mask(v) for k, v in uv['legs'].items()} if 'legs' in uv else {}
 
-if ID == 'tempo': body = dye(body, soft(top * (sat(body) < .3) * (lum(body) > 45)), (142, 18, 27), 1.35) # the hoodie
+if ID == 'tempo': # brown-black locks bright enough to show their twists; the scalp is lit as hair
+    xx, yy = np.meshgrid(np.linspace(0, 1, S), np.linspace(0, 1, S)); face = (((xx - .5) / .185) ** 2 + ((yy - .27) / .2) ** 2 < 1); area = ((yy < .36) & ~face) | ((yy > .6) & (xx > .37)) | ((yy > .6) & (xx > .125) & (yy < .85) & ~((xx < .22) & (yy > .8)))
+    H = soft((lum(head) < 58).astype(F) * area); json.dump((np.asarray(img(H).filter(ImageFilter.MaxFilter(3)).resize((256, 256), Image.BOX)) > 120).astype(int).ravel().tolist(), open(f'{TMP}/{ID}-scalp.json', 'w'))
+    locks = lambda a: np.clip(np.array([47, 34, 26], dtype=F) * ((np.minimum(lum(a), 40)[..., None] + 3) / 17) ** .95, 0, 150); raw = head.copy(); head = mix(head, locks(head), H)
+    cloth = soft(top * (lum(body) < 78)); body = dye(skin(body, soft(top * (lum(body) > 92) * (body[..., 0] > body[..., 2] * 1.15)), tone), cloth, (142, 18, 27), 1.1); body = dye(body, M['pants'], (34, 33, 36), 0.6)
 if ID == 'sky':
     body = dye(body, soft(top * (sat(body) < .38) * (lum(body) < 100)), (128, 17, 24)); body = dye(body, M['pants'], (122, 104, 76), 0.55); body = dye(body, soft(M['top'] * (body[..., 2] > body[..., 0] * 1.25) * (lum(body) > 30)), (205, 203, 198), 0.8) # jacket, shorts, T-shirt
     m = soft((lum(head) < 62).astype(F) * (np.linspace(0, 1, S)[:, None] < .52)); xx, yy = np.meshgrid(np.linspace(-1, 1, S), np.linspace(0, 1, S)); m = m * (1 - soft((((xx / .36) ** 2 + ((yy - .33) / .24) ** 2) < 1).astype(F)))
@@ -67,6 +71,9 @@ if ID.startswith('fan'): # one picture for the whole fan
 else:
     save(body, 'body_color', (1024, 84), (1024, 78)); save(load(BODY, 'body_normal'), 'body_normal', (1024, 80), (512, 80)); save(head, 'face_color', (1024, 84), (768, 80)); save(load(HEAD, 'head_normal'), 'face_normal', (512, 80), (256, 80))
     if legs is not None: save(legs, 'legs_color', (768, 84), (512, 80)); save(load(LEGS, 'body_normal'), 'legs_normal', (512, 80), (256, 80))
+    if ID == 'tempo': # loose locks above, the scalp below
+        n = 768; q = np.asarray(Image.open(find(HEAD, 'opacity_color')).convert('RGBA').resize((n, n), Image.LANCZOS), dtype=F); o = np.zeros((n * 2, n, 4), F); o[:n, :, :3] = locks(q[..., :3]); o[:n, :, 3] = q[..., 3]; o[n:, :, :3] = np.asarray(img(locks(raw) / 255).resize((n, n), Image.LANCZOS), dtype=F) * (np.asarray(img(H).filter(ImageFilter.MaxFilter(15)).resize((n, n)), dtype=F) > 30)[..., None]; o[n:, :, 3] = 255
+        for kind, w in (('full', 768), ('lite', 512)): Image.fromarray(np.clip(o, 0, 255).astype(np.uint8), 'RGBA').resize((w, w * 2), Image.LANCZOS).save(f'{TMP}/{ID}-hair_color.{kind}.webp', quality=82, method=6, exact=True)
     if ID == 'sky': # tight curls, and one solid patch of them (at 103, 342) for the scalp
         a = np.asarray(Image.open(find(HEAD, 'opacity_color')).convert('RGBA').resize((640, 640), Image.LANCZOS).split()[3], dtype=F); k = curl(640, 3, 4); a = np.where(a > 8, np.clip(a * (.8 + .5 * k), 0, 255), 0); a[342:447, 103:208] = 255; h = Image.fromarray(np.dstack([CURL * (.45 + 1.5 * k)[..., None], a]).clip(0, 255).astype(np.uint8), 'RGBA')
         for kind in ('full', 'lite'): h.save(f'{TMP}/{ID}-hair_color.{kind}.webp', quality=82, method=6, exact=True)
