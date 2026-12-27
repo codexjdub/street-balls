@@ -2,11 +2,12 @@
 (function () {
   const SH = window.SH, STEP = SH.config.step, $ = s => document.querySelector(s), Q = new URLSearchParams(location.search);
   const screens = ['menu', 'team', 'pause', 'over', 'help'], load = $('#load'), bar = $('#load b'), wait = () => new Promise(r => setTimeout(r, 20));
-  const saved = (() => { try { return JSON.parse(localStorage.getItem('street-hoops')) || {}; } catch (e) { return {}; } })(), set = Object.assign({ size: '1', team: 'blacktop', who: 'tempo', level: 'rookie', target: '11', music: true, sound: true }, saved), save = () => { try { localStorage.setItem('street-hoops', JSON.stringify(set)); } catch (e) { /* private window */ } };
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('street-hoops')) || {}; } catch (e) { return {}; } })(), set = Object.assign({ size: '1', team: 'blacktop', who: 'tempo', level: 'rookie', target: '11', music: true, sound: true, fps: false }, saved), save = () => { try { localStorage.setItem('street-hoops', JSON.stringify(set)); } catch (e) { /* private window */ } };
   let stage, hud, sound, input, game, ai = [], squads = null, mine = -1, pressed = false, stale = false, steer = -1, human = -1, mode = 'load', acc = 0, last = 0, wiped = false, helpFrom = 'menu';
 
   const show = name => { for (const s of screens) $('#' + s).hidden = s !== name; const f = name && $('#' + name).querySelector('.go'); if (f) f.focus({ preventScroll: true }); };
-  const labels = () => { for (const h of document.querySelectorAll('.hush')) { h.hidden = !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); h.style.visibility = set.sound ? '' : 'hidden'; } for (const b of document.querySelectorAll('[data-act=music]')) { b.textContent = `Music ${set.music && set.sound ? 'on' : 'off'}`; b.disabled = !set.sound; } for (const b of document.querySelectorAll('[data-act=sound]')) b.textContent = `Sound ${set.sound ? 'on' : 'off'}`; };
+  const labels = () => { for (const h of document.querySelectorAll('.hush')) { h.hidden = !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); h.style.visibility = set.sound ? '' : 'hidden'; } for (const b of document.querySelectorAll('[data-act=music]')) { b.textContent = `Music ${set.music && set.sound ? 'on' : 'off'}`; b.disabled = !set.sound; } for (const b of document.querySelectorAll('[data-act=sound]')) b.textContent = `Sound ${set.sound ? 'on' : 'off'}`; $('[data-act=fps]').textContent = `FPS ${set.fps ? 'on' : 'off'}`; $('#fps').hidden = !set.fps; };
+  let shown = 0, spent = 0; const count = ms => { if (ms > 1000) { shown = spent = 0; return; } shown++; spent += ms; if (spent >= 500) { $('#fps').textContent = `${Math.round(shown * 1000 / spent)} FPS`; shown = spent = 0; } }; // pictures a second, over the last half second
 
   function demo() { // two computer players keep the menu alive
     game = new SH.Game({ seed: Date.now() & 0xffff, target: 99 }); ai = [new SH.AI(0, 'legend', 7), new SH.AI(1, 'baller', 8)]; squads = null; mine = human = -1; input.trio = false; stage.mode = 'menu'; stage.show(game, -1); mode = 'menu'; input.playing = false; $('#hud').hidden = $('#touch').hidden = true; $('#fx').classList.remove('gb'); document.body.classList.remove('full'); show('menu');
@@ -40,7 +41,7 @@
 
   const acts = {
     help() { helpFrom = mode === 'pause' ? 'pause' : 'menu'; show('help'); }, back() { show(helpFrom); }, resume() { pause(false); }, again() { start(); }, quit() { sound.pause(false); demo(); },
-    music() { set.music = !set.music; sound.setMusic(set.music); labels(); save(); }, sound() { set.sound = !set.sound; sound.mute(!set.sound); labels(); save(); },
+    music() { set.music = !set.music; sound.setMusic(set.music); labels(); save(); }, sound() { set.sound = !set.sound; sound.mute(!set.sound); labels(); save(); }, fps() { set.fps = !set.fps; labels(); save(); },
   };
   function wire() {
     for (const k of ['size', 'who', 'level', 'target']) for (const i of document.querySelectorAll(`input[name=${k}]`)) { i.checked = i.value === String(set[k]); i.addEventListener('change', () => { set[k] = i.value; save(); sound.start(); sound.spray(0.18); }); }
@@ -78,7 +79,7 @@
   function frame(now) {
     requestAnimationFrame(frame); const raw = now - last; last = now; const dt = Math.min(0.1, raw / 1000); input.poll(); if (mode === 'pause') return;
     const pace = stage.pace(dt), gdt = dt * pace; acc += gdt; let n = 0; while (acc >= STEP && n++ < 8) { step(); acc -= STEP; } if (n > 7) acc = 0;
-    stage.render(dt, acc / STEP, gdt); if (human >= 0 && mode === 'play') { duties(); hud.update(stage, input.kind === 'keys' && input.arrows ? 'arrows' : input.kind); $('#touch').hidden = input.kind !== 'touch'; } if (mode === 'team') place(); if (!Q.has('fixed') && raw < 1500) stage.tune(raw);
+    stage.render(dt, acc / STEP, gdt); if (human >= 0 && mode === 'play') { duties(); hud.update(stage, input.kind === 'keys' && input.arrows ? 'arrows' : input.kind); $('#touch').hidden = input.kind !== 'touch'; } if (mode === 'team') place(); if (set.fps) count(raw); if (!Q.has('fixed') && raw < 1500) stage.tune(raw);
   }
 
   async function boot() {

@@ -25,7 +25,7 @@
       this.bodies = {}; this.recruit(['tempo', 'brick']);
       const spots = [[-5.6, -3.75], [-4.45, -4.15], [-2.1, -4.1], [-6.9, -4.2], [1.75, -4.1], [2.85, -3.85], [5.1, -4.05], [6.4, -3.75]]; this.fans = SH.models.crowd.map((m, i) => { if (low && [2, 4, 6].includes(i)) return null; const b = new SH.Body(m); this.scene.add(b.group); return new SH.Fan(b, spots[i][0], spots[i][1], i); }).filter(Boolean);
       this.dust = new Particles(this.scene, 160, false); this.sparks = new Particles(this.scene, 260, true); this.decals();
-      this.mode = 'menu'; this.focus = V(0, 0, 6); this.pos = V(0, 2.6, 13); this.look = V(0, 1.5, 3); this.fwd = { x: 0, z: -1 }; this.fov = 40; this.shake = 0; this.kick = 0; this.time = 0; this.timeScale = 1; this.slow = 0; this.slowTo = 1; this.stop = 0; this.off = V(); this.drawn = V(); this.rimA = 0; this.rimV = 0; this.q = new T.Quaternion(); this.tmp = V(); this.tmp2 = V(); this.scale = 1; this.ms = 16; this.cut = true;
+      this.mode = 'menu'; this.focus = V(0, 0, 6); this.pos = V(0, 2.6, 13); this.look = V(0, 1.5, 3); this.fwd = { x: 0, z: -1 }; this.fov = 40; this.shake = 0; this.kick = 0; this.time = 0; this.timeScale = 1; this.slow = 0; this.slowTo = 1; this.stop = 0; this.off = V(); this.drawn = V(); this.rimA = 0; this.rimV = 0; this.q = new T.Quaternion(); this.tmp = V(); this.tmp2 = V(); this.scale = 1; this.level = 0; this.ms = 16; this.limit = 21; this.wait = 8000; this.sure = this.slowFor = this.calmFor = 0; this.cut = true;
       const d = this.W.sunDir.clone().normalize(), r = V().crossVectors(V(0, 1, 0), d).normalize(); this.sunR = r; this.sunU = V().crossVectors(d, r); this.sunD = d; this.resize(); addEventListener('resize', () => { this.resize(); if (this.view) { this.cam.updateProjectionMatrix(); this.renderer.render(this.scene, this.cam); } }); // resizing wipes the picture, and a paused game would not draw a new one
     }
     // Bring players on to the court. The others arrive when a three-on-three is picked.
@@ -144,8 +144,22 @@
     }
     // Screen position of a player's head, for the shot meter.
     head(i) { const v = this.anim[i].body.joint('head', this.tmp).project(this.cam); return [(v.x * 0.5 + 0.5) * SH.screen.w, (0.5 - v.y * 0.5) * SH.screen.h, v.z < 1]; }
-    // Drop resolution when frames take too long, so play stays smooth.
-    tune(ms) { this.ms += (Math.min(ms, 100) - this.ms) * 0.06; this.slowFor = this.ms > 21 ? (this.slowFor || 0) + ms : 0; if (this.slowFor < 900 || this.plain) return; this.slowFor = 0; if (this.scale > 0.5) { this.scale *= this.ms > 45 ? 0.7 : 0.84; this.ms = 16; this.stale = true; } else { this.plain = true; for (const f of this.fans) f.body.group.traverse(o => { o.castShadow = false; }); } }
+    // Keeps play smooth. When pictures come too slowly they are drawn less sharply, a step at a time, and last of all the crowd loses its shadows.
+    // Low power mode holds a phone at 30 a second however little there is to draw, so first try the lowest sharpness for a moment. If that is no faster, put it back.
+    // Once things have run well for a while, step back up. Every step up that does not hold makes the next one wait twice as long.
+    tune(ms) {
+      ms = Math.min(ms, 100); this.ms += (ms - this.ms) * 0.06; this.sure -= ms; const t = this.trial;
+      if (t) { if ((t.t += ms) < 250) return; t.sum += ms; t.n++; if (t.t < 950) return; const now = t.sum / t.n, helps = now < t.ms * 0.87; this.trial = null; this.ms = now; if (helps) this.sure = 15000; else this.limit = Math.max(21, now * 1.26); return this.sharpen(t.level + (helps ? 1 : 0)); }
+      this.slowFor = this.ms > this.limit ? this.slowFor + ms : 0; this.calmFor = this.ms < this.limit * 0.86 ? this.calmFor + ms : 0;
+      if (this.slowFor > 900 && this.level < 5) {
+        this.slowFor = 0; if (this.climbed) { this.climbed = false; this.wait *= 2; }
+        if (this.sure < 0 && this.level < 4) { this.trial = { t: 0, sum: 0, n: 0, ms: this.ms, level: this.level }; this.sharpen(4); } else { this.sharpen(this.level + (this.ms > 45 ? 2 : 1)); this.ms = 16; }
+      } else if (this.calmFor > this.wait && this.level) { this.calmFor = 0; this.climbed = true; this.sure = 15000; this.sharpen(this.level - 1); }
+    }
+    sharpen(level) {
+      this.level = clamp(level, 0, 5); const scale = [1, 0.84, 0.71, 0.59, 0.5, 0.5][this.level], plain = this.level > 4; if (scale !== this.scale) { this.scale = scale; this.stale = true; }
+      if (plain && !this.shy) { this.shy = []; for (const f of this.fans) f.body.group.traverse(o => { if (o.castShadow) { o.castShadow = false; this.shy.push(o); } }); } else if (!plain && this.shy) { for (const o of this.shy) o.castShadow = true; this.shy = null; }
+    }
   }
   SH.Stage = Stage;
 })();
