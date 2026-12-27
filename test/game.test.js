@@ -135,13 +135,18 @@ test('the same seed and inputs replay the same game', () => {
 
 test('one tap in the air is the player\'s own dunk, two is a 360', () => {
   const seenKinds = new Set();
-  for (const id of ['tempo', 'brick', 'sky', 'moose', 'dime', 'rain']) for (const taps of [1, 2]) {
+  for (const id of ['tempo', 'brick', 'sky', 'moose', 'dime', 'rain', 'ghost', 'wonder']) for (const taps of [1, 2]) {
     const g = live({ players: [id, id === 'tempo' ? 'brick' : 'tempo'], seed: 4 }); park(g); put(g.p[0], 0, 5);
     const ev = run(g, 3, G => { const p = G.p[0], t = p.t; return p.state === 'dunk' ? { trick: (t > 0.08 && t < 0.12) || (taps > 1 && t > 0.18 && t < 0.22) } : { z: -1, turbo: true, shoot: Math.hypot(p.x, p.z) < 3.4 }; }, {}, e => seen(e, 'score') || seen(e, 'clank'));
     const up = ev.filter(e => e.type === 'dunkUp'); assert.equal(up.length, taps, id); assert.equal(up[0].sig, g.p[0].stats.dunks); seenKinds.add(up[0].sig);
     const s = seen(ev, 'score'); if (s) { assert.equal(s.level, taps); assert.equal(s.sig, taps === 1 ? g.p[0].stats.dunks : undefined); }
   }
-  assert.equal(seenKinds.size, 6);
+  assert.equal(seenKinds.size, 8);
+});
+test('Wonder fills the Gamebreaker faster with tricks, steals and dunks, and with nothing else', () => {
+  const g = live({ players: ['wonder', 'tempo'] }), [w, t] = g.p, gain = (p, how, v) => { p.meter = 0.3; g[how](p, v); return p.meter - 0.3; };
+  assert.ok(Math.abs(gain(w, 'flair', 0.1) - 0.15) < 1e-9); assert.ok(Math.abs(gain(t, 'flair', 0.1) - 0.1) < 1e-9); assert.ok(Math.abs(gain(w, 'fill', 0.1) - 0.1) < 1e-9); assert.ok(Math.abs(gain(w, 'fill', -0.1) + 0.1) < 1e-9);
+  assert.deepEqual(g.drain().filter(e => e.type === 'spark').map(e => e.who), [0]);
 });
 
 test('a second quick tap crosses back over, whichever way the first one went', () => {

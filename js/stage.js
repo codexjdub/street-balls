@@ -52,9 +52,9 @@
     }
     keep() { const g = this.game, b = g.ball; this.before = { p: g.p.map(p => [p.x, p.y, p.z, p.face, p.spin]), b: [b.x, b.y, b.z] }; }
     snap() { this.before = null; this.cut = true; this.anim.forEach(a => a.snap()); this.off.set(0, 0, 0); }
-    // Both sides stood in a row, for picking a team.
-    lineup() {
-      const ids = ['moose', 'tempo', 'sky', 'brick', 'dime', 'rain'], X = [-3.4, -2.15, -1, 1, 2.15, 3.25], g = new SH.Game({ players: ids, target: 99 }); g.phase = 'live'; g.posing = true; g.update = () => {}; g.has = () => false; g.ball.mode = 'loose'; g.ball.owner = -1; Object.assign(g.ball, { x: 0, y: -3, z: 14 }); g.p.forEach((p, i) => p.place(X[i] * (SH.screen.w < SH.screen.h ? 0.8 : 1), 3.35, -0.12 * Math.sign(X[i]))); { const t = g.p[1], k = this.bodies.tempo.size || 1, a = t.face + 0.22, x = -0.36 * k, z = 0.05 * k; Object.assign(g.ball, { x: t.x + x * Math.cos(a) + z * Math.sin(a), y: 1.06 * k, z: t.z - x * Math.sin(a) + z * Math.cos(a) }); } /* on Tempo's hip */ this.mode = 'lineup'; this.show(g, -1); this.pos.set(0, 1.75, 10.2); return g;
+    // Both sides stood in a row, for picking a team. ids: whoever plays this time.
+    lineup(ids) {
+      const X = [-3.4, -2.15, -1, 1, 2.15, 3.25], g = new SH.Game({ players: ids, target: 99 }); g.phase = 'live'; g.posing = true; g.update = () => {}; g.has = () => false; g.ball.mode = 'loose'; g.ball.owner = -1; Object.assign(g.ball, { x: 0, y: -3, z: 14 }); g.p.forEach((p, i) => p.place(X[i] * (SH.screen.w < SH.screen.h ? 0.8 : 1), 3.35, -0.12 * Math.sign(X[i]))); const t = g.p.find(p => p.id === 'tempo'); if (t) { const k = this.bodies.tempo.size || 1, a = t.face + 0.22, x = -0.36 * k, z = 0.05 * k; Object.assign(g.ball, { x: t.x + x * Math.cos(a) + z * Math.sin(a), y: 1.06 * k, z: t.z - x * Math.sin(a) + z * Math.cos(a) }); } /* on Tempo's hip */ else Object.assign(g.ball, { x: 0, y: C.ballR, z: 3.7 }); /* or on the ground, between the teams */ this.mode = 'lineup'; this.show(g, -1); this.pos.set(0, 1.75, 10.2); return g;
     }
     // Where a spot on the court is on the screen.
     spot(x, y, z) { const v = this.tmp.set(x, y, z).project(this.cam); return [(v.x * 0.5 + 0.5) * SH.screen.w, (0.5 - v.y * 0.5) * SH.screen.h, v.z < 1]; }

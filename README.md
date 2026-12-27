@@ -19,19 +19,19 @@ Download the project and open `index.html`. There is nothing to install or build
 | Pause | P or Esc | P or Esc | Start | Pause |
 
 - **Shooting:** hold, then let go at the top of the jump.
-- **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for your player's own special dunk, or twice for a 360: worth more style, but easier to miss. Moose has a tomahawk, Brick a double pump, Tempo a reverse, Dime a cradle, Sky goes between the legs and Rain has the windmill.
+- **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for your player's own special dunk, or twice for a 360: worth more style, but easier to miss. Moose has a tomahawk, Brick a double pump, Tempo a reverse, Dime a cradle, Sky goes between the legs, Rain has the windmill, Ghost a split and Wonder the Statue of Liberty.
 - **Eurostep:** close to the hoop without turbo, push sideways and press shoot to step around a defender in your way.
 - **Fadeaway:** push away from the hoop and shoot. It is harder to block and a little harder to make.
 - **Tricks:** the way you push picks the move. Sideways is a crossover (tap twice quickly for a double), forward a spin, back a step back. Push nothing up close to bounce the ball off the defender's head. Mix them up to break ankles.
 - **Scoring:** 1 point inside the arc, 2 outside. After a steal or a defensive rebound, take the ball back past the arc.
-- **Gamebreaker:** style fills the meter. Use it when it is full, and your next basket is worth one more and takes one from them.
+- **Gamebreaker:** style fills the meter, and Wonder's tricks, steals and dunks fill it faster. Use it when it is full, and your next basket is worth one more and takes one from them.
 
 - **3 on 3:** you play whoever has the ball. Push towards a teammate and pass; the ring shows who gets it, and you become them. On defence the same button takes over the player nearest the ball.
 - **Alley-oop:** hold the pass button instead of tapping it when a teammate near the rim says so. Press shoot just as they catch it for perfect timing, or trick on the way up for a 360.
 - **No-look:** pass while on turbo. It costs some turbo, fools the defence and earns style.
 - **Put-back:** hold shoot under the rim while your side's shot is up, and slam the miss.
 
-One on one, pick Tempo (quick) or Brick (strong). Three on three, pick Blacktop (Tempo, Sky, Moose) or Eastside (Dime, Rain, Brick). Then choose one of three levels, and a game to 11 or 21.
+One on one, pick Tempo (quick) or Brick (strong). Three on three, pick Blacktop (Tempo, Sky, Moose, Wonder) or Eastside (Dime, Rain, Brick, Ghost). Each side rests one of its four every game, never the same one twice in a row. Then choose one of three levels, and a game to 11 or 21.
 
 ## Work on it
 

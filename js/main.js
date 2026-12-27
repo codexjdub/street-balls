@@ -2,7 +2,7 @@
 (function () {
   const SH = window.SH, STEP = SH.config.step, $ = s => document.querySelector(s), Q = new URLSearchParams(location.search);
   const screens = ['menu', 'team', 'pause', 'over', 'help'], load = $('#load'), bar = $('#load b'), wait = () => new Promise(r => setTimeout(r, 20));
-  const saved = (() => { try { return JSON.parse(localStorage.getItem('street-hoops')) || {}; } catch (e) { return {}; } })(), set = Object.assign({ size: '1', team: 'blacktop', who: 'tempo', level: 'rookie', target: '11', music: true, sound: true, fps: false }, saved), save = () => { try { localStorage.setItem('street-hoops', JSON.stringify(set)); } catch (e) { /* private window */ } };
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('street-hoops')) || {}; } catch (e) { return {}; } })(), set = Object.assign({ size: '1', team: 'blacktop', who: 'tempo', level: 'rookie', target: '11', rest: {}, music: true, sound: true, fps: false }, saved), save = () => { try { localStorage.setItem('street-hoops', JSON.stringify(set)); } catch (e) { /* private window */ } };
   let stage, hud, sound, input, game, ai = [], squads = null, mine = -1, pressed = false, stale = false, steer = -1, human = -1, mode = 'load', acc = 0, last = 0, wiped = false, helpFrom = 'menu';
 
   const show = name => { for (const s of screens) $('#' + s).hidden = s !== name; const f = name && $('#' + name).querySelector('.go'); if (f) f.focus({ preventScroll: true }); };
@@ -20,20 +20,22 @@
   function begin(id) {
     stage.mode = 'play'; stage.show(game, human); hud.begin(game, human); mode = 'play'; input.clear(); input.playing = true; wiped = false; $('#hud').hidden = false; $('#touch').hidden = input.kind !== 'touch'; show(null); if (document.activeElement) document.activeElement.blur(); hud.wipe(id);
   }
+  // Each side has four players: a new one rests every game. Whoever is drawn for the team screen plays the next game.
+  let trio = null; const draw = () => trio = trio || Object.fromEntries(Object.entries(SH.TEAMS).map(([k, t], i) => { const can = Q.has('seed') ? [t.players[(+Q.get('seed') + i) % 4]] : t.players.filter(p => p !== set.rest[k]), off = can[Math.floor(Math.random() * can.length)]; return [k, { off, on: t.players.filter(p => p !== off) }]; }));
   // Three on three. You steer whoever has the ball; the rest of both sides run themselves.
   function start3() {
-    const mates = { rookie: 'baller', baller: 'baller', legend: 'legend' }, foe = set.team === 'blacktop' ? 'eastside' : 'blacktop', seed = Q.has('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;
-    game = new SH.Game({ players: [...SH.TEAMS[set.team].players, ...SH.TEAMS[foe].players], target: +set.target, seed, first: 0 }); squads = [new SH.Team(0, mates[set.level], seed + 3), new SH.Team(1, set.level, seed + 7)]; ai = []; mine = 0; human = game.ctrl[0]; pressed = false; input.trio = true; begin(SH.TEAMS[set.team].players[0]);
+    const mates = { rookie: 'baller', baller: 'baller', legend: 'legend' }, foe = set.team === 'blacktop' ? 'eastside' : 'blacktop', seed = Q.has('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0, now = draw(), us = now[set.team].on; trio = null; for (const k in now) set.rest[k] = now[k].off; save();
+    game = new SH.Game({ players: [...us, ...now[foe].on], target: +set.target, seed, first: 0 }); squads = [new SH.Team(0, mates[set.level], seed + 3), new SH.Team(1, set.level, seed + 7)]; ai = []; mine = 0; human = game.ctrl[0]; pressed = false; input.trio = true; begin(us[0]);
   }
-  const ALL = ['tempo', 'brick', 'sky', 'moose', 'dime', 'rain'], NOTE = { moose: 'Boards and blocks', tempo: 'Handles', sky: 'Flies', brick: 'Strength', dime: 'Passing, steals', rain: 'Shoots 2s' };
-  // The other four only load when somebody wants them.
+  const ALL = ['tempo', 'brick', 'sky', 'moose', 'dime', 'rain', 'wonder', 'ghost'], ROW = ['moose', 'tempo', 'sky', 'wonder', 'brick', 'dime', 'rain', 'ghost'], NOTE = { moose: 'Boards and blocks', tempo: 'Handles', sky: 'Flies', brick: 'Strength', dime: 'Passing, steals', rain: 'Shoots 2s', wonder: 'Spark: fast meter', ghost: 'Speed' };
+  // The other six only load when somebody wants them.
   let squad = null; const recruit = () => squad = squad || (async () => {
     const need = ALL.filter(k => !SH.models[k]); let n = 0; load.classList.remove('done'); load.firstElementChild.textContent = 'Calling the squad'; bar.style.transform = 'scaleX(0.05)';
     try { await Promise.all(need.map(k => SH.want([k]).then(() => { bar.style.transform = `scaleX(${0.05 + ++n / need.length * 0.6})`; }))); for (const k of need) { stage.recruit([k]); await wait(); } await stage.warm(); } catch (e) { squad = null; throw e; } finally { if (squad === null) load.classList.add('done'); }
   })();
   async function pick() {
     try { await recruit(); } catch (e) { console.error(e); return; }
-    const g = stage.lineup(); game = g; squads = null; ai = []; human = -1; mode = 'team'; $('#hud').hidden = $('#touch').hidden = true; stage.render(0.016, 1, 0.016); stage.render(0.016, 1, 0.016); await wait(); load.classList.add('done'); show('team'); const b = $(set.team === 'eastside' ? '#pickB' : '#pickA'); b.focus({ preventScroll: true });
+    const now = Object.values(draw()).flatMap(t => t.on), g = stage.lineup(ROW.filter(k => now.includes(k))); game = g; squads = null; ai = []; human = -1; mode = 'team'; $('#hud').hidden = $('#touch').hidden = true; stage.render(0.016, 1, 0.016); stage.render(0.016, 1, 0.016); await wait(); load.classList.add('done'); show('team'); const b = $(set.team === 'eastside' ? '#pickB' : '#pickA'); b.focus({ preventScroll: true });
     $('#team .who').replaceChildren(...g.p.map(p => { const d = document.createElement('div'), n = document.createElement('small'); d.textContent = p.stats.name; n.textContent = NOTE[p.id]; d.append(n); return d; })); place();
   }
   function place() { if (mode !== 'team') return; [...$('#team .who').children].forEach((d, i) => { const p = game.p[i], [x, y] = stage.spot(p.x, -0.02, p.z); d.style.left = x + 'px'; d.style.top = y + 6 + 'px'; }); }

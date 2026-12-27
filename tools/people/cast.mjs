@@ -7,8 +7,12 @@ export const players = {
   sky: { from: 'Adults/Male_Adult_04', ...kid, W: 0.98, S: 1.12, shorts: { cut: 0.5, wide: 1.24 }, curls: true },
   dime: { from: 'Adults/Male_Adult_17', ...kid, W: 0.97, S: 1.1, shorts: { cut: 0.5, wide: 1.32 } },
   rain: { from: LEGS, head: 'Adults/Male_Adult_12', ...kid, W: 1, S: 1.14, arm: 1.16, fore: 1.12, longer: { to: 0.51, wide: 1.22 } },
+  // bare: the hat comes off. puff: how much hair stands up from the skull. hairOf: whose loose hair goes on top.
+  ghost: { from: 'Adults/Male_Adult_12', head: 'Professions/Police_Male_05', bare: true, puff: 0.014, hairOf: 'Adults/Male_Adult_10', locs: true, sink: 0.03, ...kid, W: 0.96, S: 1.1, shorts: { cut: 0.5, wide: 1.28 } },
   brick: { from: 'Adults/Male_Adult_16', ...big, W: 1.1, S: 1.22, arm: 1.32, deep: 1.22, up: 1.08 },
   moose: { from: 'Professions/Delivery_Male_01', ...big, hands: 1, W: 1.12, S: 1.24, sneakers: true },
+  // slim: whose bare legs her tight trousers follow. chest and belly: how wide and deep the ribcage and the waist are. bust, cheeks: a little fuller there. fringe: swept to one side.
+  wonder: { from: 'Professions/Sports_Female_02', head: 'Adults/Female_Adult_04', slim: 'Professions/Sports_Female_01', up: 1.12, waist: 1.17, deep: 1.38, chest: 1.17, belly: 1.09, arm: 1.4, fore: 1.27, hand: 1.07, thigh: 1.4, calf: 1.3, foot: 1.1, W: 1.02, S: 1.03, hands: 0.9, tall: 0.96, neck: 0, bust: 0.016, cheeks: 0.09, sneakers: true, fringe: true },
 };
 const man = { up: 1.04, waist: 1.02, deep: 1.06, arm: 1.04, fore: 1.04, hand: 1.04, thigh: 1.05, calf: 1.05, foot: 1.05, W: 0.95, S: 1.04 }, woman = { up: 1.04, waist: 1, deep: 1.04, arm: 1.02, fore: 1.02, hand: 1, thigh: 1.03, calf: 1.03, foot: 1.03, hands: 0.86, W: 0.92, S: 0.94, tall: 0.93 };
 // Eight fans, all in one file. Phones get the ones marked lite.

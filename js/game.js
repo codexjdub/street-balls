@@ -26,6 +26,8 @@
     sky: { name: 'Sky', dunks: 'legs', speed: 1.02, handles: 0.98, shot: 0.95, dunk: 1.2, block: 1.02, steal: 0.98, strength: 0.96, size: 1.03 },
     moose: { name: 'Moose', dunks: 'hammer', speed: 0.92, handles: 0.82, shot: 0.88, dunk: 1.05, block: 1.2, steal: 0.88, strength: 1.25, board: 1.35, size: 1.06 },
     dime: { name: 'Dime', dunks: 'cradle', speed: 1.07, handles: 1.12, shot: 1.0, dunk: 0.9, block: 0.86, steal: 1.2, strength: 0.84, pass: 1.25, size: 0.95 },
+    wonder: { name: 'Wonder', dunks: 'statue', speed: 1.0, handles: 1.1, shot: 1.0, dunk: 1.0, block: 0.92, steal: 1.08, strength: 0.86, spark: 1.5 }, // spark: her tricks, steals and dunks fill the Gamebreaker that much faster
+    ghost: { name: 'Ghost', dunks: 'split', speed: 1.13, handles: 1.02, shot: 1.0, dunk: 1.08, block: 0.92, steal: 1.08, strength: 0.86 },
     rain: { name: 'Rain', dunks: 'mill', speed: 1.0, handles: 1.0, shot: 1.2, dunk: 0.95, block: 0.96, steal: 1.0, strength: 0.96 },
   };
 
@@ -329,7 +331,7 @@
       }
     }
     pickOff(d, from) {
-      const b = this.ball; d.tally.steals++; d.style += 300; this.fill(d, C.meter.steal); this.fill(from, -C.meter.lose); d.whiff = 0;
+      const b = this.ball; d.tally.steals++; d.style += 300; this.flair(d, C.meter.steal); this.fill(from, -C.meter.lose); d.whiff = 0;
       if (this.rnd() < C.pass.clean) { if (d.state !== 'move') d.set('move'); this.emit('steal', d.i, { pts: 300, pass: true }); this.give(d); }
       else { this.emit('steal', d.i, { pts: 300, pass: true, tip: true }); const a = atan2(b.vx, b.vz) + PI * 0.5 * (this.rnd() < 0.5 ? 1 : -1); Object.assign(b, { mode: 'loose', owner: -1, to: -1, vx: sin(a) * 2.6, vy: 2.4, vz: cos(a) * 2.6, loose: 0 }); if (from.gb) this.dropGamebreaker(from); }
     }
@@ -365,7 +367,7 @@
       const near = away < 3.2 ? 1 : 0.4, base = { dome: 450, spin: 250, behind: 220, cross: 150, legs: 120, stepback: 180 }[kind];
       const pts = Math.round(base * (fresh ? 1.5 : 0.7) * near * min(p.combo, 5) / 10) * 10;
       p.style += pts;
-      this.fill(p, C.meter.trick * (fresh ? C.meter.fresh : 0.6) * near * (kind === 'dome' ? 1.8 : 1));
+      this.flair(p, C.meter.trick * (fresh ? C.meter.fresh : 0.6) * near * (kind === 'dome' ? 1.8 : 1));
       this.emit('trick', p.i, { kind, pts, combo: p.combo });
     }
     do_trick(p, inp, dt) {
@@ -384,7 +386,7 @@
     doubleUp(p, a) {
       p.buffer.trick = 0; p.turbo = max(0, p.turbo - C.trick.cost); const fx = -p.x, fz = -p.z, h = hypot(fx, fz) || 1, s = (a.vx * fx + a.vz * fz) / h; // keep what goes towards the hoop, turn the rest round
       Object.assign(a, { kind: 'double', twice: true, wrap: a.kind === 'behind', wx: a.vx, wz: a.vz, vx: 2 * s * fx / h - a.vx, vz: 2 * s * fz / h - a.vz, dir: -a.dir, time: C.double.time });
-      const near = hypot(this.other(p).x - p.x, this.other(p).z - p.z) < 3.2 ? 1 : 0.4, pts = Math.round(200 * near * min(p.combo, 5) / 10) * 10; p.recent[0] = 'double'; p.style += pts; this.fill(p, C.meter.trick * near); this.emit('trick', p.i, { kind: 'double', pts, combo: p.combo });
+      const near = hypot(this.other(p).x - p.x, this.other(p).z - p.z) < 3.2 ? 1 : 0.4, pts = Math.round(200 * near * min(p.combo, 5) / 10) * 10; p.recent[0] = 'double'; p.style += pts; this.flair(p, C.meter.trick * near); this.emit('trick', p.i, { kind: 'double', pts, combo: p.combo });
     }
     checkAnkles(p, foe, a) {
       const A = C.ankles, d = hypot(p.x - foe.x, p.z - foe.z);
@@ -398,7 +400,7 @@
         const hard = caught || p.combo >= 4 || this.rnd() < 0.25;
         foe.set(hard ? 'fall' : 'stumble', { time: hard ? A.fall : A.stumble, why: 'ankles' });
         foe.vx = -a.vx * 0.45; foe.vz = -a.vz * 0.45;
-        p.style += hard ? 1000 : 600; p.tally.ankles++; this.fill(p, C.meter.ankles);
+        p.style += hard ? 1000 : 600; p.tally.ankles++; this.flair(p, C.meter.ankles);
         this.emit('ankles', p.i, { hard, pts: hard ? 1000 : 600 });
       }
     }
@@ -420,7 +422,7 @@
           if (foe.speed < 0.6) c += S.idle; if (foe.sprint) c += S.turbo;
           if (foe.state === 'trick' && foe.act.kind === 'dome') c += 0.35;
           if (this.rnd() < c) {
-            p.tally.steals++; p.style += 300; this.fill(p, C.meter.steal); this.emit('steal', p.i, { pts: 300 });
+            p.tally.steals++; p.style += 300; this.flair(p, C.meter.steal); this.emit('steal', p.i, { pts: 300 });
             this.fill(foe, -C.meter.lose); foe.whiff = 0;
             if (this.rnd() < 0.65) { p.set('move'); this.give(p); foe.set('stumble', { time: 0.45, why: 'steal' }); }
             else { const a = p.face + PI + (this.rnd() - 0.5) * 2; this.knock(sin(a) * 3.2, 2.2, cos(a) * 3.2, p); foe.cool = 0.3; }
@@ -569,7 +571,7 @@
         if (foe.state === 'block' && !a.hit && hypot(foe.x - p.x, foe.z - p.z) < 1.1 && this.rnd() < D.poster) this.posterize(p, foe);
         const pts = 500 + a.level * 750 + (a.hit ? 1000 : 0) + (p.gb ? 1500 : 0) + (a.oop ? C.oop.pts + (a.sweet ? 250 : 0) : a.putback ? C.putback.pts : 0), level = a.level, hit = !!a.hit;
         Object.assign(this.ball, { x: 0, y: C.rim.y - 0.06, z: 0, vx: 0, vy: -5.5, vz: 0.3, mode: 'flight', owner: -1, last: p.i, shot: null });
-        p.tally.dunks++; if (a.oop) p.tally.oops++; if (a.putback) p.tally.putbacks++; p.set('hang', { level, sig: level === 1 ? a.sig : undefined, two: a.two }); if (level === 1 && a.sig === 'reverse') p.face = wrap(p.face + PI * (a.flip ? 1 : -1)); this.fill(p, C.meter.dunk + level * C.meter.dunkLevel + (hit ? C.meter.poster : 0) + (off ? C.meter.oop : 0));
+        p.tally.dunks++; if (a.oop) p.tally.oops++; if (a.putback) p.tally.putbacks++; p.set('hang', { level, sig: level === 1 ? a.sig : undefined, two: a.two }); if (level === 1 && a.sig === 'reverse') p.face = wrap(p.face + PI * (a.flip ? 1 : -1)); this.flair(p, C.meter.dunk + level * C.meter.dunkLevel + (hit ? C.meter.poster : 0) + (off ? C.meter.oop : 0));
         this.basket(p, 1, 'dunk', { level, ...(level === 1 ? { sig: a.sig } : {}), poster: hit, pts, ...(off ? { oop: !!a.oop, putback: !!a.putback, sweet: !!a.sweet } : {}) });
       }
     }
@@ -598,6 +600,8 @@
       this.emit('score', p.i, Object.assign({ value: worth, kind, gb, win: this.winner >= 0 }, o));
     }
     // Who holds a side's meter does not matter: it is shared.
+    // Tricks, steals and dunks go through here: some players get more out of them.
+    flair(p, v) { const more = p.stats.spark || 1, was = p.meter; this.fill(p, v * more); if (more > 1 && p.meter > was) this.emit('spark', p.i); }
     fill(p, v) { const was = p.meter; p.meter = clamp(p.meter + (p.gb && v > 0 ? 0 : v), 0, 1); if (was < 1 && p.meter >= 1) this.emit('meterFull', p.i); }
     startGamebreaker(p) {
       if (p.meter < 1 || p.gb) return;

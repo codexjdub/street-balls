@@ -16,7 +16,7 @@ html, body { height: 100%; overflow: hidden; background: #1b1720; color: var(--p
 #fx { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, #1a0f0a70 115%); }
 #fx::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s; background: radial-gradient(ellipse at center, transparent 40%, #ff8a1e99 118%); mix-blend-mode: screen; }
 #fx.gb::after { opacity: 1; }
-.outlined, .plate span, .label, .calls div, .tip, .big div { -webkit-text-stroke: 0.16em var(--ink); paint-order: stroke fill; }
+.outlined, .plate span, .label, .meter i, .calls div, .tip, .big div { -webkit-text-stroke: 0.16em var(--ink); paint-order: stroke fill; }
 
 /* ---------------------------------------------------------------- in play */
 #hud { position: fixed; inset: 0; pointer-events: none; font-family: var(--hand); }
@@ -34,6 +34,11 @@ html, body { height: 100%; overflow: hidden; background: #1b1720; color: var(--p
 .meter { position: absolute; left: var(--l); bottom: max(3.4vh, env(safe-area-inset-bottom)); width: calc(var(--u) * 48); }
 .meter .label { display: block; font-size: calc(var(--u) * 4.8); line-height: 1; margin: 0 0 calc(var(--u) * 0.3) calc(var(--u) * 0.6); }
 .meter canvas { display: block; width: calc(var(--u) * 48); height: calc(var(--u) * 8); margin-left: calc(var(--u) * -0.6); }
+.meter i { position: absolute; left: calc(100% - var(--u) * 1.4); bottom: calc(var(--u) * 1.6); font-style: normal; font-size: calc(var(--u) * 5); line-height: 1; color: var(--gold); opacity: 0; transform-origin: 0 100%; }
+.meter.spark i { animation: spark 0.9s ease-out; }
+.meter.spark canvas { animation: flare 0.6s ease-out; }
+@keyframes spark { 0% { opacity: 0; transform: scale(0.4) rotate(-8deg); } 18% { opacity: 1; transform: scale(1.25) rotate(-4deg); } 32%, 70% { opacity: 1; transform: rotate(-4deg); } 100% { opacity: 0; transform: translateY(-30%) rotate(-4deg); } }
+@keyframes flare { 0% { filter: none; } 20% { filter: brightness(1.7) drop-shadow(0 0 10px #ffd23c); } 100% { filter: none; } }
 .meter.full .label { color: var(--gold); animation: throb 0.5s infinite alternate; transform-origin: left; }
 @keyframes throb { to { scale: 1.07; } }
 .turbo { width: calc(var(--u) * 40); height: calc(var(--u) * 1.1); background: #121016b0; border-radius: 1em; overflow: hidden; margin: calc(var(--u) * -1.4) 0 0 calc(var(--u) * 0.8); }
@@ -106,7 +111,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
   .screen { gap: 7px; padding-top: 8px; padding-bottom: 8px; } #logo { width: 50vh; } .screen h2 { font-size: 30px; } .row { gap: 8px 26px; } .players { gap: 0 18px; } .card { height: 70px; } .card canvas { height: 92px; }
   #overTitle { width: 48vh; } .final { font-size: 22px; } #over table { font-size: 15px; line-height: 1.2; } #over td, #over th { padding-top: 1px; padding-bottom: 1px; } .keys th, .keys td { padding-top: 3px; padding-bottom: 3px; }
 }
-@media (prefers-reduced-motion: reduce) { .meter.full .label, body.full .pad.gb { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .meter.full .label, .meter.spark canvas, body.full .pad.gb { animation: none; } }
 
 /* ---------------------------------------------------------------- three on three */
 .mate { position: absolute; left: 0; top: 0; font: 400 calc(var(--u) * 3.4)/1 var(--hand); -webkit-text-stroke: 0.2em var(--ink); paint-order: stroke fill; white-space: nowrap; display: grid; justify-items: center; opacity: 0.9; } .mate b { font-weight: 400; } .mate.to { color: var(--gold); font-size: calc(var(--u) * 4.2); opacity: 1; }

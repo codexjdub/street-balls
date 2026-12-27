@@ -2,7 +2,7 @@
 import json, os, sys, glob
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-LIB, TMP, ID, BODY, HEAD, LEGS = sys.argv[1:7]; S = 1024; F = np.float32
+LIB, TMP, ID, BODY, HEAD, LEGS, HAIR = sys.argv[1:8]; S = 1024; F = np.float32
 
 def find(who, kind): return next(iter(glob.glob(os.path.join(LIB, 'Assets/Avatars', who, 'Textures', '*_' + kind + '*.tga'))), None)
 def load(who, kind, size=S): return np.asarray(Image.open(find(who, kind)).convert('RGB').resize((size, size), Image.LANCZOS), dtype=F)
@@ -30,7 +30,7 @@ def save(a, name, full, lite):
     for kind, (size, q) in (('full', full), ('lite', lite)): Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((size, size), Image.LANCZOS).save(f'{TMP}/{ID}-{name}.{kind}.jpeg', quality=q, optimize=True, subsampling=0 if 'normal' in name else 2)
 
 uv = json.load(open(f'{TMP}/{ID}.json')); M = {k: mask(v) for k, v in uv['body'].items()}; Z = np.zeros((S, S), F); top = np.clip(M.get('top', Z) + M.get('hand', Z), 0, 1); body = load(BODY, 'body_color'); head = load(HEAD, 'head_color'); legs = load(LEGS, 'body_color') if 'legs' in uv else None; tone = cheeks(head) * 1.02
-W = {k: mask(v) for k, v in uv['legs'].items()} if 'legs' in uv else {}
+W = {k: mask(v) for k, v in uv['legs'].items()} if 'legs' in uv else {}; flat = None
 
 if ID == 'tempo': # brown-black locks bright enough to show their twists; the scalp is lit as hair
     xx, yy = np.meshgrid(np.linspace(0, 1, S), np.linspace(0, 1, S)); face = (((xx - .5) / .185) ** 2 + ((yy - .27) / .2) ** 2 < 1); area = ((yy < .36) & ~face) | ((yy > .6) & (xx > .37)) | ((yy > .6) & (xx > .125) & (yy < .85) & ~((xx < .22) & (yy > .8)))
@@ -43,6 +43,23 @@ if ID == 'sky':
     json.dump((np.asarray(img(m).resize((128, 128), Image.BOX)) > 150).astype(int).ravel().tolist(), open(f'{TMP}/{ID}-scalp.json', 'w')); head = mix(head, CURL * (.45 + 1.5 * curl(S, 1, 2))[..., None], m)
 if ID == 'dime': # the maker's name on the hoodie is covered with the same stripe from the other side of the zip
     x0, x1, y0, y1 = 531, 577, 506, 532; f = body.copy(); c = 1011.5 / 2; f[y0:y1, x0:x1] = body[y0:y1, int(2 * c - x1):int(2 * c - x1) + x1 - x0][:, ::-1]; m = Z.copy(); m[y0 + 3:y1 - 3, x0 + 3:x1 - 3] = 1; body = mix(body, f, np.asarray(img(m).filter(ImageFilter.GaussianBlur(1)), dtype=F) / 255); body = dye(body, M['pants'], (52, 54, 62), 0.7)
+if ID == 'ghost':
+    xx, yy = np.meshgrid(np.linspace(0, 1, S), np.linspace(0, 1, S)); face = ((xx - .5) / .165) ** 2 + ((yy - .31) / .19) ** 2 < 1
+    H = soft((lum(head) < 72).astype(F) * ((yy < .47) & ~face)); small = img(H).resize((256, 256), Image.BOX); json.dump(np.asarray(small.filter(ImageFilter.GaussianBlur(9))).astype(int).ravel().tolist(), open(f'{TMP}/{ID}-puff.json', 'w'))
+    json.dump((np.asarray(img(H).filter(ImageFilter.MaxFilter(3)).resize((256, 256), Image.BOX)) > 120).astype(int).ravel().tolist(), open(f'{TMP}/{ID}-scalp.json', 'w'))
+    top95 = np.percentile(lum(head)[H > .8], 95); locks = lambda a: np.array([8, 6, 5], dtype=F) + np.array([58, 49, 44], dtype=F) * np.clip(lum(a)[..., None] / top95, 0, 1.15) ** 1.1; raw = head.copy()
+    # The hat's shadow leaves the forehead, and the eyebrows get darker.
+    blur = lambda a, r: np.asarray(img(a).filter(ImageFilter.GaussianBlur(r)), dtype=F) / 255; seen = ((lum(head) > 74) & (yy > .108)).astype(F); w = blur(seen, 16) + .02; low = np.dstack([blur(head[..., i] / 255 * seen, 16) / w * 255 for i in range(3)])
+    g = Image.new('L', (S, S), 0); ImageDraw.Draw(g).polygon([(330, 262), (345, 105), (680, 105), (694, 262), (650, 256), (605, 243), (560, 236), (464, 236), (419, 243), (374, 256)], fill=255); shade = np.asarray(g.filter(ImageFilter.GaussianBlur(9)), dtype=F) / 255
+    head = np.clip(head * (1 + shade[..., None] * (np.clip(cheeks(head) * .97 / np.maximum(low, 40), .9, 1.75) - 1)), 0, 255)
+    g = Image.new('L', (S, S), 0); d = ImageDraw.Draw(g); brow = [(400, 264), (416, 251), (440, 244), (462, 246), (482, 254), (487, 263), (470, 261), (450, 258), (428, 259), (406, 268)]; d.polygon(brow, fill=255); d.polygon([(1024 - x, y) for x, y in brow], fill=255)
+    hairs = np.asarray(Image.fromarray((np.random.RandomState(5).rand(256, 512) * 255).astype(np.uint8)).resize((S, S), Image.BICUBIC), dtype=F) / 255; head = mix(head, np.array([44, 34, 30], dtype=F) * np.ones_like(head), np.clip(np.asarray(g.filter(ImageFilter.GaussianBlur(3.2)), dtype=F) / 255 * (.5 + .4 * hairs), 0, .8))
+    # A little darker and with more contrast, against the sun; the eyes and the mouth keep theirs, the whites are calmer.
+    t0 = cheeks(head); inner = ((yy > .6) & (xx < .37) & (yy > .615 + .42 * np.clip(xx - .1, 0, 1))).astype(F); eye = lambda r: soft(((xx - .265) ** 2 + (yy - .93) ** 2 < r * r).astype(F))
+    head = mix(np.clip(t0 * np.array([.84, .82, .84], dtype=F) * (np.clip(head, 1, 255) / t0) ** 1.22, 0, 255), head, inner); head = mix(head, head * .6, eye(.066)); head = mix(head, head * .55, eye(.027)); tone = cheeks(head) * 1.02; head = mix(head, locks(raw) * .5, H)
+    # Denim jacket, white T-shirt, black shorts; the hands belong to somebody darker.
+    L = lum(body); low = np.asarray(Image.fromarray(np.clip(L, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), dtype=F); body = mix(body, np.clip(tone * np.clip(L / np.maximum(low, 8), .6, 1.25)[..., None], 0, 255), soft(M['hand'] * (yy > .83)))
+    body = mix(body, np.clip(body * np.array([.95, 1.12, 1.42], dtype=F), 0, 255), soft(M['top'] * (lum(body) < 170) * (sat(body) > .08))); body = dye(body, M['pants'], (38, 38, 42), 0.7)
 if ID == 'rain':
     y = np.linspace(0, 1, S)[:, None]; m = soft(warm(body) * np.clip(1 - M['shoe'], 0, 1)); body = skin(body, m * (y < .46), tone); body = skin(body, m * (y >= .46), tone); body = blue(body, M['shoe'])
 if ID == 'moose': # smudges on the face: the larger blotches are evened out, pores and beard stay
@@ -53,10 +70,45 @@ if ID == 'moose': # smudges on the face: the larger blotches are evened out, por
     m = np.asarray(g.filter(ImageFilter.GaussianBlur(9)), dtype=F) / 255; yy, xx = np.mgrid[0:2048, 0:2048].astype(F); nose = np.clip(1 - abs(xx - 1024) / 70, 0, 1) * np.clip(1 - abs(yy - 660) / 110, 0, 1); t = np.dstack([188 + 6 * nose, 140 - 14 * nose, 116 - 8 * nose])
     for r, k, cap in ((26, 0.8, 1.5), (9, 0.62, 1.35)): low = np.asarray(Image.fromarray(big.astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), dtype=F); big = np.clip(big * (1 + (m * k * (1 - .55 * nose))[..., None] * (np.minimum(cap, t / np.maximum(40, low)) - 1)), 0, 255)
     head = np.asarray(Image.fromarray(big.astype(np.uint8)).resize((S, S), Image.LANCZOS), dtype=F); tone = cheeks(head) * 1.02
+if ID == 'wonder':
+    xx, yy = np.meshgrid(np.linspace(0, 1, S), np.linspace(0, 1, S)); side = np.abs(xx - .5); blur = lambda a, r: np.asarray(img(a).filter(ImageFilter.GaussianBlur(r)), dtype=F) / 255; near = lambda a, r: np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), dtype=F)
+    def where(tris): # where on the body each point of a picture is, and a little past the edge, so no other colour leaks in there
+        X = np.full((S, S, 3), np.nan, F)
+        for t in tris:
+            q = np.array(t, dtype=F).reshape(3, 5); p = q[:, :2] * S; x0, y0 = np.floor(p.min(0) - 2).astype(int).clip(0, S - 1); x1, y1 = np.ceil(p.max(0) + 2).astype(int).clip(0, S - 1); gx, gy = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1)); d = (p[1, 0] - p[0, 0]) * (p[2, 1] - p[0, 1]) - (p[2, 0] - p[0, 0]) * (p[1, 1] - p[0, 1])
+            if abs(d) < 1e-6: continue
+            b = ((gx - p[0, 0]) * (p[2, 1] - p[0, 1]) - (p[2, 0] - p[0, 0]) * (gy - p[0, 1])) / d; c = ((p[1, 0] - p[0, 0]) * (gy - p[0, 1]) - (gx - p[0, 0]) * (p[1, 1] - p[0, 1])) / d; e = 2.5 / max(1, np.ptp(p, 0).max()); ok = (b > -e) & (c > -e) & (b + c < 1 + e); X[gy[ok], gx[ok]] = (q[0, 2:] + b[..., None] * (q[1, 2:] - q[0, 2:]) + c[..., None] * (q[2, 2:] - q[0, 2:]))[ok]
+        for _ in range(32):
+            gap = np.isnan(X[..., 0])
+            for by in ((0, 1), (0, -1), (1, 0), (-1, 0)): Y = np.roll(X, by, (0, 1)); ok = gap & np.isnan(X[..., 0]) & (np.nan_to_num(Y[..., 1]) > 1.25); X[ok] = Y[ok]
+        return np.abs(np.nan_to_num(X[..., 0], nan=9)), np.nan_to_num(X[..., 1]), np.nan_to_num(X[..., 2]), np.isnan(X[..., 0])
+    top_ = lambda x, y, z: (y < 1.535 - .037 * np.clip((z + .03) / .06, 0, 1) + 15 * np.clip(x - .02, 0, 1) ** 2) & (x < .148 + 1.1 * np.clip(1.53 - y, 0, 1) + 5 * np.clip(1.46 - y, 0, 1)) & (x < 8) & (y > .5); RED = np.array([128, 17, 25], dtype=F) # the tank top is cut by shape: a round neck, wide straps, open armholes
+    hx, hy, hz, off = where(uv['headAt']); head = mix(head, cheeks(head) * np.ones_like(head), soft(((hy > 1.3) & (hy < 1.66) & ((sat(head) < .28) | (lum(head) < 60))).astype(F))) # no collar at the bottom of the neck
+    # Her hair: bleached on top, dark at the roots. H is where it grows; the bun has its own corner of the picture. The roots come up to the same brightness, then all of it turns red.
+    spot = ((xx - .5) / .2) ** 2 + ((yy - .34) / .215) ** 2 > 1; spot = spot & (yy < .47) | (yy > .62) & (xx > .64); H = np.clip((head[..., 1] / np.maximum(head[..., 0], 1) - .765) / .06, 0, 1) * (lum(head) > 25) * spot
+    round_ = blur(H, 12); H = np.maximum(H, np.clip((135 - lum(head)) / 40, 0, 1) * spot * (round_ > .3)); H = np.maximum(H, np.asarray(img((H > .5).astype(F)).filter(ImageFilter.MaxFilter(25)).filter(ImageFilter.MinFilter(25)), dtype=F) / 255 * (round_ > .42)); H = np.maximum(H * spot, (((xx - .5) / .33) ** 2 + ((yy - .36) / .27) ** 2 > 1) * np.clip((.40 - yy) / .07, 0, 1)) * ((yy < .405) | (yy > .6))
+    bun = Image.new('L', (S, S), 0); ImageDraw.Draw(bun).polygon([(x * S / 750, y * S / 750) for x, y in [(500, 750), (498, 640), (530, 614), (562, 592), (570, 556), (602, 520), (642, 500), (700, 487), (750, 487), (750, 750)]], fill=255); H = blur(np.where(yy > .6, np.asarray(bun, dtype=F) / 255, H), 1.6)
+    ginger = lambda L: np.clip(np.array([52, 21, 13], dtype=F) + np.array([92, 52, 33], dtype=F) * np.clip(L / 215, 0, 1.12)[..., None] ** 1.5, 0, 255); L = np.clip(lum(head), 12, 255); even = L * (175 / np.clip(blur(L / 255 * H, 10) * 255 / (blur(H, 10) * 255 + .5) * 255, 45, 230)) ** .95
+    # Her skin: a little darker and with more contrast, against the sun; the eyes and the mouth keep theirs.
+    t0 = cheeks(head); inner = ((yy > .6) & (xx < .37) & (yy > .615 + .42 * np.clip(xx - .1, 0, 1)) & ~((hy > 1.3) & (hy < 1.7))).astype(F); head = mix(head, np.clip(t0 * np.array([.80, .77, .78], dtype=F) * (np.clip(head, 1, 255) / t0) ** 1.12, 0, 255), (1 - inner) * blur((((xx - .5) / .3) ** 2 + ((yy - .5) / .36) ** 2 < 1).astype(F), 30)); head = mix(head, head * .68, soft(((xx - .265) ** 2 + (yy - .93) ** 2 < .066 ** 2).astype(F))); tone = np.median(head[620:740, 470:555].reshape(-1, 3), 0) * 1.04
+    head = mix(head, np.clip(tone * (lum(head) / np.maximum(near(lum(head), 12), 30))[..., None], 0, 255), np.clip((1.64 - hy) / .06, 0, 1) * (hy > 1.3)); head = mix(head, tone * np.ones_like(head), (off & (yy > .62) & (yy < .9) & (xx > .12) & (xx < .66)).astype(F)) # the same skin as the shoulders where they meet, and past the edge
+    head = mix(head, np.clip(lum(head)[..., None] * np.array([1.42, .86, .62], dtype=F), 0, 255), soft(((side > .03) & (side < .125) & (yy > .232) & (yy < .262)).astype(F)) * np.clip((150 - lum(head)) / 60, 0, 1)); head = mix(head, ginger(175 * np.clip(even / 175, .3, 1.3) ** .62), H) # auburn eyebrows
+    root = np.clip(blur((H > .3).astype(F), 16) * 6, 0, 1) * (1 - H) * (((yy < .25) & (side < .36)) | ((side > .3) & (yy < .5))) * (1 - np.clip((.055 - np.hypot(side - .25, (yy - .33) * .7)) / .01, 0, 1)); head = mix(head, np.array([176, 108, 74], dtype=F) * np.clip(lum(head) / 120, .82, 1.15)[..., None], root * np.clip((165 - lum(head)) / 55, 0, 1)) # the hair starts red, right from the skin
+    r = np.hypot(xx - .2625, yy - .9315); head = mix(head, np.clip(np.array([44, 88, 140], dtype=F) * np.clip(lum(head) / 95, .25, 2.2)[..., None] ** .8, 0, 255), np.clip((.0205 - r) / .002, 0, 1) * np.clip((r - .0065) / .002, 0, 1) * .92) # blue eyes
+    head = mix(head, np.asarray(Image.fromarray(head.clip(0, 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(31)), dtype=F), ((yy > .55) & (yy < .745) & ((side < .3) | (yy < .64))).astype(F)); head = head * (1 - .1 * (np.clip((.262 - yy) / .05, 0, 1) * np.clip((.24 - side) / .06, 0, 1) * (1 - H)))[..., None] # no necklace, and a soft shadow under the fringe
+    hem = lambda x, y, z: top_(x + .007, y + .008, z); head = mix(head, RED * np.where(hem(hx, hy, hz), 1., .72)[..., None], blur(top_(hx, hy, hz).astype(F), 1.2) * (hy < 1.7)) # the shirt also covers the bottom of the neck
+    # The grey shirt goes, the tank top is painted on the skin.
+    hole = np.asarray(img(((((xx - .5) / .115) ** 2 + ((yy - .425) / .135) ** 2 < 1) & (sat(body) < .16)).astype(F)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3)), dtype=F) / 255 * (side < .105) * (yy > .3); folds = lum(body); body = mix(body, np.array([205, 150, 118], dtype=F) * np.ones_like(body), hole)
+    bx, by, bz, _ = where(uv['at']); slip = (side > .065) & (side < .11) & (yy > .29) & (yy < .5); on = (top_(bx, by, bz) & (side < .2) | (lum(body) > 150) & (sat(body) < .16) & (side > .065) & (side < .1) & (yy > .3) & (yy < .5)).astype(F); on = np.maximum(on, np.asarray(img(on * slip * (side > .078)).filter(ImageFilter.MaxFilter(11)), dtype=F) / 255 * slip); shirt = blur(on, 1.2); sewn = (side < .165) & (yy > .815) & (yy < .87)
+    was = soft(((sat(body) < .16) & (lum(body) > 40) & (side < .19)).astype(F)); body = skin(body, soft(warm(body) * (lum(body) > 88)), tone); body = mix(body, tone * np.ones_like(body), np.maximum(was * (1 - shirt) * (bx < 8), sewn))
+    cloth = np.where(was > .5, folds, 165); cloth = near(np.where(cloth < 120, 150, cloth), 1); cloth = RED * (cloth / 160)[..., None] ** 1.1; body = mix(body, mix(cloth * .72, cloth, blur(np.maximum(hem(bx, by, bz), by < 1.3).astype(F), 1)), shirt)
+    grey = soft(((sat(body) < .22) & (lum(body) > 45) & (by > 1.2) & (bx < 8) & (shirt < .02)).astype(F)); body = mix(body, tone * np.clip(lum(body) / lum(tone), .85, 1.05)[..., None], grey) # what is left of the old shirt at the armpits
+    pants = np.asarray(img(M['pants']).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(2)), dtype=F) / 255; body = mix(body, np.array([31, 30, 34], dtype=F) + noise(S, 512, 7)[..., None] * 3, pants); flat = np.maximum(pants, sewn) # yoga pants: smooth black cloth, no pockets
 if legs is not None:
     legs = skin(legs, soft((legs[..., 0] > legs[..., 2] * 1.22) * W['skin']), tone); marks = np.clip((sat(legs) - .3) * 5, 0, 1)
     if ID == 'tempo': legs = dye(legs, W['shoe'] * (1 - marks), (44, 42, 46), 0.9, 190) # black with red marks
     if ID == 'dime': legs = blue(legs, W['shoe']); legs = dye(legs, W['shoe'] * (1 - marks) * (lum(legs) > 60), (70, 104, 176), 1.0, 190)
+    if ID == 'ghost': legs = blue(legs, W['shoe'])
     if ID == 'moose': legs = dye(legs, W['shoe'] * (1 - marks) * (lum(legs) > 60), (168, 126, 80), 0.9, 190); legs = dye(legs, W['shoe'] * marks, (232, 226, 214), 0.6) # tan suede
 if ID == 'fan1': body = dye(body, soft(top * (body[..., 2] > body[..., 0] * .93) * (lum(body) > 40)), (158, 98, 62)) # a rust-brown shirt
 if ID == 'fan3': body = skin(body, soft(warm(body) * top), np.median(head[590:640, 400:620].reshape(-1, 3), 0) * 1.05) # as dark as the neck she borrowed
@@ -69,11 +121,21 @@ if ID.startswith('fan'): # one picture for the whole fan
         if h: o.paste(Image.open(h).convert('RGBA').resize((n // 2, n // 2), Image.LANCZOS), (n, n // 2))
         o.save(f'{TMP}/{ID}-all_color.{kind}.webp', quality=q, method=6)
 else:
-    save(body, 'body_color', (1024, 84), (1024, 78)); save(load(BODY, 'body_normal'), 'body_normal', (1024, 80), (512, 80)); save(head, 'face_color', (1024, 84), (768, 80)); save(load(HEAD, 'head_normal'), 'face_normal', (512, 80), (256, 80))
+    save(body, 'body_color', (1024, 84), (1024, 78)); N = load(BODY, 'body_normal'); save(N if flat is None else mix(N, np.array([128, 128, 255], dtype=F) * np.ones_like(N), flat), 'body_normal', (1024, 80), (512, 80)); save(head, 'face_color', (1024, 84), (768, 80)); save(load(HEAD, 'head_normal'), 'face_normal', (512, 80), (256, 80))
     if legs is not None: save(legs, 'legs_color', (768, 84), (512, 80)); save(load(LEGS, 'body_normal'), 'legs_normal', (512, 80), (256, 80))
-    if ID == 'tempo': # loose locks above, the scalp below
-        n = 768; q = np.asarray(Image.open(find(HEAD, 'opacity_color')).convert('RGBA').resize((n, n), Image.LANCZOS), dtype=F); o = np.zeros((n * 2, n, 4), F); o[:n, :, :3] = locks(q[..., :3]); o[:n, :, 3] = q[..., 3]; o[n:, :, :3] = np.asarray(img(locks(raw) / 255).resize((n, n), Image.LANCZOS), dtype=F) * (np.asarray(img(H).filter(ImageFilter.MaxFilter(15)).resize((n, n)), dtype=F) > 30)[..., None]; o[n:, :, 3] = 255
+    if ID in ('tempo', 'ghost'): # loose hair above, the scalp below
+        n = 768; q = np.asarray(Image.open(find(HAIR, 'opacity_color')).convert('RGBA').resize((n, n), Image.LANCZOS), dtype=F); o = np.zeros((n * 2, n, 4), F); o[:n, :, :3] = locks(q[..., :3]); o[:n, :, 3] = q[..., 3]; o[n:, :, :3] = np.asarray(img(locks(raw) / 255).resize((n, n), Image.LANCZOS), dtype=F) * (np.asarray(img(H).filter(ImageFilter.MaxFilter(15)).resize((n, n)), dtype=F) > 30)[..., None]; o[n:, :, 3] = 255
         for kind, w in (('full', 768), ('lite', 512)): Image.fromarray(np.clip(o, 0, 255).astype(np.uint8), 'RGBA').resize((w, w * 2), Image.LANCZOS).save(f'{TMP}/{ID}-hair_color.{kind}.webp', quality=82, method=6, exact=True)
     if ID == 'sky': # tight curls, and one solid patch of them (at 103, 342) for the scalp
         a = np.asarray(Image.open(find(HEAD, 'opacity_color')).convert('RGBA').resize((640, 640), Image.LANCZOS).split()[3], dtype=F); k = curl(640, 3, 4); a = np.where(a > 8, np.clip(a * (.8 + .5 * k), 0, 255), 0); a[342:447, 103:208] = 255; h = Image.fromarray(np.dstack([CURL * (.45 + 1.5 * k)[..., None], a]).clip(0, 255).astype(np.uint8), 'RGBA')
         for kind in ('full', 'lite'): h.save(f'{TMP}/{ID}-hair_color.{kind}.webp', quality=82, method=6, exact=True)
+    if ID == 'wonder': # from the top: loose hair, the hair painted on the scalp, and combed strands that gather into points, for the fringe
+        json.dump((np.asarray(img(H).resize((256, 256), Image.BOX), dtype=F) > 150).astype(int).ravel().tolist(), open(f'{TMP}/{ID}-scalp.json', 'w')); pic = lambda c, a: Image.fromarray(np.dstack([c, a]).clip(0, 255).astype(np.uint8), 'RGBA')
+        q = np.asarray(Image.open(find(HEAD, 'opacity_color')).convert('RGBA'), dtype=F); loose = pic(mix(q[..., :3], ginger(185 * (np.clip(lum(q[..., :3]), 8, 255) / 185) ** .7), np.clip((sat(q[..., :3]) - .15) / .1, 0, 1)), q[..., 3])
+        scalp = pic(ginger(np.clip(175 * np.clip(even / 175, .2, 1.4) ** 1.25, 0, 235)), np.where(np.asarray(img((H > .85).astype(F)).filter(ImageFilter.MinFilter(9)), dtype=F) > 128, 255, H * 200))
+        w, h = 2048, 1024; rng = np.random.default_rng(5); L, A = Image.new('L', (w, h), 120), Image.new('L', (w, h), 0); dl, da = ImageDraw.Draw(L), ImageDraw.Draw(A); tips = np.sort(rng.uniform(-20, w + 20, 74)); ends = rng.uniform(.93, 1, 74); u = np.linspace(-1, 1, 2100); T = np.linspace(0, 1, 16)
+        for x in rng.permutation(w * (.5 + .5 * np.sign(u) * np.abs(u) ** .82)):
+            j = int(np.abs(tips - x).argmin()); end = min(.99, ends[j] - abs(x - tips[j]) / 420 + rng.uniform(-.05, .02)); to = x + (tips[j] - x) * .6 + 14 * np.sin(j * 1.7); start = rng.uniform(0, .1); light = int(np.clip(rng.normal(150, 38) + 12 * np.sin(j * 2.3), 60, 235)); P = [(x + (to - x) * t ** 2.2 + 5 * np.sin(t * 3 + j), (start + (end - start) * t) * h) for t in T]; wide = rng.uniform(5, 9)
+            for a, b, t in zip(P, P[1:], T): z = max(1, int(round(wide * (1 - t ** 4 * .62)))); dl.line([a, b], fill=int(np.clip(light * (1 + .12 * np.sin(t * 5 + j)), 0, 255)), width=z); da.line([a, b], fill=255, width=z)
+        c = Image.fromarray(ginger(np.asarray(L, dtype=F)).clip(0, 255).astype(np.uint8))
+        for kind, n in (('full', 768), ('lite', 512)): o = Image.new('RGBA', (n, n * 5 // 2)); strands = c.resize((n, n // 2), Image.LANCZOS); strands.putalpha(A.resize((n, n // 2), Image.LANCZOS)); o.paste(loose.resize((n, n), Image.LANCZOS), (0, 0)); o.paste(scalp.resize((n, n), Image.LANCZOS), (0, n)); o.paste(strands, (0, n * 2)); o.save(f'{TMP}/{ID}-hair_color.{kind}.webp', quality=84, method=6, exact=True)

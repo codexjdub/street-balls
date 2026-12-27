@@ -10,6 +10,7 @@
   // What each player likes. near and far: rim or arc; cut: how often they dart to the rim; dish: how readily they pass; shoot: how much they fancy a jumper; lob: how much they like throwing one up; flash: how often a pass is a no-look.
   const TASTE = {
     tempo: { near: 0, far: 0.5, cut: 0.8, dish: 1, shoot: 1, lob: 1.1, flash: 0.35 }, sky: { near: 0.4, far: 0.2, cut: 1.7, dish: 0.9, shoot: 0.7, lob: 0.7, flash: 0.15 }, moose: { near: 1.3, far: -1, cut: 0.7, dish: 1.1, shoot: 0.35, lob: 0.5, flash: 0.04 },
+    ghost: { near: 0.2, far: 0.1, cut: 1.5, dish: 1, shoot: 0.8, lob: 0.8, flash: 0.2 }, wonder: { near: 0.2, far: 0.3, cut: 1.2, dish: 1, shoot: 0.9, lob: 1, flash: 0.35 },
     brick: { near: 1.1, far: -0.6, cut: 0.7, dish: 0.9, shoot: 0.6, lob: 0.6, flash: 0.05 }, dime: { near: 0, far: 0.4, cut: 0.9, dish: 1.6, shoot: 0.9, lob: 1.5, flash: 0.45 }, rain: { near: -0.7, far: 1.3, cut: 0.6, dish: 0.8, shoot: 1.7, lob: 0.7, flash: 0.1 },
   };
 

@@ -24,7 +24,7 @@ export function person(lib, from, o) {
   }
   // The trunk has no single bone to follow, so it is stretched between the hips and the shoulders.
   const hipS = J.L_Thigh, shS = J.L_UpperArm, hipG = org('thighL'), shG = org('armL');
-  const trunk = p => { const t = (p.y - hipS.y) / (shS.y - hipS.y), q = Math.max(0, Math.min(1, t)), up = p.y > shS.y, a = sst(0, 0.1, p.y - shS.y), kx = up ? lerp(shG.x / shS.x, o.up, a) : lerp(hipG.x / hipS.x * o.waist, shG.x / shS.x, sst(0.1, 0.95, q)), y = up ? shG.y + (p.y - shS.y) * o.up : hipG.y + (p.y - hipS.y) * (shG.y - hipG.y) / (shS.y - hipS.y); return V(p.x * kx, y, (p.z - lerp(hipS.z, shS.z, q)) * lerp(o.deep, o.up, up ? a : 0) + lerp(hipG.z, shG.z - 0.01, q)); };
+  const trunk = p => { const t = (p.y - hipS.y) / (shS.y - hipS.y), q = Math.max(0, Math.min(1, t)), up = p.y > shS.y, a = sst(0, 0.1, p.y - shS.y), kx = up ? lerp(shG.x / shS.x, o.up, a) : lerp(hipG.x / hipS.x * o.waist, shG.x / shS.x, sst(0.1, 0.95, q)), y = up ? shG.y + (p.y - shS.y) * o.up : hipG.y + (p.y - hipS.y) * (shG.y - hipG.y) / (shS.y - hipS.y), c = 1 + ((o.chest || 1) - 1) * sst(0.3, 0.68, t) * (1 - sst(0.86, 1.08, t)) + ((o.belly || 1) - 1) * sst(0.02, 0.3, t) * (1 - sst(0.38, 0.72, t)); return V(p.x * kx * c, y, (p.z - lerp(hipS.z, shS.z, q)) * c * lerp(o.deep, o.up, up ? a : 0) + lerp(hipG.z, shG.z - 0.01, q)); };
   const W = (b, p) => warp[b] ? p.clone().applyMatrix4(warp[b]) : trunk(p), inv = { L: F[B.foreL].clone().invert(), R: F[B.foreR].clone().invert() };
   // Which of our bones moves a point that follows bone b of theirs.
   const follow = (b, p, w, out) => { const add = (k, q) => q > 0 && out.set(B[k], (out.get(B[k]) || 0) + w * q), c = b[0], n = b.slice(2); let m;
