@@ -63,11 +63,21 @@
   }
   // For the animator: the forearm's direction, and the way the palm faces when the forearm is not turned (thumb up when the elbow is bent in front).
   function forearm(p, i, W, out) { np = 0; const a = limb(p, i, W, torso(p)), n = cross(a.po, a.u).multiplyScalar(i ? -1 : 1).normalize(); flat(n, a.fa).normalize(); out[0] = a.fa.x; out[1] = a.fa.y; out[2] = a.fa.z; out[3] = n.x; out[4] = n.y; out[5] = n.z; return out; }
+  // One leg: knee and ankle, the directions of its two bones, and the way the knee points.
+  const hips = (p, up) => { const hip = get(p, 'hip').normalize(); return { hip, hup: flat(v(0, 1, 0).add(up), hip).normalize() }; };
+  function leg(p, i, W, { pel, up }, { hip, hup } = hips(p, up)) {
+    const L = LEN, s = i ? -1 : 1, c = i ? 'R' : 'L', to = get(p, 'l' + c + 't'), j = v().copy(pel).addScaledVector(hup, -0.045).addScaledVector(hip, s * 0.1 * W), pole = get(p, 'l' + c + 'p');
+    const d = v().copy(to).sub(j); let len = d.length(); const reach = (L.thigh + L.calf) * 0.998; if (len > reach) { d.multiplyScalar(reach / len); len = reach; } if (len < 0.3) { d.multiplyScalar(0.3 / (len || 1)); len = 0.3; }
+    const u = v().copy(d).normalize(), x = len / 2, h = sqrt(max(0, L.thigh * L.thigh - x * x)), po = flat(v().copy(pole), u).normalize();
+    const mid = v().copy(j).addScaledVector(u, x).addScaledVector(po, h), end = v().copy(j).add(d); return { to, j, mid, end, po, th: v().copy(mid).sub(j).normalize(), sn: v().copy(end).sub(mid).normalize() };
+  }
+  // For the animator: the shin's direction, and the way the shin bone faces, which is where the toes go.
+  function shin(p, i, W, out) { np = 0; const a = leg(p, i, W, torso(p)), f = flat(a.po, a.sn).normalize(); out[0] = a.sn.x; out[1] = a.sn.y; out[2] = a.sn.z; out[3] = f.x; out[4] = f.y; out[5] = f.z; return out; }
 
   // rig: { W build width, S shoulder width if it is not the same }. out: array of Matrix4, one per bone.
   function solve(p, rig, out) {
     np = 0; const W = rig.W || 1, S = rig.S || W, L = LEN, body = torso(p), { pel, up, shoDir, sh, fw, at } = body, neck = v().copy(up).multiplyScalar(L.neck).add(pel);
-    const hip = get(p, 'hip').normalize(), hup = flat(v(0, 1, 0).add(up), hip).normalize(), hf = cross(hip, hup).normalize();
+    const H = hips(p, up), { hip, hup } = H, hf = cross(hip, hup).normalize();
     basis(out[B.hips], hip, hup, hf, pel);
     const ms = mixv(hip, sh, 0.5).normalize(), mu = flat(mixv(hup, up, 0.6), ms).normalize(); basis(out[B.spine], ms, mu, cross(ms, mu), at(0.25));
     basis(out[B.chest], sh, up, fw, at(0.6));
@@ -99,10 +109,7 @@
       joints['hand' + c] = (joints['hand' + c] || new T.Vector3()).copy(end).addScaledVector(hdir, 0.1 * k); joints['sh' + c] = (joints['sh' + c] || new T.Vector3()).copy(sj);
     }
     for (let i = 0; i < 2; i++) {
-      const s = i ? -1 : 1, c = i ? 'R' : 'L', to = get(p, 'l' + c + 't'), j = v().copy(pel).addScaledVector(hup, -0.045).addScaledVector(hip, s * 0.1 * W), pole = get(p, 'l' + c + 'p');
-      const d = v().copy(to).sub(j); let len = d.length(); const reach = (L.thigh + L.calf) * 0.998; if (len > reach) { d.multiplyScalar(reach / len); len = reach; } if (len < 0.3) { d.multiplyScalar(0.3 / (len || 1)); len = 0.3; }
-      const u = v().copy(d).normalize(), x = len / 2, h = sqrt(max(0, L.thigh * L.thigh - x * x)), po = flat(v().copy(pole), u).normalize();
-      const mid = v().copy(j).addScaledVector(u, x).addScaledVector(po, h), end = v().copy(j).add(d), th = v().copy(mid).sub(j).normalize(), sn = v().copy(end).sub(mid).normalize();
+      const c = i ? 'R' : 'L', { to, j, mid, end, po, th, sn } = leg(p, i, W, body, H);
       aim(out[B['thigh' + c]], j, th, po); aim(out[B['calf' + c]], mid, sn, po);
       aim(out[B['cuff' + c]], mid, mixv(th, sn, 0.42).normalize(), po);
       const fd = get(p, 'l' + c + 'd').normalize(), tip = 1 - 0.6 * max(0, min(1, (to.y - 0.25) / 0.35)), fu = flat(v().copy(sn).multiplyScalar(tip - 1).add(v(0, tip, 0)), fd).normalize(); /* soles stay level near the ground */ basis(out[B['foot' + c]], cross(fu, fd), fu, fd, end);
@@ -111,6 +118,6 @@
     return out;
   }
   const frames = () => Array.from({ length: BONES.length }, () => new T.Matrix4());
-  SH.rig = { HAND, FIELDS, OFF, SIZE, BONES, B, LEN, BIND, pose, solve, forearm, frames };
+  SH.rig = { HAND, FIELDS, OFF, SIZE, BONES, B, LEN, BIND, pose, solve, forearm, shin, frames };
   if (typeof module !== 'undefined') module.exports = SH.rig;
 })(typeof window !== 'undefined' ? window : globalThis);

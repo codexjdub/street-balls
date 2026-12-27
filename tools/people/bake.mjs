@@ -1,6 +1,6 @@
 // Turns people from the Rocketbox library into the game's players and fans: node tools/people/bake.mjs path/to/Microsoft-Rocketbox [tempo crowd ...]
 import * as T from 'three'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawn } from 'child_process'; import { fileURLToPath } from 'url';
-import { person, R, V, sst } from './person.mjs'; import { players, crowd, LEGS } from './cast.mjs'; import { copy, mid, sort, slim, thighs, chest, cheeks, sew, fringe, round } from './shape.mjs';
+import { person, R, V, sst } from './person.mjs'; import { players, crowd, LEGS } from './cast.mjs'; import { copy, mid, sort, slim, thighs, chest, cheeks, sew, fringe, round, muscle, armholes } from './shape.mjs';
 const B = R.B, here = path.dirname(fileURLToPath(import.meta.url)), models = path.join(here, '../../assets/models'), [lib, ...only] = process.argv.slice(2), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'people-')); if (!lib) { console.log('Where is the library? node tools/people/bake.mjs path/to/Microsoft-Rocketbox'); process.exit(1); }
 
 // ---------------------------------------------------------------- tailoring
@@ -29,15 +29,19 @@ function dress(id, o) {
     for (const t of cloth) for (const q of t.v) { flare(q, wide, y1); hang(q); } const inside = q => { const r = copy(q); r.p.addScaledVector(q.n, -0.007); r.n.negate(); return r; }, more = [];
     for (const t of cloth) if (t.v.every(q => q.p.y < y1 + 0.2)) { more.push({ v: [t.v[0], t.v[2], t.v[1]].map(inside), dim: 0.3 }); if (t.rim) { const [a, b] = t.rim, c = inside(a), d = inside(b); c.n.set(0, -1, 0); d.n.set(0, -1, 0); more.push({ v: [copy(a), c, copy(b)], dim: 0.8 }, { v: [copy(b), c, d], dim: 0.8 }); } }
     return [...cloth, ...more]; };
-  const body = me.tris.filter(t => t.kind === 'body'), theirs = donor && donor.tris.filter(t => t.kind === 'body');
+  let body = me.tris.filter(t => t.kind === 'body'); const theirs = donor && donor.tris.filter(t => t.kind === 'body');
+  // Bare arms: the sleeves come off at the seam, and the arms and shoulders of the one with the bare legs go in, a little sunk under the cloth.
+  const arm = t => t.part === 'hand' || t.part === 'top' && t.v.every(q => q.v < 0.58) && (Math.max(...t.v.map(q => q.u)) < 0.31 || Math.min(...t.v.map(q => q.u)) > 0.69), strap = [[0.29, 0.34], [0.303, 0.38], [0.34, 0.415], [0.42, 0.432], [0.52, 0.428], [0.57, 0.41], [0.597, 0.375], [0.606, 0.34]]; // where that shirt ends on the picture: height, distance from the side
+  const shoulder = t => { const v = 1 - (t.v[0].v + t.v[1].v + t.v[2].v) / 3, u = (t.v[0].u + t.v[1].u + t.v[2].u) / 3, x = Math.min(u, 1 - u), i = strap.findIndex(p => p[0] > v); if (t.part !== 'top' || t.v[0].p.y < 1.2 || i < 1 || x < 0.3) return false; const [a, b] = [strap[i - 1], strap[i]]; return x < a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]) + 0.004; };
+  if (o.vest) { const bare = theirs.filter(t => arm(t) || shoulder(t)), done = new Set(), off = body.filter(arm); body = body.filter(t => !arm(t)); muscle(bare, org, o.muscles); for (const t of bare) if (!arm(t)) for (const q of t.v) if (!done.has(q)) { done.add(q); q.p.addScaledVector(q.n, -0.018 * sst(0.402, 0.43, Math.min(q.u, 1 - q.u))); } add(armholes(body.filter(t => t.part === 'top'), off), 'body'); add(bare, 'legs'); }
   if (o.shorts) { const { cut, wide } = o.shorts; add(body.filter(t => !isLeg(t) && !isShoe(t)), 'body'); add(hem(cutAt(body.filter(isLeg), cut), cut, wide), 'body'); add(tuck(theirs.filter(t => isShoe(t) || isLeg(t) && depth(t) > 0.185 && t.v.some(q => q.p.y < cut + 0.22)), cut), 'legs'); }
   else if (o.sneakers) { add(body.filter(t => !isShoe(t)), 'body'); add(tuck(theirs.filter(t => isShoe(t) || isLeg(t) && t.v.some(q => q.p.y < (o.slim ? 0.13 : 0.36))), o.slim ? 0.1 : 0.26, o.slim ? 0.3 : 0.22), 'legs'); }
   else if (o.longer) { // short shorts made long, and the shirt let out to hang over them
     const cloth = [], rest = [], low = Math.min(...body.filter(t => isLeg(t) && depth(t) < 0.17).flatMap(t => t.v.map(q => q.p.y))), y0 = org('thighL').y - 0.075, k = (y0 - o.longer.to) / (y0 - low);
     for (const t of body) (t.part === 'top' && t.v.every(q => q.p.y < 0.98) || isLeg(t) && depth(t) < 0.187 && Math.max(...t.v.map(q => 1 - q.v)) < 0.2 ? cloth : rest).push({ ...t, v: t.v.map(copy) });
     for (const t of cloth) for (const q of t.v) { if (q.p.y < y0) q.p.y = y0 - (y0 - q.p.y) * k; flare(q, o.longer.wide, o.longer.to); if (q.p.y < y0) hang(q); const s = 1 - 0.1 * sst(0.9, 0.97, q.p.y); q.p.x *= s; q.p.z *= s; }
-    for (const t of rest) if (t.part === 'top') for (const q of t.v) if (q.p.y < 1.2) { const s = 1 + 0.07 * sst(1.2, 1.04, q.p.y); q.p.y -= (1.2 - q.p.y) * 0.32; q.p.x *= s; q.p.z *= s; }
-    add(tuck(rest.filter(t => !(isLeg(t) && t.v.every(q => q.p.y > o.longer.to + 0.24))), o.longer.to), 'body'); add(cloth, 'body');
+    for (const t of rest) if (t.part === 'top' && !arm(t)) for (const q of t.v) if (q.p.y < 1.2) { const s = 1 + 0.07 * sst(1.2, 1.04, q.p.y); q.p.y -= (1.2 - q.p.y) * 0.32; q.p.x *= s; q.p.z *= s; }
+    const legs = rest.filter(t => isLeg(t) || isShoe(t)); add(tuck(legs.filter(t => !(isLeg(t) && t.v.every(q => q.p.y > o.longer.to + 0.24))), o.longer.to), 'body'); add(rest.filter(t => !legs.includes(t)), 'body'); add(cloth, 'body'); // only the legs are tucked in, never the arms
   } else add(body, 'body');
   // The head may be somebody else's. Its neck widens to fill the collar.
   const headed = o.head ? person(lib, o.head, o) : me, crown = org('head'), hair = (o.hairOf ? person(lib, o.hairOf, o) : headed).tris.filter(t => t.kind === 'hair' && (!o.hairOf || t.v.every(q => q.p.z > 0))); let heads = headed.tris.filter(t => t.kind === 'head');

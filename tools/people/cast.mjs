@@ -7,8 +7,8 @@ export const players = {
   sky: { from: 'Adults/Male_Adult_04', ...kid, W: 0.98, S: 1.12, shorts: { cut: 0.5, wide: 1.24 }, curls: true },
   dime: { from: 'Adults/Male_Adult_17', ...kid, W: 0.97, S: 1.1, shorts: { cut: 0.5, wide: 1.32 } },
   rain: { from: LEGS, head: 'Adults/Male_Adult_12', ...kid, W: 1, S: 1.14, arm: 1.16, fore: 1.12, longer: { to: 0.51, wide: 1.22 } },
-  // bare: the hat comes off. puff: how much hair stands up from the skull. hairOf: whose loose hair goes on top.
-  ghost: { from: 'Adults/Male_Adult_12', head: 'Professions/Police_Male_05', bare: true, puff: 0.014, hairOf: 'Adults/Male_Adult_10', locs: true, sink: 0.03, ...kid, W: 0.96, S: 1.1, shorts: { cut: 0.5, wide: 1.28 } },
+  // vest: the sleeves are cut off, and bare arms go in. muscles: how much the arms are sculpted. bare: the hat comes off. puff: how much hair stands up from the skull. hairOf: whose loose hair goes on top.
+  ghost: { from: 'Adults/Male_Adult_12', vest: true, muscles: 1, head: 'Professions/Police_Male_05', bare: true, puff: 0.014, hairOf: 'Adults/Male_Adult_10', locs: true, sink: 0.03, ...kid, W: 0.96, S: 1.12, arm: 1.27, fore: 1.2, shorts: { cut: 0.5, wide: 1.28 } },
   brick: { from: 'Adults/Male_Adult_16', ...big, W: 1.1, S: 1.22, arm: 1.32, deep: 1.22, up: 1.08 },
   moose: { from: 'Professions/Delivery_Male_01', ...big, hands: 1, W: 1.12, S: 1.24, sneakers: true },
   // slim: whose bare legs her tight trousers follow. chest and belly: how wide and deep the ribcage and the waist are. bust, cheeks: a little fuller there. fringe: swept to one side.

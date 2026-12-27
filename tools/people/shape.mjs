@@ -99,3 +99,21 @@ export function round(tris, keep, bend, least) {
   }
   return out;
 }
+
+// Bare arms: shoulder cap, biceps and triceps stand out from the bone, with the hollow between them, and the forearm swells below the elbow.
+export function muscle(list, org, k) {
+  const hill = (x, a, w) => Math.exp(-(((x - a) / w) ** 2)), seen = new Set();
+  for (const t of list) for (const q of t.v) { if (seen.has(q)) continue; seen.add(q); const c = q.p.x > 0 ? 'L' : 'R', sh = org('arm' + c), el = org('fore' + c), wr = org('hand' + c), up = q.p.distanceTo(sh) + 0.02 < q.p.distanceTo(wr) || q.p.y > el.y;
+    const a = up ? sh : el, b = up ? el : wr, d = b.clone().sub(a), l = d.length(); d.normalize(); const s = q.p.clone().sub(a).dot(d), x = s / l, r = q.p.clone().sub(a).addScaledVector(d, -s), n = r.length(); if (n < 1e-4 || x < -0.35 || x > 1.05) continue; const f = r.clone().divideScalar(n), front = f.z, out = f.x * (c === 'L' ? 1 : -1);
+    const g = up ? 0.2 * hill(x, 0.12, 0.17) * Math.max(0, 0.35 + 0.65 * out) + 0.24 * hill(x, 0.6, 0.2) * Math.max(0, front) + 0.2 * hill(x, 0.47, 0.22) * Math.max(0, -front) - 0.07 * hill(x, 0.36, 0.07) * Math.max(0, 0.3 + 0.7 * out) - 0.05 * hill(x, 0.97, 0.1) : 0.16 * hill(x, 0.22, 0.2) * (0.6 + 0.4 * Math.max(0, out)) - 0.05 * hill(x, 0.85, 0.15);
+    q.p.addScaledVector(f, n * g * k); }
+}
+// The seam where a sleeve was: a folded edge, and cloth on the inside.
+export function armholes(body, sleeves) {
+  const key = q => q.p.toArray().map(v => v.toFixed(4)).join(), edge = (a, b) => [key(a), key(b)].sort().join('|'), cut = new Set(sleeves.flatMap(t => [0, 1, 2].map(i => edge(t.v[i], t.v[(i + 1) % 3])))), rim = [], more = [];
+  for (const t of body) for (let i = 0; i < 3; i++) if (cut.has(edge(t.v[i], t.v[(i + 1) % 3]))) rim.push([t.v[i], t.v[(i + 1) % 3]]);
+  const inside = q => { const r = copy(q); r.p.addScaledVector(q.n, -0.008); r.n.negate(); return r; }, near = q => rim.some(([a]) => a.p.distanceTo(q.p) < 0.09);
+  for (const t of body) if (t.v.some(near)) more.push({ ...t, v: [t.v[0], t.v[2], t.v[1]].map(inside), dim: 0.35 });
+  for (const [a, b] of rim) { const c = inside(a), d = inside(b); c.n.copy(a.n); d.n.copy(b.n); more.push({ v: [copy(b), copy(a), c], dim: 0.9 }, { v: [copy(b), c, d], dim: 0.9 }); }
+  return more;
+}

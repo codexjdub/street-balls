@@ -57,8 +57,7 @@ if ID == 'ghost':
     # A little darker and with more contrast, against the sun; the eyes and the mouth keep theirs, the whites are calmer.
     t0 = cheeks(head); inner = ((yy > .6) & (xx < .37) & (yy > .615 + .42 * np.clip(xx - .1, 0, 1))).astype(F); eye = lambda r: soft(((xx - .265) ** 2 + (yy - .93) ** 2 < r * r).astype(F))
     head = mix(np.clip(t0 * np.array([.84, .82, .84], dtype=F) * (np.clip(head, 1, 255) / t0) ** 1.22, 0, 255), head, inner); head = mix(head, head * .6, eye(.066)); head = mix(head, head * .55, eye(.027)); tone = cheeks(head) * 1.02; head = mix(head, locks(raw) * .5, H)
-    # Denim jacket, white T-shirt, black shorts; the hands belong to somebody darker.
-    L = lum(body); low = np.asarray(Image.fromarray(np.clip(L, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), dtype=F); body = mix(body, np.clip(tone * np.clip(L / np.maximum(low, 8), .6, 1.25)[..., None], 0, 255), soft(M['hand'] * (yy > .83)))
+    # Denim jacket without its sleeves, white T-shirt, black shorts.
     body = mix(body, np.clip(body * np.array([.95, 1.12, 1.42], dtype=F), 0, 255), soft(M['top'] * (lum(body) < 170) * (sat(body) > .08))); body = dye(body, M['pants'], (38, 38, 42), 0.7)
 if ID == 'rain':
     y = np.linspace(0, 1, S)[:, None]; m = soft(warm(body) * np.clip(1 - M['shoe'], 0, 1)); body = skin(body, m * (y < .46), tone); body = skin(body, m * (y >= .46), tone); body = blue(body, M['shoe'])
@@ -108,7 +107,10 @@ if legs is not None:
     legs = skin(legs, soft((legs[..., 0] > legs[..., 2] * 1.22) * W['skin']), tone); marks = np.clip((sat(legs) - .3) * 5, 0, 1)
     if ID == 'tempo': legs = dye(legs, W['shoe'] * (1 - marks), (44, 42, 46), 0.9, 190) # black with red marks
     if ID == 'dime': legs = blue(legs, W['shoe']); legs = dye(legs, W['shoe'] * (1 - marks) * (lum(legs) > 60), (70, 104, 176), 1.0, 190)
-    if ID == 'ghost': legs = blue(legs, W['shoe'])
+    if ID == 'ghost': # bare arms as tanned as his face, and no trace of the strap on the shoulders
+        legs = blue(legs, W['shoe']); y = np.linspace(0, 1, S)[:, None]; x = np.abs(np.linspace(0, 1, S)[None, :] - .5); tan = tone * np.array([.87, .84, .83], dtype=F)
+        legs = skin(legs, soft(warm(legs) * W['skin']), tan); legs = skin(legs, soft(warm(legs) * W['other'] * (1 - W['shoe']) * (y > .25)), tan)
+        legs = mix(legs, tan * np.ones_like(legs), soft(((x < .2) & (y > .27) & (y < .63)) * np.asarray(img(1 - warm(legs)).filter(ImageFilter.MaxFilter(11)), dtype=F) / 255))
     if ID == 'moose': legs = dye(legs, W['shoe'] * (1 - marks) * (lum(legs) > 60), (168, 126, 80), 0.9, 190); legs = dye(legs, W['shoe'] * marks, (232, 226, 214), 0.6) # tan suede
 if ID == 'fan1': body = dye(body, soft(top * (body[..., 2] > body[..., 0] * .93) * (lum(body) > 40)), (158, 98, 62)) # a rust-brown shirt
 if ID == 'fan3': body = skin(body, soft(warm(body) * top), np.median(head[590:640, 400:620].reshape(-1, 3), 0) * 1.05) # as dark as the neck she borrowed

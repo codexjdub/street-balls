@@ -29,8 +29,8 @@
     reverse: [[0, 0.06, -0.42, 0.36, 0, 0.1, 0.5, 0.9, -0.5, -0.4], [0.2, 0, -0.2, 0.42, 0, 0.2, 0.5, 1, -0.4, 0], [0.42, 0, -0.36, 0.38, 0, 0.3, 0.4, 1, -0.3, -0.2], [0.58, 0, 0.1, 0.42, 0, 0.3, 0.3, 1, -0.2, 0.2], [0.72, 0, 0.6, 0.22, 0, 0.2, -0.3, 0.9, 0.1, 0.6], [0.84, 0, 0.7, -0.1, 0, -0.1, -0.6, 0.9, 0.2, 0.6], [1, 0, 0.5, -0.4, 0, -0.5, -0.6, 0.9, 0.3, 0.4]],
     // Cradle: tucked into the forearm, across the belly, down and round the outside.
     cradle: [[0, 0.16, -0.42, 0.36, -0.6, 0.2, 0.7, 0.8, -0.5, -0.5], [0.16, 0.06, -0.22, 0.42, -0.4, 0.5, 0.1, 0.9, -0.4, -0.3], [0.32, -0.14, -0.36, 0.36, -0.3, 0.6, -0.6, 1, -0.2, 0.1], [0.46, 0.26, -0.58, 0.28, -0.3, 0.7, -0.5, 1, 0.1, -0.5], [0.58, 0.56, -0.3, -0.04, -0.7, 0.6, 0.1, 0.8, 0.1, -0.8], [0.69, 0.52, 0.2, -0.14, -0.6, 0.3, 0.7, 0.9, -0.2, -0.4], [0.8, 0.28, 0.68, 0.08, 0, 0.05, 1, 0.9, 0, 0.4], [1, 0.1, 0.5, 0.5, 0, -0.55, 0.85, 0.8, 0.3, 0.2]],
-    // Split: the ball held high in one hand all the way, the legs kicked wide apart.
-    split: [[0, 0.16, -0.42, 0.36, -0.6, 0.2, 0.7, 0.8, -0.5, -0.5], [0.2, 0.18, -0.12, 0.42, -0.7, 0.35, 0.6, 0.9, -0.5, -0.3], [0.36, 0.34, 0.36, 0.26, -0.4, 0.4, 0.8, 1, -0.2, 0], [0.54, 0.34, 0.62, -0.02, -0.1, 0.4, 0.85, 1, 0, 0.1], [0.74, 0.24, 0.7, 0.08, 0, 0.05, 1, 0.9, 0, 0.5], [1, 0.1, 0.5, 0.5, 0, -0.55, 0.85, 0.8, 0.3, 0.2]],
+    // Split: the ball reached up and out ahead on a straight arm, and held there while the legs are wide apart.
+    split: [[0, 0.16, -0.42, 0.36, -0.6, 0.2, 0.7, 0.8, -0.5, -0.5], [0.2, 0.18, -0.12, 0.42, -0.7, 0.35, 0.6, 0.9, -0.5, -0.3], [0.32, 0.17, 0.4, 0.46, -0.2, 0.25, 0.9, 1, -0.2, 0.1], [0.42, 0.12, 0.62, 0.44, 0, 0.1, 1, 1, 0, 0.2], [0.77, 0.12, 0.65, 0.4, 0, 0.1, 1, 1, 0, 0.2], [1, 0.1, 0.5, 0.5, 0, -0.55, 0.85, 0.8, 0.3, 0.2]],
     // Statue of Liberty: up at once, and held straight up like a torch all the way.
     statue: [[0, 0.16, -0.42, 0.36, -0.6, 0.2, 0.7, 0.8, -0.5, -0.5], [0.16, 0.26, 0.02, 0.42, -0.5, 0.5, 0.6, 0.9, -0.5, -0.2], [0.29, 0.27, 0.6, 0.24, -0.1, 0.6, 0.7, 1, -0.1, 0.2], [0.4, 0.21, 0.79, 0.08, 0, 0.62, 0.78, 1, 0, 0.1], [0.78, 0.19, 0.8, 0.08, 0, 0.5, 0.86, 1, 0, 0.2], [1, 0.1, 0.5, 0.5, 0, -0.55, 0.85, 0.8, 0.3, 0.2]],
     // Between the legs, measured from the hips: down in the other hand, under the raised thigh, and round the outside.
@@ -40,7 +40,7 @@
   const turnXZ = (p, o, c, s) => { const x = p[o], z = p[o + 2]; p[o] = x * c + z * s; p[o + 2] = z * c - x * s; };
 
   // How each player stands around on the team screen. An arm is [out, up, ahead] from the hips, where the elbow points, where the palm faces, where the fingers point and how far they curl. side: the leg that takes the weight.
-  const HANG = [[0.3, -0.06, 0.07], [0.6, -0.2, -1], [-1, 0, -0.25], [0, 0, 0], 0.45], POCKET = [[0.235, 0.01, 0.1], [1, 0, -0.55], [-1, -0.1, -0.3], [-0.3, -0.9, 0.25], 0.5], LOOSE = [[0.25, -0.13, 0.06], [0.25, 0, -1], [-1, 0, -0.25], [0, 0, 0], 0.45], HIP = [[0.25, 0.1, -0.02], [1, 0, -0.55], [-0.5, -0.7, -0.4], [-0.45, -0.35, 0.8], 0.35];
+  const HANG = [[0.3, -0.06, 0.07], [0.6, -0.2, -1], [-1, 0, -0.25], [0, 0, 0], 0.45], POCKET = [[0.235, 0.01, 0.1], [1, 0, -0.55], [-1, -0.1, -0.3], [-0.3, -0.9, 0.25], 0.5], LOOSE = [[0.25, -0.13, 0.06], [0.25, 0, -1], [-1, 0, -0.25], [0, 0, 0], 0.45], SIDES = [[0.27, -0.1, 0.07], [0.5, -0.1, -1], [-1, 0, -0.3], [0, 0, 0], 0.36], HIP = [[0.25, 0.1, -0.02], [1, 0, -0.55], [-0.5, -0.7, -0.4], [-0.45, -0.35, 0.8], 0.35];
   const STANCES = {
     moose: { side: 1, lean: 0.03, turn: 0.16, wide: 0.05, L: [[0.05, 0.0, 0.25], [1, -0.1, -0.35], [0, -0.2, -1], [-0.75, -0.6, 0.1], 0.5], R: [[0.07, 0.02, 0.29], [1, -0.1, -0.35], [0, -0.2, -1], [-0.75, -0.55, 0.05], 0.5] },
     tempo: { side: -1, lean: 0.05, turn: 0.22, L: HANG, R: [[0.44, 0.0, 0.1], [1, 0.2, -0.8], [-0.9, 0.2, -0.45], [-0.45, -0.4, 0.8], 0.5] }, // the ball rests on his hip
@@ -49,7 +49,7 @@
     ghost: { side: -1, lean: 0.05, turn: 0.14, L: POCKET, R: HANG },
     wonder: { side: -1, lean: 0.05, turn: 0.16, L: LOOSE, R: LOOSE },
     dime: { side: 1, lean: 0.055, turn: -0.2, L: POCKET, R: POCKET },
-    rain: { side: -1, lean: 0.045, turn: -0.26, L: [[-0.1, 0.32, 0.25], [1, -0.7, -0.7], [-1, -0.2, 0], [0, 0, 0], 0.8], R: [[-0.13, 0.25, 0.29], [1, -0.7, -0.7], [-1, -0.2, 0], [0, 0, 0], 0.8] },
+    rain: { side: -1, lean: 0.045, turn: -0.26, L: SIDES, R: SIDES },
   };
 
   class Animator {
@@ -425,7 +425,7 @@
       this.grip(c, B, [s * f[3], f[4], f[5]], [0, 0, 0], 0.5, 0.85); set(t, `a${c}p`, s * f[6], f[7], f[8]);
       // The other hand helps with the gather, then swings out and back for balance.
       if (sig === 'hammer' && k > 0.24) { const u = smooth(0.24, 0.42, k), d = smooth(0.7, 0.95, k); this.arm(off, [lerp(0.2, 0.3, u) + 0.06 * d, lerp(0.05, 0.44, u) - 0.5 * d, lerp(0.42, 0.48, u) - 0.3 * d], [0.8, -0.4, -0.3], [-0.5, -0.7, 0.3], [0, 0.35, 0.8], 0.2); return; }
-      if (sig === 'split' && k > 0.3) { const u = smooth(0.3, 0.46, k) * (1 - slam); this.arm(off, [lerp(0.36, 0.6, u) + side, lerp(0.06, 0.24, u), lerp(0.26, 0.1, u)], [0.3, -0.7, -0.6], [-0.2, -0.95, 0.1], [0.9, 0.1, 0.2], 0.2); return; }
+      if (sig === 'split' && k > 0.22) { const u = smooth(0.22, 0.54, k), d = smooth(0.8, 1, k), w = sin(PI * u); this.arm(off, [0.35 + 0.12 * w + side, lerp(0.06, 0.22, u) - 0.14 * w, lerp(0.3, -0.55, u) + 0.35 * d], [0.4, -0.7 + 0.5 * w, -0.4 - 0.4 * w], [-0.3 - 0.6 * w, -0.9 * (1 - w), 0.3], [0, 0, 0], 0.2); return; } // the other arm swings down past the hip and right out behind
       if (sig === 'statue' && k > 0.2) { const u = smooth(0.2, 0.4, k), d = smooth(0.8, 1, k); this.arm(off, [lerp(0.34, 0.2, u) + side + 0.24 * d, lerp(0.02, 0.24, u) - 0.05 * d, lerp(0.36, 0.25, u) - 0.12 * d], [0.75, -0.75, -0.45], [-0.85, 0, -0.5], [-0.1, 0.75, 0.6], 0.35); return; } // the other arm holds the book
       const help = 1 - smooth(...(a.level >= 2 ? [0.38, 0.5] : [0.2, 0.34]), k); if (help > 0.5) { this.grip(off, B, [s * 0.85, 0.15, 0.4], [0, 0, 0], 0.35, 0.7); set(t, `a${off}p`, -s, -0.6, -0.4); return; }
       const r = smooth(0.3, 0.6, k); this.arm(off, [0.4 + 0.08 * r + side - 0.05 * slam, lerp(0.2, 0.34, r) - 0.3 * slam, lerp(0.34, 0.24, r) - 0.24 * slam], [0.75, -0.35, -0.75], [-0.7, -0.6, 0.2], [0, 0, 0], 0.42);
@@ -437,9 +437,15 @@
       if (sig === 'pump') { const u = smooth(0.34, 0.52, k) * (1 - smooth(0.62, 0.78, k)) * high; spine(0.48, 0.27, u); for (const q of ['L', 'R']) { const r = q === 'L' ? 1 : -1; foot(q, [r * 0.17, -0.42, 0.06 + (q === c ? 0.08 : 0)], [r * 0.35, 0.4, 1], u); foot(q, [r * 0.13, -0.86, -0.12], [0, 0, 1], smooth(0.7, 0.86, k) * high * 0.8); } }
       if (sig === 'reverse') { const u = smooth(a.from, a.from + 0.2, k) * (1 - smooth(0.62, 0.8, k)) * high; foot(c, [s * 0.15, -0.46, 0.14], [s * 0.2, 0.3, 1], u); foot(off, [-s * 0.13, -0.66, -0.2], [0, 0, 1], u); spine(0.52, 0.16, u); const d = smooth(0.68, 0.88, k) * high; spine(0.53, -0.17, d); for (const q of ['L', 'R']) { const r = q === 'L' ? 1 : -1; foot(q, [r * 0.15, -0.8, -0.26], [0, 0, 1], d * 0.85); } }
       if (sig === 'cradle') { const u = smooth(0.2, 0.36, k) * (1 - smooth(0.6, 0.76, k)) * high, w = lerp(-1, 1, smooth(0.32, 0.6, k)); spine(0.5, 0.18, u); t[O.neck] += 0.1 * s * w * u; turnXZ(t, O.sho, cos(-0.35 * s * w * u), sin(-0.35 * s * w * u)); foot(off, [-s * 0.14, -0.5, 0.22], [-s * 0.2, 0.3, 1], u); foot(c, [s * 0.15, -0.72, -0.3], [0, 0, 1], u); }
-      if (sig === 'split') { const u = smooth(0.2, 0.4, k) * (1 - smooth(0.66, 0.86, k)) * high; spine(0.5, 0.14, u); foot(off, [-s * 0.26, -0.14, 0.82], [-s * 0.1, 1, 0.2], u); foot(c, [s * 0.26, -0.32, -0.8], [s * 0.2, -0.9, 0.4], u); } // seen from the side, where the camera is: one leg out in front, one behind
+      if (sig === 'split') { const w = max(0.16, a.from + 0.04), u = smooth(w, w + 0.3, k) * (1 - smooth(0.68, 0.94, k)) * high; t[O.neck] *= 1 - u; spine(0.55, 0.05, u); turnXZ(t, O.sho, cos(0.32 * s * u), sin(0.32 * s * u)); foot(off, [-s * 0.16, -0.33, 0.885], [s * 0.1, 1, 0.3], u); foot(c, [s * 0.16, -0.47, -0.83], [s * 0.2, -0.9, 0.4], u); } // open like scissors, seen from the side, where the camera is: one straight leg out in front, one behind, the chest upright
       if (sig === 'statue') { const u = smooth(0.2, 0.4, k) * (1 - smooth(0.8, 0.95, k)) * high; spine(0.54, 0.01, u); foot(c, [s * 0.1, -0.97, -0.07], [0, 0, 1], u); foot(off, [-s * 0.09, -0.9, -0.24], [0, 0, 1], u); } // tall and straight, one foot a little behind
       if (sig === 'legs') { const u = smooth(0.18, 0.36, k) * (1 - smooth(0.54, 0.7, k)) * high; spine(0.47, 0.29, u); t[O.neck] -= 0.03 * s * u; foot(c, [s * 0.2, -0.34, 0.45], [s * 0.05, 0.85, 0.5], u); foot(off, [-s * 0.14, -0.78, -0.2], [0, 0, 1], u); }
+      if (sig !== 'legs') for (const q of ['L', 'R']) this.toes(q, sig === 'split' ? 45 : 65, smooth(a.from, a.from + 0.16, k) * smooth(0.05, 0.3, p.y)); // from the moment of the tap, ahead of the legs
+    }
+    // A foot in the air goes with its leg: the toes point the way the knee does, and hang down from the shin. most: degrees between toes and shin, 90 is a flat foot.
+    toes(q, most, u) {
+      const t = this.tgt, o = O[`l${q}d`], F = R.shin(t, q === 'L' ? 0 : 1, this.body.rig && this.body.rig.W || 1, this.fs || (this.fs = new Float32Array(6))), n = hypot(t[o], t[o + 1], t[o + 2]) || 1, d = clamp((t[o] * F[0] + t[o + 1] * F[1] + t[o + 2] * F[2]) / n, -1, 1), rad = PI / 180, w = sqrt(max(1e-4, 1 - d * d)), b = Math.acos(d), a = lerp(b, clamp(b, 40 * rad, most * rad), u), T = this.tv || (this.tv = [0, 0, 0]);
+      for (let i = 0; i < 3; i++) T[i] = lerp((t[o + i] / n - F[i] * d) / w, F[i + 3], u); const m = hypot(...T) || 1; for (let i = 0; i < 3; i++) t[o + i] = F[i] * cos(a) + T[i] / m * sin(a);
     }
     // Smooth curve through keys: [moment, ...values].
     key(K, k, out) { let i = 0; while (i < K.length - 2 && k > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], p = K[max(0, i - 1)], n = K[min(K.length - 1, i + 2)], d = b[0] - a[0], u = clamp((k - a[0]) / d, 0, 1), u2 = u * u, u3 = u2 * u; for (let j = 1; j < a.length; j++) { const m0 = i ? (b[j] - p[j]) / (b[0] - p[0]) * d : 0, m1 = n === b ? 0 : (n[j] - a[j]) / (n[0] - a[0]) * d; out[j - 1] = (2 * u3 - 3 * u2 + 1) * a[j] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[j] + (u3 - u2) * m1; } return out; }
