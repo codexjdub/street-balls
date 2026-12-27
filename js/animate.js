@@ -35,11 +35,22 @@
   };
   const turnXZ = (p, o, c, s) => { const x = p[o], z = p[o + 2]; p[o] = x * c + z * s; p[o + 2] = z * c - x * s; };
 
+  // How each player stands around on the team screen. An arm is [out, up, ahead] from the hips, where the elbow points, where the palm faces, where the fingers point and how far they curl. side: the leg that takes the weight.
+  const HANG = [[0.3, -0.06, 0.07], [0.6, -0.2, -1], [-1, 0, -0.25], [0, 0, 0], 0.45], POCKET = [[0.235, 0.01, 0.1], [1, 0, -0.55], [-1, -0.1, -0.3], [-0.3, -0.9, 0.25], 0.5], HIP = [[0.25, 0.1, -0.02], [1, 0, -0.55], [-0.5, -0.7, -0.4], [-0.45, -0.35, 0.8], 0.35];
+  const STANCES = {
+    moose: { side: 1, lean: 0.03, turn: 0.16, wide: 0.05, L: [[0.05, 0.0, 0.25], [1, -0.1, -0.35], [0, -0.2, -1], [-0.75, -0.6, 0.1], 0.5], R: [[0.07, 0.02, 0.29], [1, -0.1, -0.35], [0, -0.2, -1], [-0.75, -0.55, 0.05], 0.5] },
+    tempo: { side: -1, lean: 0.05, turn: 0.22, L: HANG, R: [[0.44, 0.0, 0.1], [1, 0.2, -0.8], [-0.9, 0.2, -0.45], [-0.45, -0.4, 0.8], 0.5] }, // the ball rests on his hip
+    sky: { side: 1, lean: 0.06, turn: -0.12, L: HANG, R: POCKET },
+    brick: { side: -1, lean: 0.03, turn: 0.1, wide: 0.05, L: HIP, R: HIP },
+    dime: { side: 1, lean: 0.055, turn: -0.2, L: POCKET, R: POCKET },
+    rain: { side: -1, lean: 0.045, turn: -0.26, L: [[-0.1, 0.32, 0.25], [1, -0.7, -0.7], [-1, -0.2, 0], [0, 0, 0], 0.8], R: [[-0.13, 0.25, 0.29], [1, -0.7, -0.7], [-1, -0.2, 0], [0, 0, 0], 0.8] },
+  };
+
   class Animator {
     constructor(body, player) {
       this.body = body; this.p = player; this.S = body.size || 1; this.sv = new T.Vector3(this.S, this.S, this.S); // some are taller than others
       this.cur = R.pose({ pel: [0, 0.96, 0] }); this.tgt = R.pose(); this.time = player.i * 3.7; this.world = new T.Matrix4(); this.inv = new T.Matrix4();
-      this.hem = new T.Vector3(); this.hemV = new T.Vector3(); this.tails = [0, 1, 2].map(i => ({ p: new T.Vector3(0, 1.4 - i * 0.13, -0.1), v: new T.Vector3() })); this.fresh = true; this.v1 = new T.Vector3(); this.v2 = new T.Vector3(); this.ball = new T.Vector3(); this.held = new T.Vector3();
+      this.fresh = true; this.v1 = new T.Vector3(); this.v2 = new T.Vector3(); this.ball = new T.Vector3(); this.held = new T.Vector3();
       this.src = new Float32Array(N); this.next = new Float32Array(N); this.off = new Float32Array(N); this.offV = new Float32Array(N); this.pre = new Float32Array(N); this.preV = new Float32Array(N); this.modes = {}; this.half = {}; this.info = {}; this.play = null; this.look = 0; this.trail = [];
       this.ft = [0, 1].map(() => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, oyaw: 0, v: [0, 0, 0, 0], wait: false })); this.yaw = 0; this.yawV = 0; this.k = 1; this.veer = 0; this.sink = this.sinkV = this.drop = 0; this.run = 0; this.curl = [0.45, 0.45]; this.spr = [0.2, 0.2]; this.q = { p: this.pre, fv: new Float32Array(6), v: [0, 0], back: [0, 0], path: new Float32Array(6), turn: [0, 0, 0], low: 1 }; this.vel = [0, 0]; this.acc = [0, 0]; this.eye = [0, 0, 1];
     }
@@ -115,7 +126,7 @@
       if (g.phase === 'scored' || g.phase === 'over') if (p.state === 'move' && still && g.scorer !== undefined) { const won = this.won(g, p), clip = won ? c.wait2 : c.sad; this.partyT = (this.partyT || 0) + this.dt; return { c: clip, mir: p.i & 1, t: (won ? 0.5 : 0.3) + (g.trio ? p.i * 0.31 : 0) + this.partyT, key: won ? 'win' : 'lose', half: 0.2 }; }
       this.partyT = 0; if (g.phase === 'check' && p.state === 'move') return { c: c.ready, mir: p.i & 1, key: 'set', t: 0.4 + p.i * 0.93 + g.phaseT, half: 0.2 };
       // Off the ball with nowhere to go: settle into a ready stance.
-      const v = hypot(p.vx, p.vz), off = g.phase === 'live' && p.state === 'move' && !has && !g.posing && !this.guarding(g, p, has) && v < (this.settled > 0.18 ? 0.5 : 0.12); this.settled = off ? (this.settled || 0) + this.dt : 0; if (this.settled > 0.18) return { c: c.ready, mir: p.i & 1, key: 'stand', t: 0.4 + abs((this.time + p.i) % 11 - 5.5), half: 0.17 }; return null;
+      const v = hypot(p.vx, p.vz), off = g.phase === 'live' && p.state === 'move' && !has && !this.guarding(g, p, has) && v < (this.settled > 0.18 ? 0.5 : 0.12); this.settled = off ? (this.settled || 0) + this.dt : 0; if (this.settled > 0.18) return { c: c.ready, mir: p.i & 1, key: 'stand', t: 0.4 + abs((this.time + p.i) % 11 - 5.5), half: 0.17 }; return null;
     }
     won(g, p) { return g.scorer !== undefined && g.p[g.scorer].team === p.team; }
     // Coming down from the rim: legs reach for the ground, and the knees take the landing.
@@ -146,7 +157,16 @@
       const y = 2 * 0.6931 / this.half[part], e = exp(-y * dt); for (let i = a; i < b; i++) { const j = v[i] + x[i] * y; x[i] = e * (x[i] + j * dt); v[i] = e * (v[i] - j * y * dt); src[i] += x[i]; }
     }
 
+    // The team screen: standing easy, breathing, a look around now and then.
+    pose(dt) {
+      const p = this.p, t = this.tgt, q = this.time += dt, A = STANCES[p.id], s = A.side, x = A.lean * s + 0.008 * sin(q * 0.7), air = 0.005 * sin(q * 1.7), big = 0.205 * ((this.body.rig.S || 1) - 1), look = 0.4 * sin(q * 0.41 + p.i * 2.1) ** 7 - atan2(p.x, 9) - A.turn - p.face; this.uses = { L: '', R: '' };
+      set(t, 'pel', x, 1.055, 0); set(t, 'hip', 1, 0.07 * s, 0); set(t, 'neck', -0.55 * x, 0.56, 0.015 + air); set(t, 'sho', 1, -0.05 * s, 0); set(t, 'hd', sin(look), 0.02 + air, cos(look)); set(t, 'hu', -0.05 * s, 1, 0);
+      for (const c of ['L', 'R']) { const [to, ...rest] = A[c], k = c === 'L' ? 1 : -1, free = k !== s; this.arm(c, [to[0] + (to[0] > 0.2 ? big : 0), to[1] + air, to[2]], ...rest); set(t, `l${c}t`, k * (0.13 + (A.wide || 0) + (free ? 0.07 : 0)), 0.105, free ? 0.1 : -0.01); set(t, `l${c}p`, k * (free ? 0.35 : 0.15), 0, 1); set(t, `l${c}d`, k * (free ? 0.45 : 0.22), 0, 1); }
+      this.body.draw(t, this.world.makeRotationY(p.face + A.turn).scale(this.sv).setPosition(p.x, 0, p.z));
+    }
+
     update(g, dt) {
+      if (g.posing) return this.pose(dt);
       const p = this.p, b = g.ball, foe = g.other(p), has = g.has(p), t = this.tgt, c = p.hand > 0 ? 'L' : 'R', off = p.hand > 0 ? 'R' : 'L', a = p.act || {}, sp = hypot(p.vx, p.vz), live = g.phase === 'live', guard = this.guarding(g, p, has), due = live && b.mode === 'pass' && b.to === p.i; this.dt = dt; this.time += dt;
       this.landed = this.landed === undefined ? 9 : this.landed; this.facing(g, p, has, sp, dt); this.carry(g, p, b, has, dt); const yaw = this.yaw + (this.whirl ? 0 : p.spin), W = this.world.makeRotationY(yaw).scale(this.sv).setPosition(p.x, p.y, p.z), cy = cos(yaw), sy = sin(yaw); this.head = yaw; this.inv.copy(W).invert();
       const lx = (p.vx * cy - p.vz * sy) / this.S, lz = (p.vx * sy + p.vz * cy) / this.S, k0 = damp(14, dt); if (dt) for (const i of [0, 1]) { const v = i ? p.vz : p.vx; this.acc[i] += (clamp((v - this.vel[i]) / dt, -30, 30) - this.acc[i]) * k0; this.vel[i] = v; }
@@ -159,10 +179,10 @@
       const P = this.play, src = this.src, I = this.info, V = this.tmp2 || (this.tmp2 = [0, 0, 0]); M.sample(P.c, P.t, P.mir, src, I); M.sample(P.c, P.t + 1 / 30, P.mir, this.next); const dv = this.dv || (this.dv = new Float32Array(N)); for (let i = 0; i < N; i++) dv[i] = (this.next[i] - src[i]) * 30;
       M.motion(P.c, P.t, P.mir, V); this.warp(src, lx, lz, V[0] * P.rate, V[1] * P.rate, sp / this.S, !S, dt);
       const w = (this.body.rig && this.body.rig.W || 1) - 1, ws = (this.body.rig && (this.body.rig.S || this.body.rig.W) || 1) - 1; if (w || ws) { for (const [q, s] of [['L', 1], ['R', -1]]) for (let i = 0; i < 3; i++) { src[O[`a${q}t`] + i] += s * 0.205 * ws * src[O.sho + i]; src[O[`l${q}t`] + i] += s * 0.1 * w * src[O.hip + i]; } }
-      t.set(src); if (!made && p.state !== 'fall' && p.state !== 'stumble') this.upright(t); let yell = false; this.uses = { L: '', R: '' }; for (const q of ['L', 'R']) this.fingers(q, guard ? 0.2 : lerp(0.42, 0.75, this.run), guard ? 0.75 : 0.25);
+      t.set(src); if (!made && p.state !== 'fall' && p.state !== 'stumble') this.upright(t); this.uses = { L: '', R: '' }; for (const q of ['L', 'R']) this.fingers(q, guard ? 0.2 : lerp(0.42, 0.75, this.run), guard ? 0.75 : 0.25);
       if (a.kind === 'double') { const D = C.double, w = p.t < 0.21 ? a.from : p.t < (D.mid + D.time) / 2 ? a.to : a.from; this.sway = (this.sway || 0) + (w - (this.sway || 0)) * damp(13, dt); t[O.neck] += 0.13 * this.sway; t[O.pel] += 0.03 * this.sway; t[O.pel + 1] -= 0.045; t[O.neck + 2] += 0.05; } else if (p.state === 'layup' && a.euro) this.sidestep(p, a, t); else this.sway = 0;
-      if (p.state === 'dunk') { this.dunk(p, a, ball, c, off); yell = p.t / a.time > 0.45; } else if (p.state === 'hang') { this.hang(p, a, c, off); yell = true; }
-      const set_ = S && S.key === 'set', off_ = live && !has && !guard && !due && !g.posing && (p.state === 'move'); this.idle = this.fresh ? (off_ ? 1 - smooth(0.2, 1.4, sp) : 0) : (this.idle || 0) + ((off_ ? 1 - smooth(0.2, 1.4, sp) : 0) - (this.idle || 0)) * damp(6, dt); const pose = set_ && !has && g.trio && p.stats.strength > 1.1 && hypot(p.x - b.x, p.z - b.z) > 3.4;
+      if (p.state === 'dunk') { this.dunk(p, a, ball, c, off); } else if (p.state === 'hang') { this.hang(p, a, c, off); }
+      const set_ = S && S.key === 'set', off_ = live && !has && !guard && !due && (p.state === 'move'); this.idle = this.fresh ? (off_ ? 1 - smooth(0.2, 1.4, sp) : 0) : (this.idle || 0) + ((off_ ? 1 - smooth(0.2, 1.4, sp) : 0) - (this.idle || 0)) * damp(6, dt); const pose = set_ && !has && g.trio && p.stats.strength > 1.1 && hypot(p.x - b.x, p.z - b.z) > 3.4;
       const duck = set_ ? pose ? 0 : has ? 0.07 : 0.05 : S && S.key === 'stand' ? 0.035 : S || !live ? 0 : 0.05 * this.idle + (guard ? 0.05 + 0.05 * this.near : has ? 0.02 + 0.06 * this.near : 0) * (1 - 0.8 * this.run) + (p.state === 'trick' ? 0.05 : 0); this.duck = this.fresh ? duck : (this.duck || 0) + (duck - (this.duck || 0)) * damp(9, dt); t[O.pel + 1] -= this.duck; t[O.neck + 2] += this.duck * 0.7; { const n = made || !live ? 0 : 1 - smooth(0.8, 1.35, hypot(foe.x - p.x, foe.z - p.z)), f = wrap(atan2(foe.x - p.x, foe.z - p.z) - yaw); this.press = this.fresh ? n : (this.press || 0) + (n - (this.press || 0)) * damp(8, dt); const m = this.press * (guard ? 1 : 0.6); t[O.pel] -= 0.1 * m * sin(f); t[O.pel + 2] -= 0.1 * m * cos(f); t[O.neck] -= 0.12 * m * sin(f); t[O.neck + 2] -= 0.12 * m * cos(f); }
       if (pose) { const b = sin(this.time * 3.6) * 0.012; t[O.pel + 1] = min(t[O.pel + 1], 0.86) + b; t[O.pel + 2] -= 0.1; set(t, 'neck', 0, 0.42 + b, 0.38); set(t, 'sho', 1, 0, 0); } if (this.modes.body === 'set' && P.id !== 'set') half = 0.16;
       if (this.from === 'jumper' && (p.state === 'shoot' || p.state === 'follow')) { if (p.state === 'shoot') this.fade = a.fade ? smooth(0.02, 0.24, p.t) : 0; else this.fade *= exp(-(p.y > 0 ? 1 : 9) * dt); this.spring(p, t, c); if (this.fade > 0.01) this.leanBack(p, t, c, this.fade); }
@@ -185,9 +205,9 @@
       else if (p.state === 'shoot' || p.state === 'layup') this.gather(p, ball, c, off);
       else if (p.state === 'follow' && this.from === 'jumper') { if (p.t < 0.03) this.sent = !!b.shot; if (this.sent) this.finish(p, c, off); } else if (p.state === 'follow' && this.from === 'layup' && a.roll) this.letGo(p, c);
       else if (p.state === 'steal') this.swipe(p, ball);
-      else if (p.state === 'frozen') { this.frozen(p, a); yell = true; }
-      if (['stumble', 'block'].includes(p.state) || (p.state === 'fall' && p.t < 1) || (p.gb && has)) yell = true; if (p.state === 'fall') for (const q of ['L', 'R']) this.fingers(q, 0.25, 0.6);
-      if ((g.phase === 'scored' || g.phase === 'over') && this.won(g, p)) { yell = true; if (S && S.key === 'win') this.party(p, g); }
+      else if (p.state === 'frozen') this.frozen(p, a);
+      if (p.state === 'fall') for (const q of ['L', 'R']) this.fingers(q, 0.25, 0.6);
+      if ((g.phase === 'scored' || g.phase === 'over') && this.won(g, p) && S && S.key === 'win') this.party(p, g);
       if ((p.state === 'move' || p.state === 'oop') && live) this.tuck(t, w + 1);
       const act = made ? p.state + (a.level === 1 ? a.sig : '') + (p.state === 'hang' && p.t >= C.dunk.hang ? 2 : '') : p.state === 'move' || p.state === 'oop' ? '' : p.state, top = (made ? 15 : 12) * dt;
       for (const q of ['L', 'R']) {
@@ -198,7 +218,7 @@
 
       // 4. Draw.
       const cur = this.cur, kf = this.fresh ? 1 : damp(18, dt); for (let i = 0; i < N; i++) cur[i] = t[i]; for (let i = N; i < R.SIZE; i++) cur[i] += (t[i] - cur[i]) * kf; this.clear(cur, w); this.wrists(cur, dt);
-      this.body.face(yell); this.cloth(dt, lx, lz, p); this.body.draw(cur, W, this.body.soft); t[O.pel + 1] = hip0;
+      this.body.draw(cur, W); t[O.pel + 1] = hip0;
       // In a shot the ball sits in the shooting hand.
       this.gripped = has && g.phase !== 'check' && ['shoot', 'layup', 'dunk'].includes(p.state);
       if (this.gripped) { const f = this.body.frames[R.B['hand' + c]], n = this.v1.setFromMatrixColumn(f, 2), d = this.v2.setFromMatrixColumn(f, 1); this.held.setFromMatrixPosition(f).addScaledVector(d, PALM).addScaledVector(n, BALL).applyMatrix4(W); if (p.state === 'dunk' && a.level === 1 && a.sig === 'legs') { const u = smooth(0.42, 0.5, p.t / a.time), o = this.body.frames[R.B['hand' + off]], q = this.v3 || (this.v3 = new T.Vector3()), from = smooth(a.from, a.from + 0.12, p.t / a.time); if (u < 1) { q.setFromMatrixPosition(o).addScaledVector(d.setFromMatrixColumn(o, 1), PALM).addScaledVector(n.setFromMatrixColumn(o, 2), BALL).applyMatrix4(W); this.held.lerp(q, (1 - u) * from); } } this.v1.set(b.x, b.y, b.z);
@@ -278,7 +298,6 @@
       const y = 1.62, x = clamp(at.x, -3, 3), z = at.z, d = hypot(x, z) || 1, a = clamp(atan2(x, z), -1.15, 1.15), up = clamp((at.y - y) / max(1, d), -0.45, 0.6), e = this.eye, k = this.fresh ? 1 : damp(9, dt), t = this.tgt, o = O.hd, n = hypot(t[o], t[o + 1], t[o + 2]) || 1; this.see = this.fresh ? amount : (this.see || 0) + (amount - (this.see || 0)) * k;
       e[0] += (sin(a) - e[0]) * k; e[1] += (up - e[1]) * k; e[2] += (cos(a) - e[2]) * k; for (let i = 0; i < 3; i++) t[o + i] = lerp(t[o + i] / n, e[i], this.see * 0.85);
       { const u = O.hu, l = t[o] ** 2 + t[o + 1] ** 2 + t[o + 2] ** 2 || 1, k2 = (t[u] * t[o] + t[u + 1] * t[o + 1] + t[u + 2] * t[o + 2]) / l; for (let i = 0; i < 3; i++) t[u + i] -= t[o + i] * k2; } // tip the head as well as turn it: the people in the recordings watched the floor
-      this.body.look.value.set(clamp(atan2(x, z) * 0.35, -0.22, 0.22), clamp(up * 0.3, -0.12, 0.12));
     }
 
     // ------------------------------------------------- hands, and hand-made poses
@@ -436,25 +455,6 @@
       else { this.arm('R', [0.24 + 0.05 * sin(q * 11), 0.62, 0.34], [0.8, -0.8, 0], [-0.3, 0, 0.9], [0.25 * sin(q * 11), 0.9, 0.1], 0.9); this.arm('L', [0.32, 0.02, 0.1], [1, 0, -0.7], [-1, 0, 0], [-0.5, -0.4, 0.3], 0.7); }
     }
     frozen(p, a) { const k = smooth(0, 0.12, p.t) * (1 - smooth(a.time - 0.2, a.time, p.t)); for (const c of ['L', 'R']) this.arm(c, [0.3, 0.52 * k + 0.1, 0.32], [0.9, -0.5, -0.2], [-0.9, 0, -0.4], [0, 0, 0], 0.35); }
-
-    // Jersey, chain and braids lag behind the body.
-    cloth(dt, lx, lz, p) {
-      const h = this.hem, v = this.hemV, soft = this.body.soft, n = max(1, Math.ceil(dt / 0.012)), d = dt / n; if (this.fresh) { h.set(0, 0, 0); v.set(0, 0, 0); }
-      const tx = clamp(-lx * 0.05, -0.32, 0.32), tz = clamp(-lz * 0.05, -0.34, 0.26), flap = 0.05 * sin(this.time * 17) * this.run;
-      for (let i = 0; i < n; i++) { v.x += ((tx - h.x) * 130 - v.x * 13) * d; v.z += ((tz + flap - h.z) * 130 - v.z * 13) * d; h.addScaledVector(v, d); }
-      soft.hem.copy(h); soft.chain.set(h.x * 1.2, 0, max(-0.05, h.z * 0.6) + 0.1 * abs(h.x));
-      if (!this.body.meshes.misc || this.body.frames.joints === undefined) return;
-      const root = this.v1.copy(this.body.frames.joints.tail || this.v1.set(0, 1.6, -0.1)).applyMatrix4(this.world), hc = this.v2; const back = [-sin(this.head), -cos(this.head)];
-      if (this.fresh) this.tails.forEach((q, i) => { q.p.set(root.x + back[0] * 0.03 * (i + 1), root.y - 0.13 * (i + 1), root.z + back[1] * 0.03 * (i + 1)); q.v.set(0, 0, 0); });
-      for (let s = 0; s < n; s++) {
-        let up = root; this.tails.forEach((q, i) => {
-          q.v.y -= 13 * d; const k = 7 * d; q.v.x += (p.vx * 0.72 - q.v.x) * k; q.v.y += (0 - q.v.y) * k * 0.6; q.v.z += (p.vz * 0.72 - q.v.z) * k; hc.copy(q.p); q.p.addScaledVector(q.v, d);
-          const out = (q.p.x - p.x) * back[0] + (q.p.z - p.z) * back[1], want = 0.13 + 0.02 * i - (this.cur[O.neck + 2] - 0.02) * (1 - i * 0.22); if (out < want) { q.p.x += back[0] * (want - out); q.p.z += back[1] * (want - out); }
-          q.p.y = min(q.p.y, up.y - 0.02 + 0.03 * i); q.p.sub(up).setLength(0.13).add(up); q.v.copy(q.p).sub(hc).divideScalar(d || 1); if (q.v.length() > 7.5) q.v.setLength(7.5); up = q.p;
-        });
-      }
-      this.tails.forEach((q, i) => soft.tail[i].copy(q.p).applyMatrix4(this.inv));
-    }
   }
   SH.Animator = Animator;
 
@@ -467,7 +467,7 @@
   // Everybody has habits: what they do between plays, after a big one, and when somebody gets embarrassed.
   const HABITS = [[['groove', 'clap', 'groove', 'hips'], ['up', 'clap'], ['head', 'point']], [['pockets', 'cross', 'pockets', 'cup'], ['cup', 'pump'], ['head', 'cup']], [['cross', 'rest', 'chin'], ['clap', 'up'], ['bend', 'head']], [['cross', 'chin', 'cross', 'hips'], ['clap', 'pump'], ['point', 'cross']], [['clap', 'pockets', 'groove'], ['up', 'wave'], ['head', 'up']], [['groove', 'pump', 'groove', 'clap'], ['up', 'pump'], ['bend', 'head']], [['hips', 'bend', 'rest'], ['cup', 'up'], ['head', 'point']], [['bend', 'hips', 'wave', 'pockets'], ['wave', 'up'], ['point', 'head']]];
   class Fan {
-    constructor(body, x, z, i) { this.body = body; this.x = x; this.z = z; this.i = i; this.cur = R.pose({ pel: [0, 1.0, 0] }); this.tgt = R.pose(); this.t = i * 1.7; this.k = i; this.mood = HABITS[i % 8][0][0]; this.next = this.t + 1 + i * 0.7 % 3; this.world = new T.Matrix4(); this.jump = 0; this.yaw = -x * 0.09; this.hype = 0; this.go = null; this.side = i & 1 ? 1 : -1; }
+    constructor(body, x, z, i) { this.body = body; this.x = x; this.z = z; this.i = i; this.cur = R.pose({ pel: [0, 1.0, 0] }); this.tgt = R.pose(); this.t = i * 1.7; this.k = i; this.mood = HABITS[i % 8][0][0]; this.next = this.t + 1 + i * 0.7 % 3; this.world = new T.Matrix4(); this.jump = 0; this.yaw = -x * 0.09; this.hype = 0; this.go = null; this.side = i & 1 ? 1 : -1; const h = body.rig.tall || 1; this.tall = new T.Vector3(h, h, h); }
     luck(n) { const v = sin(++this.k * 91.7 + this.i * 37.3) * 4375.5; return (v - Math.floor(v)) * n; }
     cheer(kind, secs) { const o = HABITS[this.i % 8][kind === 'shock' ? 2 : 1]; this.go = { at: this.t + this.luck(0.35), mood: o[Math.floor(this.luck(o.length))], secs: secs * (0.7 + this.luck(0.6)), hype: kind === 'shock' ? 0.3 : 0.6 + this.luck(0.5) }; } // some are quicker than others
     update(dt, ball) {
@@ -482,7 +482,7 @@
       set(t, 'pel', lean + step, 0.99 - 0.13 * bend - dance * 0.045 * b4 - (h ? 0.05 * (fast * 0.5 + 0.5) : 0), -0.1 * bend); set(t, 'neck', lean * -0.5 + step * 0.4, 0.56 - 0.13 * bend, 0.04 + 0.05 * h + 0.32 * bend + dance * 0.03 * b2); set(t, 'sho', 1, -lean * 0.8 + step * 0.9, dance * 0.12 * b2);
       for (const [c, s] of [['L', 1], ['R', -1]]) { const free = !h && !dance && !bend && s !== this.side ? 1 : 0; set(t, `l${c}t`, s * (0.16 + 0.05 * bend + 0.03 * free + 0.02 * dance), 0.105 + dance * 0.05 * max(0, -s * b2), 0.02 + 0.09 * free); set(t, `l${c}d`, s * (0.35 + 0.25 * free), 0, 1); }
       const look = this.chat > q ? this.x + (this.i & 1 ? 3 : -3) : ball.x, dx = look - this.x, dz = this.chat > q ? 0.9 : max(0.8, ball.z - this.z), a = clamp(Math.atan2(dx, dz) - this.yaw, -0.9, 0.9) * 0.8; set(t, 'hd', sin(a), clamp((ball.y - 1.7) / hypot(dx, dz), -0.2, 0.5) - dance * 0.12 * b4, cos(a)); t[O.curl] = t[O.curl + 1] = this.mood === 'pump' ? 1.2 : this.mood === 'cross' || this.mood === 'pockets' ? 0.8 : 0.3;
-      const k = damp(9, dt); for (let i = 0; i < R.SIZE; i++) this.cur[i] += (t[i] - this.cur[i]) * k; this.world.makeRotationY(this.yaw).setPosition(this.x, this.jump, this.z); this.body.draw(this.cur, this.world);
+      const k = damp(9, dt); for (let i = 0; i < R.SIZE; i++) this.cur[i] += (t[i] - this.cur[i]) * k; this.world.makeRotationY(this.yaw).scale(this.tall).setPosition(this.x, this.jump, this.z); this.body.draw(this.cur, this.world);
     }
   }
   SH.Fan = Fan;

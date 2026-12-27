@@ -40,12 +40,13 @@ One on one, pick Tempo (quick) or Brick (strong). Three on three, pick Blacktop 
 | `js/config.js` | Every number that tunes the feel of the game |
 | `js/game.js` | The rules. No graphics, so it also runs in Node |
 | `js/ai.js`, `js/team.js` | The computer opponent, and computer team mates and team defence |
-| `js/rig.js`, `js/characters.js` | Skeleton and drawing of the players and crowd |
+| `js/rig.js`, `js/characters.js` | Skeleton and drawing of the players and fans |
 | `js/motion.js`, `js/animate.js` | Picks the recorded movement that fits the moment and fits it to the ball, the court and the other player |
 | `js/world.js`, `js/stage.js` | The court, cameras, slow motion and effects |
 | `js/hud.js`, `js/audio.js`, `js/input.js`, `js/main.js` | Scoreboard, sound, controls, menus |
 | `js/screen.js` | Keeps the whole game in view when a phone or tablet browser zooms the page |
-| `tools/` | The sculptor that makes the characters, and the converter for the recorded movement |
+| `tools/people/` | Dresses people from the Rocketbox library and fits them to the game's skeleton |
+| `tools/motion.js`, `tools/motion-clips.js` | The converter for the recorded movement |
 | `assets/models/`, `assets/motion.js` | What the tools write. Do not edit by hand. Phones load the lighter `assets/models/lite/` |
 
 Run the tests of the rules and the movement (Node 20 or newer):
@@ -56,10 +57,16 @@ node --test
 
 The menu and the pause screen show the version. Raise it in `index.html` with every release, both where it is shown and in each `?v=` (the one for the character files too): a new number makes browsers fetch the new files instead of using saved ones. The tests check that they all match.
 
-Rebuild the characters after changing `tools/`. Takes under a minute; add a name such as `tempo` or `crowd` to do just one:
+Rebuild the players and fans after changing who they are (`tools/people/cast.mjs`) or their colours (`tools/people/paint.py`). The people themselves are not in this repository: get them from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (a large download; only the folders named in `cast.mjs` are needed). It also takes Python 3 with Pillow and NumPy, and three.js from npm:
 
 ```bash
-node tools/bake.js
+npm install --no-save three@0.159
+```
+
+Then point the tool at the library. It takes about a minute; add a name such as `tempo` or `crowd` to do just one:
+
+```bash
+node tools/people/bake.mjs path/to/Microsoft-Rocketbox
 ```
 
 Rebuild the movement after changing `tools/motion-clips.js`, which lists the recordings used. The recordings themselves are not in this repository: get them as `.bvh` files, for example from [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), and point the tool at their folder:
@@ -72,6 +79,6 @@ Handy while testing: `index.html?play&auto=legend` lets the computer play your s
 
 ## Credits
 
-Characters, court, art and sound are original and made in code. Most of the players' movement comes from recordings of real people: the data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.
+The players and fans are made from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars, copyright (c) 2020 Microsoft (MIT), with their clothes cut and coloured for this game. Court, art and sound are original and made in code. Most of the players' movement comes from recordings of real people: the data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.
 
 Graphics use [three.js](https://threejs.org) (MIT). Fonts are Sedgwick Ave Display, Bowlby One and Barlow Condensed (SIL Open Font License). Licence texts sit next to each file.

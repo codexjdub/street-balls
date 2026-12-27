@@ -1,0 +1,18 @@
+// Who plays and who watches: a person from the Rocketbox library, and the build we give them. Change a look here or a colour in paint.py, then run bake.mjs.
+// W, S: width of hips and shoulders. The rest is thickness, 1 is as the library has it.
+const kid = { up: 1.06, waist: 1.03, deep: 1.1, arm: 1.1, fore: 1.1, hand: 1.1, thigh: 1.12, calf: 1.12, foot: 1.1 }, big = { up: 1.1, waist: 1.02, deep: 1.24, arm: 1.3, fore: 1.24, hand: 1.18, thigh: 1.24, calf: 1.2, foot: 1.14 };
+export const LEGS = 'Professions/Sports_Male_04'; // bare calves, socks and sneakers, for everybody whose trousers we cut or whose boots we take off
+export const players = {
+  tempo: { from: 'Adults/Male_Adult_18', ...kid, W: 0.98, S: 1.12, shorts: { cut: 0.49, wide: 1.32 } }, // cut: how high above the ground they end
+  sky: { from: 'Adults/Male_Adult_04', ...kid, W: 0.98, S: 1.12, shorts: { cut: 0.5, wide: 1.24 }, curls: true },
+  dime: { from: 'Adults/Male_Adult_17', ...kid, W: 0.97, S: 1.1, shorts: { cut: 0.5, wide: 1.32 } },
+  rain: { from: LEGS, head: 'Adults/Male_Adult_12', ...kid, W: 1, S: 1.14, arm: 1.16, fore: 1.12, longer: { to: 0.51, wide: 1.22 } },
+  brick: { from: 'Adults/Male_Adult_16', ...big, W: 1.1, S: 1.22, arm: 1.32, deep: 1.22, up: 1.08 },
+  moose: { from: 'Professions/Delivery_Male_01', ...big, hands: 1, W: 1.12, S: 1.24, sneakers: true },
+};
+const man = { up: 1.04, waist: 1.02, deep: 1.06, arm: 1.04, fore: 1.04, hand: 1.04, thigh: 1.05, calf: 1.05, foot: 1.05, W: 0.95, S: 1.04 }, woman = { up: 1.04, waist: 1, deep: 1.04, arm: 1.02, fore: 1.02, hand: 1, thigh: 1.03, calf: 1.03, foot: 1.03, hands: 0.86, W: 0.92, S: 0.94, tall: 0.93 };
+// Eight fans, all in one file. Phones get the ones marked lite.
+export const crowd = [
+  { from: 'Adults/Female_Adult_12', ...woman, lite: true }, { from: 'Professions/Wood_Male_01', ...man, tall: 0.98, lite: true }, { from: 'Adults/Male_Adult_01', ...man }, { from: 'Adults/Female_Adult_17', head: 'Professions/Business_Female_01', neck: 0.72, ...woman, tall: 0.95, lite: true },
+  { from: 'Adults/Male_Adult_10', ...man, tall: 0.96 }, { from: 'Adults/Male_Adult_20', head: 'Professions/Military_Male_06', ...man, S: 1.1, lite: true }, { from: 'Adults/Male_Adult_05', ...man, W: 1.02, S: 1.08, deep: 1.2, tall: 0.97 }, { from: 'Adults/Female_Adult_03', ...woman, tall: 0.92, lite: true },
+];

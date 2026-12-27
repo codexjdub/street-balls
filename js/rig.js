@@ -9,13 +9,13 @@
   const FIELDS = ['pel', 'neck', 'sho', 'hip', 'hd', 'hu', 'aLt', 'aLp', 'aLn', 'aLd', 'aRt', 'aRp', 'aRn', 'aRd', 'lLt', 'lLp', 'lLd', 'lRt', 'lRp', 'lRd', 'curl', 'spr'];
   const OFF = {}; FIELDS.forEach((f, i) => OFF[f] = i * 3);
   const SIZE = FIELDS.length * 3;
-  const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'wristL', 'clavR', 'armR', 'foreR', 'handR', 'wristR', 'thighL', 'calfL', 'footL', 'cuffL', 'thighR', 'calfR', 'footR', 'cuffR', 'hem', 'tail1', 'tail2', 'tail3', 'chain'];
+  const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'wristL', 'clavR', 'armR', 'foreR', 'handR', 'wristR', 'thighL', 'calfL', 'footL', 'cuffL', 'thighR', 'calfR', 'footR', 'cuffR'];
   // Index, middle, ring and little finger: near and far halves. Then the thumb.
   for (const c of ['L', 'R']) for (const k of ['f0', 'f1', 'f2', 'f3', 'th']) BONES.push(k + 'a' + c, k + 'b' + c);
   const B = {}; BONES.forEach((b, i) => B[b] = i);
   const LEN = { neck: 0.56, arm: 0.325, fore: 0.3, thigh: 0.47, calf: 0.47, ankle: 0.105, stand: 0.98 };
 
-  // Standing, arms out and down. Models are sculpted and weighted in this pose.
+  // Standing, arms out and down. Models are fitted to the skeleton in this pose.
   const BIND = {
     pel: [0, 1.06, 0], neck: [0, 0.56, 0.02], sho: [1, 0, 0], hip: [1, 0, 0], hd: [0, 0, 1], hu: [0, 1, 0],
     aLt: [0.715, 0.13, 0.03], aLp: [0.1, -0.1, -1], aLn: [-0.5, -0.8, 0.15], aLd: [0, 0, 0],
@@ -64,8 +64,8 @@
   // For the animator: the forearm's direction, and the way the palm faces when the forearm is not turned (thumb up when the elbow is bent in front).
   function forearm(p, i, W, out) { np = 0; const a = limb(p, i, W, torso(p)), n = cross(a.po, a.u).multiplyScalar(i ? -1 : 1).normalize(); flat(n, a.fa).normalize(); out[0] = a.fa.x; out[1] = a.fa.y; out[2] = a.fa.z; out[3] = n.x; out[4] = n.y; out[5] = n.z; return out; }
 
-  // rig: { W build width, S shoulder width if it is not the same }. out: array of Matrix4, one per bone. extra: { hem, tail }
-  function solve(p, rig, out, extra) {
+  // rig: { W build width, S shoulder width if it is not the same }. out: array of Matrix4, one per bone.
+  function solve(p, rig, out) {
     np = 0; const W = rig.W || 1, S = rig.S || W, L = LEN, body = torso(p), { pel, up, shoDir, sh, fw, at } = body, neck = v().copy(up).multiplyScalar(L.neck).add(pel);
     const hip = get(p, 'hip').normalize(), hup = flat(v(0, 1, 0).add(up), hip).normalize(), hf = cross(hip, hup).normalize();
     basis(out[B.hips], hip, hup, hf, pel);
@@ -108,11 +108,6 @@
       const fd = get(p, 'l' + c + 'd').normalize(), tip = 1 - 0.6 * max(0, min(1, (to.y - 0.25) / 0.35)), fu = flat(v().copy(sn).multiplyScalar(tip - 1).add(v(0, tip, 0)), fd).normalize(); /* soles stay level near the ground */ basis(out[B['foot' + c]], cross(fu, fd), fu, fd, end);
       joints['foot' + c] = (joints['foot' + c] || new T.Vector3()).copy(end); joints['knee' + c] = (joints['knee' + c] || new T.Vector3()).copy(mid);
     }
-    // Loose cloth and hair get swung by the animator.
-    const e = extra || {}, hy = v().copy(up); if (e.hem) hy.addScaledVector(e.hem, -1); hy.normalize(); const hs = flat(v().copy(ms), hy).normalize(); basis(out[B.hem], hs, hy, cross(hs, hy), at(0.1));
-    const cy = v().copy(up); if (e.chain) cy.addScaledVector(e.chain, -1); cy.normalize(); const cs = flat(v().copy(sh), cy).normalize(); basis(out[B.chain], cs, cy, cross(cs, cy), at(0.98, 0.04));
-    const tr = v().copy(hc).addScaledVector(hd, -0.1 * K).addScaledVector(hu, -0.02); joints.tail = (joints.tail || new T.Vector3()).copy(tr);
-    let q = tr; for (let i = 0; i < 3; i++) { const dn = e.tail ? v().copy(e.tail[i]).sub(q) : v(0, -1, -0.12); aim(out[B['tail' + (i + 1)]], q, dn, v().copy(hd).multiplyScalar(-1)); q = e.tail ? v().copy(e.tail[i]) : v().copy(q).addScaledVector(dn.normalize(), 0.13); }
     return out;
   }
   const frames = () => Array.from({ length: BONES.length }, () => new T.Matrix4());

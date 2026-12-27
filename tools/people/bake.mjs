@@ -1,0 +1,87 @@
+// Turns people from the Rocketbox library into the game's players and fans: node tools/people/bake.mjs path/to/Microsoft-Rocketbox [tempo crowd ...]
+import * as T from 'three'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawn } from 'child_process'; import { fileURLToPath } from 'url';
+import { person, R, V, sst } from './person.mjs'; import { players, crowd, LEGS } from './cast.mjs';
+const B = R.B, here = path.dirname(fileURLToPath(import.meta.url)), models = path.join(here, '../../assets/models'), [lib, ...only] = process.argv.slice(2), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'people-')); if (!lib) { console.log('Where is the library? node tools/people/bake.mjs path/to/Microsoft-Rocketbox'); process.exit(1); }
+
+// ---------------------------------------------------------------- tailoring
+const depth = t => 1 - Math.max(...t.v.map(q => q.v)), isLeg = t => t.part === 'leg' && depth(t) < 0.5, isShoe = t => (t.part === 'leg' || t.part === 'shoe') && !isLeg(t), LEGBONES = ['thighL', 'thighR', 'calfL', 'calfR', 'footL', 'footR'].map(k => B[k]);
+const copy = q => ({ ...q, p: q.p.clone(), n: q.n.clone(), w: new Map(q.w) }), mid = (a, b, k) => { const w = new Map(); for (const [m, q] of [[a.w, 1 - k], [b.w, k]]) for (const [i, x] of m) w.set(i, (w.get(i) || 0) + x * q); return { p: a.p.clone().lerp(b.p, k), n: a.n.clone().lerp(b.n, k).normalize(), u: a.u + (b.u - a.u) * k, v: a.v + (b.v - a.v) * k, w }; };
+function cutAt(list, y1) { // keeps what is above y1; every cut edge is remembered as t.rim
+  const out = []; for (const t of list) {
+    const up = t.v.map(q => q.p.y >= y1), n = up.filter(Boolean).length; if (n === 3) out.push({ ...t, v: t.v.map(copy) }); if (n === 3 || !n) continue;
+    const i = n === 1 ? up.indexOf(true) : up.indexOf(false), [a, b, c] = [0, 1, 2].map(j => t.v[(i + j) % 3]), ab = mid(a, b, (a.p.y - y1) / (a.p.y - b.p.y)), ac = mid(a, c, (a.p.y - y1) / (a.p.y - c.p.y));
+    if (n === 1) out.push({ ...t, v: [copy(a), ab, ac], rim: [ab, ac] }); else out.push({ ...t, v: [ab, copy(b), copy(c)] }, { ...t, v: [copy(ab), copy(c), ac], rim: [ac, null] });
+  }
+  for (const t of out) if (t.rim && !t.rim[1]) t.rim[1] = t.v[0]; return out;
+}
+function dress(id, o) {
+  const me = person(lib, o.from, o), donor = o.shorts || o.sneakers ? person(lib, LEGS, o) : null, org = me.org, tris = [], add = (list, pic) => { for (const t of list) tris.push({ ...t, pic }); };
+  const axis = (s, y) => { const c = s > 0 ? 'L' : 'R', a = org('thigh' + c), k = org('calf' + c), f = org('foot' + c); return y > k.y ? a.lerp(k, (a.y - y) / (a.y - k.y)) : k.lerp(f, (k.y - y) / (k.y - f.y)); }, around = (q, k) => { const a = axis(q.p.x > 0 ? 1 : -1, q.p.y); q.p.x = a.x + (q.p.x - a.x) * k; q.p.z = a.z + (q.p.z - a.z) * k; };
+  const hang = q => { const s = q.p.x > 0 ? 'L' : 'R'; let sum = 0; for (const b of LEGBONES) { sum += q.w.get(b) || 0; q.w.delete(b); } const c = 0.95 * sst(0.2, 0.46, org('thigh' + s).y - q.p.y); q.w.set(B['thigh' + s], sum * (1 - c)); q.w.set(B['cuff' + s], sum * c); }; // cloth follows the thigh, then hangs halfway between it and the shin
+  const flare = (q, wide, y1) => around(q, 1 + (wide - 1) * sst(org('thighL').y - 0.06, y1, q.p.y)), tuck = (list, y1, by = 0.1) => { for (const t of list) for (const q of t.v) if (q.p.y > y1 - 0.02) around(q, 1 - by * sst(y1 - 0.02, y1 + 0.05, q.p.y)); return list; }; // legs stay clear of the cloth
+  const hem = (cloth, y1, wide) => { // the cut-off trousers get their width, a rim and an inside
+    for (const t of cloth) for (const q of t.v) { flare(q, wide, y1); hang(q); } const inside = q => { const r = copy(q); r.p.addScaledVector(q.n, -0.007); r.n.negate(); return r; }, more = [];
+    for (const t of cloth) if (t.v.every(q => q.p.y < y1 + 0.2)) { more.push({ v: [t.v[0], t.v[2], t.v[1]].map(inside), dim: 0.3 }); if (t.rim) { const [a, b] = t.rim, c = inside(a), d = inside(b); c.n.set(0, -1, 0); d.n.set(0, -1, 0); more.push({ v: [copy(a), c, copy(b)], dim: 0.8 }, { v: [copy(b), c, d], dim: 0.8 }); } }
+    return [...cloth, ...more]; };
+  const body = me.tris.filter(t => t.kind === 'body'), theirs = donor && donor.tris.filter(t => t.kind === 'body');
+  if (o.shorts) { const { cut, wide } = o.shorts; add(body.filter(t => !isLeg(t) && !isShoe(t)), 'body'); add(hem(cutAt(body.filter(isLeg), cut), cut, wide), 'body'); add(tuck(theirs.filter(t => isShoe(t) || isLeg(t) && depth(t) > 0.185 && t.v.some(q => q.p.y < cut + 0.22)), cut), 'legs'); }
+  else if (o.sneakers) { add(body.filter(t => !isShoe(t)), 'body'); add(tuck(theirs.filter(t => isShoe(t) || isLeg(t) && t.v.some(q => q.p.y < 0.36)), 0.26, 0.22), 'legs'); }
+  else if (o.longer) { // short shorts made long, and the shirt let out to hang over them
+    const cloth = [], rest = [], low = Math.min(...body.filter(t => isLeg(t) && depth(t) < 0.17).flatMap(t => t.v.map(q => q.p.y))), y0 = org('thighL').y - 0.075, k = (y0 - o.longer.to) / (y0 - low);
+    for (const t of body) (t.part === 'top' && t.v.every(q => q.p.y < 0.98) || isLeg(t) && depth(t) < 0.187 && Math.max(...t.v.map(q => 1 - q.v)) < 0.2 ? cloth : rest).push({ ...t, v: t.v.map(copy) });
+    for (const t of cloth) for (const q of t.v) { if (q.p.y < y0) q.p.y = y0 - (y0 - q.p.y) * k; flare(q, o.longer.wide, o.longer.to); if (q.p.y < y0) hang(q); const s = 1 - 0.1 * sst(0.9, 0.97, q.p.y); q.p.x *= s; q.p.z *= s; }
+    for (const t of rest) if (t.part === 'top') for (const q of t.v) if (q.p.y < 1.2) { const s = 1 + 0.07 * sst(1.2, 1.04, q.p.y); q.p.y -= (1.2 - q.p.y) * 0.32; q.p.x *= s; q.p.z *= s; }
+    add(tuck(rest.filter(t => !(isLeg(t) && t.v.every(q => q.p.y > o.longer.to + 0.24))), o.longer.to), 'body'); add(cloth, 'body');
+  } else add(body, 'body');
+  // The head may be somebody else's. Its neck widens to fill the collar.
+  const headed = o.head ? person(lib, o.head, o) : me, heads = headed.tris.filter(t => t.kind === 'head'), crown = org('head'), hair = headed.tris.filter(t => t.kind === 'hair'); if (o.head && o.neck !== 0) { const z = org('neck').z, by = o.neck || 0.42; for (const t of heads) for (const q of t.v) { const k = sst(1.72, 1.63, q.p.y); q.p.x *= 1 + by * k; q.p.z = z + (q.p.z - z) * (1 + by * k); q.p.y -= 0.035 * k; } }
+  // Hair is loose sheets, seen from both sides. Lit as if it were one round shape, it looks like a head of hair.
+  const scalp = new Set(); if (o.curls) { const M = JSON.parse(fs.readFileSync(path.join(tmp, id + '-scalp.json'))), dark = q => { const d = 1 - q.v; return d < 0.47 && M[Math.min(127, Math.floor(d * 128)) * 128 + Math.min(127, Math.floor(q.u * 128))]; }, fold = v => { v = ((v % 2) + 2) % 2; return v > 1 ? 2 - v : v; }; for (const t of heads) if (t.v.every(dark)) { scalp.add(t); hair.push({ ...t, v: t.v.map(v => { const q = copy(v); q.u = (108 + 95 * fold(v.u * 7)) / 640; q.v = 1 - (347 + 95 * fold((1 - v.v) * 7)) / 640; return q; }) }); } }
+  for (const t of hair) for (const q of t.v) q.n.copy(q.p).sub(crown).normalize(); add(heads.filter(t => !scalp.has(t)), 'face'); add(hair.flatMap(t => [t, { ...t, v: [t.v[0], t.v[2], t.v[1]] }]).map(t => ({ ...t, loose: true })), 'hair'); return { tris, rig: me.rig, body, theirs };
+}
+// Outlines of each piece on the surface pictures, so paint.py can change the colours piece by piece.
+function outlines(id, d, o) { const out = {}, put = (pic, k, t) => ((out[pic] = out[pic] || {})[k] = out[pic][k] || []).push(t.v.flatMap(q => [+q.u.toFixed(4), +(1 - q.v).toFixed(4)])); for (const t of d.body) put('body', isLeg(t) ? depth(t) > 0.185 && o.from === LEGS ? 'skin' : 'pants' : isShoe(t) ? 'shoe' : t.part, t); for (const t of d.theirs || []) put('legs', isLeg(t) ? 'skin' : isShoe(t) ? 'shoe' : 'other', t); fs.writeFileSync(path.join(tmp, id + '.json'), JSON.stringify(out)); }
+
+// ---------------------------------------------------------------- shading and writing
+// How much of the sky each point sees.
+function shade(P, N, all) {
+  const nt = all.length / 3, E = new Float32Array(nt * 9), C = new Float32Array(nt * 4), A = [], reach = 0.35; for (let t = 0; t < nt; t++) { const a = all.slice(t * 3, t * 3 + 3).map(k => V(P[k * 3], P[k * 3 + 1], P[k * 3 + 2])), c = a[0].clone().add(a[1]).add(a[2]).divideScalar(3); E.set([...a[0], ...a[1].clone().sub(a[0]), ...a[2].clone().sub(a[0])], t * 9); C.set([...c, Math.max(...a.map(v => v.distanceTo(c)))], t * 4); }
+  const dirs = Array.from({ length: 40 }, (_, i) => { const y = 1 - (i + 0.5) / 20, r = Math.sqrt(1 - y * y), f = i * 2.39996; return [Math.cos(f) * r, y, Math.sin(f) * r]; });
+  for (let i = 0; i < P.length / 3; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = N[i * 3], b = N[i * 3 + 1], c = N[i * 3 + 2], ox = x + a * 0.004, oy = y + b * 0.004, oz = z + c * 0.004, near = []; for (let t = 0; t < nt; t++) { const dx = C[t * 4] - x, dy = C[t * 4 + 1] - y, dz = C[t * 4 + 2] - z, r = reach + C[t * 4 + 3]; if (dx * dx + dy * dy + dz * dz < r * r && dx * a + dy * b + dz * c > -C[t * 4 + 3]) near.push(t * 9); }
+    let see = 0, tot = 0; for (const [dx, dy, dz] of dirs) {
+      const w = dx * a + dy * b + dz * c; if (w < 0.05) continue; tot += w; let hit = 0;
+      for (const k of near) { const e1x = E[k + 3], e1y = E[k + 4], e1z = E[k + 5], e2x = E[k + 6], e2y = E[k + 7], e2z = E[k + 8], px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-12) continue; const iv = 1 / det, tx = ox - E[k], ty = oy - E[k + 1], tz = oz - E[k + 2], u = (tx * px + ty * py + tz * pz) * iv; if (u < 0 || u > 1) continue; const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, v = (dx * qx + dy * qy + dz * qz) * iv; if (v < 0 || u + v > 1) continue; const d = (e2x * qx + e2y * qy + e2z * qz) * iv; if (d > 0.002 && d < reach) { hit = 1 - d / reach * 0.5; break; } }
+      see += w * (1 - hit);
+    }
+    A.push(Math.min(1, 0.12 + 0.95 * see / (tot || 1)));
+  }
+  return A;
+}
+const enc = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64'), picture = (f, set) => { for (const e of ['jpeg', 'webp']) { const p = path.join(tmp, `${f}.${set}.${e}`); if (fs.existsSync(p)) return `data:image/${e};base64,` + fs.readFileSync(p).toString('base64'); } };
+// A fan's body, head and hair share one picture, so each fan is drawn in one go: body on the left, head top right, hair below it.
+const SHEET = { body: [0, 0, 2 / 3, 1], face: [2 / 3, 0, 1 / 3, 0.5], hair: [2 / 3, 0.5, 1 / 3, 0.5] };
+function pack(id, { tris, rig }, fan) {
+  if (fan) tris = tris.map(t => { const [x, y, w, h] = SHEET[t.pic]; return { ...t, pic: 'all', v: t.v.map(q => ({ ...q, u: x + Math.min(0.998, Math.max(0.002, q.u)) * w, v: 1 - y - Math.min(0.998, Math.max(0.002, 1 - q.v)) * h })) }; });
+  const P = [], N = [], U = [], J = [], X = [], D = [], map = new Map(), G = {}, solid = [];
+  for (const t of tris) for (const q of t.v) {
+    const { loose } = t, key = [t.pic, loose ? 'h' : t.dim || 1, ...q.p.toArray().map(v => v.toFixed(5)), ...q.n.toArray().map(v => v.toFixed(2)), q.u.toFixed(5), q.v.toFixed(5)].join(); let k = map.get(key);
+    if (k === undefined) { k = P.length / 3; map.set(key, k); P.push(...q.p); N.push(...q.n); U.push(q.u, q.v); D.push(loose ? 0 : t.dim || 1); const top = [...q.w].filter(w => w[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((a, w) => a + w[1], 0), r = top.map(w => Math.round(w[1] / s * 255)); r[0] += 255 - r.reduce((a, b) => a + b, 0); for (let j = 0; j < 4; j++) { J.push(top[j] ? top[j][0] : 0); X.push(r[j] || 0); } }
+    (G[t.pic] = G[t.pic] || []).push(k); if (!loose) solid.push(k);
+  }
+  const A = shade(P, N, solid).map((a, i) => D[i] ? a * D[i] : 0.6), groups = {};
+  for (const k in G) {
+    const at = new Map(), idx = G[k].map(v => { if (!at.has(v)) at.set(v, at.size); return at.get(v); }), vs = [...at.keys()], pick = (a, w) => vs.flatMap(v => a.slice(v * w, v * w + w)), p = pick(P, 3), lo = [0, 1, 2].map(j => Math.min(...p.filter((_, i) => i % 3 === j))), hi = [0, 1, 2].map(j => Math.max(...p.filter((_, i) => i % 3 === j)));
+    groups[k] = { n: vs.length, pb: [lo, hi].map(b => b.map(v => +v.toFixed(5))), pos: enc(Uint16Array.from(p, (v, i) => Math.round((v - lo[i % 3]) / (hi[i % 3] - lo[i % 3]) * 65535))), nor: enc(Int8Array.from(pick(N, 3), v => Math.round(v * 127))), ao: enc(Uint8Array.from(pick(A, 1), v => Math.round(v * 255))), bone: enc(Uint8Array.from(pick(J, 4))), wt: enc(Uint8Array.from(pick(X, 4))), uv: enc(Uint16Array.from(pick(U, 2), v => Math.round(Math.min(1, Math.max(0, v)) * 65535))), idx: enc(Uint16Array.from(idx)) };
+  }
+  const kind = { face: { rough: 0.62, bumpy: 0.8 }, legs: { rough: 0.7, bumpy: 1 }, body: { rough: 0.86, bumpy: 1 }, hair: { rough: 1, hair: true }, all: { rough: 0.85, cut: true } }; console.log(id, tris.length, 'triangles in', Object.keys(G).join(', '));
+  return set => ({ rig, groups: Object.fromEntries(Object.entries(groups).map(([k, g]) => [k, { mat: { ...kind[k], map: picture(`${id}-${k}_color`, set), nmap: picture(`${id}-${k}_normal`, set) }, ...g }])) });
+}
+const paint = id => new Promise((ok, no) => { const o = players[id] || crowd[+id.slice(3)]; spawn('python3', [path.join(here, 'paint.py'), lib, tmp, id, o.from, o.head || o.from, LEGS], { stdio: 'inherit' }).on('exit', c => c ? no(new Error(`paint.py failed for ${id}`)) : ok()); });
+async function make(id, o) { fs.existsSync(tmp) || fs.mkdirSync(tmp); outlines(id, dress(id, { ...o, curls: false }), o); await paint(id); return pack(id, dress(id, o), !players[id]); }
+const write = (name, what) => { for (const set of ['full', 'lite']) { const f = path.join(models, set === 'lite' ? 'lite' : '', name + '.js'), js = `(window.SH=window.SH||{}).models=Object.assign(window.SH.models||{},{${name}:${JSON.stringify(what(set))}});\n`; fs.writeFileSync(f, js); console.log(`  ${set} ${name}: ${(js.length / 1e6).toFixed(2)} MB`); } };
+try {
+  const want = only.length ? only : [...Object.keys(players), 'crowd'];
+  for (const id of want) if (players[id]) write(id, await make(id, players[id]));
+  if (want.includes('crowd')) { const all = await Promise.all(crowd.map((o, i) => make('fan' + i, o))); write('crowd', set => all.map((f, i) => set === 'full' || crowd[i].lite ? f(set) : null)); }
+} finally { fs.rmSync(tmp, { recursive: true, force: true }); }

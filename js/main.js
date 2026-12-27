@@ -77,7 +77,7 @@
   const duty = (pad, name, guard) => { const b = $('.pad.' + pad); if (b.textContent !== name) { b.textContent = name; b.classList.toggle('guard', guard); } };
   function duties() { const guard = game.p[game.ball.last].team !== mine, on = offence(); duty('pass', on ? 'Pass' : 'Switch', !on); duty('shoot', guard ? 'Block' : 'Shoot', guard); duty('trick', guard ? 'Steal' : 'Trick', guard); document.body.classList.toggle('guard', guard); }
   function frame(now) {
-    requestAnimationFrame(frame); const raw = now - last; last = now; const dt = Math.min(0.1, raw / 1000); input.poll(); if (mode === 'pause') return;
+    requestAnimationFrame(frame); const raw = now - last; last = now; const dt = Math.max(0, Math.min(0.1, raw / 1000)); /* the first frame can be stamped before the page finished loading */ input.poll(); if (mode === 'pause') return;
     const pace = stage.pace(dt), gdt = dt * pace; acc += gdt; let n = 0; while (acc >= STEP && n++ < 8) { step(); acc -= STEP; } if (n > 7) acc = 0;
     stage.render(dt, acc / STEP, gdt); if (human >= 0 && mode === 'play') { duties(); hud.update(stage, input.kind === 'keys' && input.arrows ? 'arrows' : input.kind); $('#touch').hidden = input.kind !== 'touch'; } if (mode === 'team') place(); if (set.fps) count(raw); if (!Q.has('fixed') && raw < 1500) stage.tune(raw);
   }
