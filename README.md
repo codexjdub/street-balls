@@ -2,7 +2,7 @@
 
 Streetball in the browser, one on one or three on three. Break ankles, dunk on people, first to 11.
 
-![The eight players of Street Hoops](docs/dunk.jpg)
+![The nine players of Street Hoops](docs/dunk.jpg)
 
 ## Play
 
