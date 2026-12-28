@@ -19,11 +19,13 @@ Download the project and open `index.html`. There is nothing to install or build
 | Pause | P or Esc | P or Esc | Start | Pause |
 
 - **Shooting:** hold, then let go at the top of the jump.
-- **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for your player's own special dunk, or twice for a 360: worth more style, but easier to miss. Moose has a tomahawk, Brick a double pump, Tempo a reverse, Dime a cradle, Sky goes between the legs, Rain has the windmill, Ghost a split and Wonder the Statue of Liberty.
+- **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for your player's own special dunk, or twice for a 360: worth more style, but easier to miss. Moose has a tomahawk, Breeze throws it off the glass to herself, Tempo a reverse, Dime a cradle, Sky goes between the legs, Rain has the windmill, Ghost a split, Wonder the Statue of Liberty, and Echo hangs from the rim by her elbow.
 - **Eurostep:** close to the hoop without turbo, push sideways and press shoot to step around a defender in your way.
 - **Fadeaway:** push away from the hoop and shoot. It is harder to block and a little harder to make.
 - **Tricks:** the way you push picks the move. Sideways is a crossover (tap twice quickly for a double), forward a spin, back a step back. Push nothing up close to bounce the ball off the defender's head. Mix them up to break ankles.
 - **Scoring:** 1 point inside the arc, 2 outside. After a steal or a defensive rebound, take the ball back past the arc.
+- **Clutch:** once somebody is within 3 points of winning, more of Breeze's jump shots go in.
+- **Sharp eyes:** right after somebody shows a trick, Echo's steals work more often.
 - **Gamebreaker:** style fills the meter, and Wonder's tricks, steals and dunks fill it faster. Use it when it is full, and your next basket is worth one more and takes one from them.
 
 - **3 on 3:** you play whoever has the ball. Blue rings mark your side, the biggest one your player. Push towards a teammate and pass; the white ring shows who gets it, and you become them. On defence the same button takes over the player nearest the ball.
@@ -31,7 +33,7 @@ Download the project and open `index.html`. There is nothing to install or build
 - **No-look:** pass while on turbo. It costs some turbo, fools the defence and earns style.
 - **Put-back:** hold shoot under the rim while your side's shot is up, and slam the miss.
 
-One on one, press Play and pick any two of the eight: tap a face for yourself, then one for your opponent, or let Random find you one. To change either, tap them on the court and then a new face. The game remembers the pair. Three on three works the same way: tap three for yourself, then three for them. Tap somebody you just picked to take them back. Blue is always you and red is always them. On the menu, choose one of three levels, and a game to 11 or 21.
+One on one, press Play and pick any two of the nine: tap a face for yourself, then one for your opponent, or let Random find you one. To change either, tap them on the court and then a new face. The game remembers the pair. Three on three works the same way: tap three for yourself, then three for them. Tap somebody you just picked to take them back. Blue is always you and red is always them. On the menu, choose one of three levels, and a game to 11 or 21.
 
 ## Work on it
 

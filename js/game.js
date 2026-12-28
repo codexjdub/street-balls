@@ -22,12 +22,13 @@
 
   const STATS = {
     tempo: { name: 'Tempo', dunks: 'reverse', speed: 1.05, handles: 1.2, shot: 1.0, dunk: 1.08, block: 0.95, steal: 1.05, strength: 0.88 },
-    brick: { name: 'Brick', dunks: 'pump', speed: 0.96, handles: 0.88, shot: 0.97, dunk: 1.0, block: 1.12, steal: 0.95, strength: 1.18 },
+    breeze: { name: 'Breeze', dunks: 'glass', speed: 1.03, handles: 1.04, shot: 1.0, dunk: 1.02, block: 0.95, steal: 1.04, strength: 0.88, clutch: 1.25 }, // clutch: how much better she shoots once somebody is close to winning
     sky: { name: 'Sky', dunks: 'legs', speed: 1.02, handles: 0.98, shot: 0.95, dunk: 1.2, block: 1.02, steal: 0.98, strength: 0.96, size: 1.03 },
     moose: { name: 'Moose', dunks: 'hammer', speed: 0.92, handles: 0.82, shot: 0.88, dunk: 1.05, block: 1.2, steal: 0.88, strength: 1.25, board: 1.35, size: 1.06 },
     dime: { name: 'Dime', dunks: 'cradle', speed: 1.07, handles: 1.12, shot: 1.0, dunk: 0.9, block: 0.86, steal: 1.2, strength: 0.84, pass: 1.25, size: 0.95 },
     wonder: { name: 'Wonder', dunks: 'statue', speed: 1.0, handles: 1.1, shot: 1.0, dunk: 1.0, block: 0.92, steal: 1.08, strength: 0.86, size: 0.974, spark: 1.5, solo: 1.15 }, // spark: her tricks, steals and dunks fill the Gamebreaker that much faster. solo: the same one on one, where every one of them is hers
     ghost: { name: 'Ghost', dunks: 'split', speed: 1.13, handles: 1.02, shot: 1.0, dunk: 1.08, block: 0.92, steal: 1.08, strength: 0.86 },
+    echo: { name: 'Echo', dunks: 'elbow', speed: 1.06, handles: 1.06, shot: 0.98, dunk: 1.0, block: 0.92, steal: 1.0, strength: 0.86, eyes: 1.8, look: 1.25 }, // eyes: how much more often her steals work right after the other player's trick. look: the same when she is on her own
     rain: { name: 'Rain', dunks: 'mill', speed: 1.0, handles: 1.0, shot: 1.2, dunk: 0.95, block: 0.96, steal: 1.0, strength: 0.96 },
   };
 
@@ -52,7 +53,7 @@
       this.style = 0; this.turbo = 1;
       this.combo = 0; this.comboT = 0; this.recent = [];
       this.tally = { shots: 0, makes: 0, dunks: 0, blocks: 0, steals: 0, ankles: 0, rebounds: 0, assists: 0, points: 0, best: 0, oops: 0, putbacks: 0 };
-      this.prev = {}; this.buffer = {}; this.place(0, 0, 0);
+      this.tricked = -9; this.prev = {}; this.buffer = {}; this.place(0, 0, 0);
     }
     place(x, z, face) {
       Object.assign(this, { x, z, y: 0, vx: 0, vz: 0, vy: 0, face, spin: 0, state: 'move', t: 0, hand: 1, phase: 0, whiff: 0, cool: 0, sprint: false, act: null });
@@ -68,7 +69,7 @@
   }
 
   class Game {
-    constructor({ players = ['tempo', 'brick'], target = 11, seed = 1, first = 0 } = {}) {
+    constructor({ players = ['tempo', 'breeze'], target = 11, seed = 1, first = 0 } = {}) {
       this.target = target; this.seed = seed >>> 0 || 1; this.time = 0; this.events = [];
       const n = this.size = players.length / 2; this.trio = n > 1;
       this.side = [0, 1].map(i => ({ i, score: 0, meter: 0, gb: false, gbT: 0 }));
@@ -100,6 +101,8 @@
     }
     has(p) { return this.ball.mode === 'held' && this.ball.owner === p.i; }
     distHoop(p) { return hypot(p.x, p.z); }
+    get late() { return max(this.side[0].score, this.side[1].score) >= this.target - C.clutch; } // the game is nearly over
+    touch(p) { return p.stats.shot * (this.late && p.stats.clutch || 1); }
 
     // Loser's ball: whoever was just scored on starts at the top.
     check(i) {
@@ -371,7 +374,7 @@
       this.emit('trick', p.i, { kind, pts, combo: p.combo });
     }
     do_trick(p, inp, dt) {
-      const a = p.act, foe = this.other(p), k = p.t / a.time;
+      const a = p.act, foe = this.other(p), k = p.t / a.time; p.tricked = this.time;
       const push = smooth(0, 0.12, p.t) * (1 - smooth(a.time - 0.12, a.time, p.t) * 0.45);
       this.steer(p, a.vx * push, a.vz * push, 60 * dt);
       p.spin = a.kind === 'spin' ? a.dir * 2 * PI * smooth(0.05, 0.92, k) : 0;
@@ -410,6 +413,7 @@
     slide(p, step) { this.steer(p, 0, 0, step); }
 
     // ---------------------------------------------------------------- defence
+    reads(p, foe) { return !!p.stats.eyes && this.time - foe.tricked < C.eyes; } // the other one has just shown a trick, and p saw through it
     do_steal(p, inp, dt) {
       const S = C.steal, own = this.ball.mode === 'held' ? this.p[this.ball.owner] : null, foe = this.trio && own && own.team !== p.team ? own : this.other(p);
       this.slide(p, 10 * dt); this.turn(p, atan2(foe.x - p.x, foe.z - p.z), 8 * dt);
@@ -418,11 +422,11 @@
         const d = hypot(foe.x - p.x, foe.z - p.z), facing = cos(wrap(atan2(foe.x - p.x, foe.z - p.z) - p.face)) > 0.3;
         const safe = foe.state === 'trick' && foe.t > C.trick.safeFrom && foe.t < C.trick.safeTo && foe.act.kind !== 'dome';
         if (this.has(foe) && d < S.range && facing && !safe && foe.y < 0.1 && (foe.free || foe.state === 'trick' || (foe.state === 'shoot' && foe.t < C.shot.jumpAt))) {
-          let c = S.chance * p.stats.steal / foe.stats.handles;
+          const eyes = this.reads(p, foe); let c = S.chance * p.stats.steal / foe.stats.handles;
           if (foe.speed < 0.6) c += S.idle; if (foe.sprint) c += S.turbo;
-          if (foe.state === 'trick' && foe.act.kind === 'dome') c += 0.35;
+          if (foe.state === 'trick' && foe.act.kind === 'dome') c += 0.35; if (eyes) c *= this.p.length > 2 ? p.stats.eyes : p.stats.look;
           if (this.rnd() < c) {
-            p.tally.steals++; p.style += 300; this.flair(p, C.meter.steal); this.emit('steal', p.i, { pts: 300 });
+            p.tally.steals++; p.style += 300; this.flair(p, C.meter.steal); this.emit('steal', p.i, { pts: 300, ...(eyes ? { eyes } : {}) });
             this.fill(foe, -C.meter.lose); foe.whiff = 0;
             if (this.rnd() < 0.65) { p.set('move'); this.give(p); foe.set('stumble', { time: 0.45, why: 'steal' }); }
             else { const a = p.face + PI + (this.rnd() - 0.5) * 2; this.knock(sin(a) * 3.2, 2.2, cos(a) * 3.2, p); foe.cool = 0.3; }
@@ -514,7 +518,7 @@
       return { amount: clamp(1 - (q - 0.75) / (S.contestRange - 0.75), 0, 1) * lerp(0.35, 1, clamp(front * 0.5 + 0.5, 0, 1)), air: d.state === 'block' && d.y > 0.2 };
     }
     release(p, timing) {
-      const a = p.act, c = this.contest(p), chance = max(0.02, shotChance({ dist: a.d, timing, contest: c.amount, air: c.air, speed: a.speed, gb: p.gb, stat: p.stats.shot }) - (a.fade ? C.fade.miss : 0));
+      const a = p.act, c = this.contest(p), chance = max(0.02, shotChance({ dist: a.d, timing, contest: c.amount, air: c.air, speed: a.speed, gb: p.gb, stat: this.touch(p) }) - (a.fade ? C.fade.miss : 0));
       const e = abs(timing), grade = e <= C.shot.perfect ? 'perfect' : e <= C.shot.good ? 'good' : timing < 0 ? 'early' : 'late';
       this.launch(p, { value: a.value, kind: 'jumper', make: this.rnd() < chance, short: timing < 0, apex: max(4.35, 3.95 + a.d * 0.13), fade: !!a.fade });
       p.set('follow'); this.emit('shot', p.i, { grade, value: a.value, chance, contested: c.amount > 0.45, fade: !!a.fade });
@@ -552,8 +556,9 @@
     do_dunk(p, inp, dt) {
       const a = p.act, D = C.dunk, foe = this.trio ? this.nearest(p) : this.other(p), k = min(1, p.t / a.time);
       const b = this.ball, off = a.oop || a.putback;
-      if (inp.trick && !p.prev.trick && k < (off ? 0.4 : 0.6) && a.level < (p.gb ? 3 : 2)) { if (off) a.level = a.level < 2 ? 2 : 3; else { a.level++; a.time += 0.07; if (a.level === 1) { a.sig = p.stats.dunks; a.from = k; } } this.emit('dunkUp', p.i, { level: a.level, sig: a.level === 1 ? a.sig : undefined }); } // no hand free for a windmill: a tap turns it into a 360
+      if (inp.trick && !p.prev.trick && k < (off ? 0.4 : 0.6) && a.level < (p.gb ? 3 : 2) && !(a.toss && k > a.toss.at)) { if (off) a.level = a.level < 2 ? 2 : 3; else { a.level++; a.time += 0.07; if (a.level === 1) { a.sig = p.stats.dunks; a.from = k; if (a.sig === 'glass') this.toss(p, k); } } this.emit('dunkUp', p.i, { level: a.level, sig: a.level === 1 ? a.sig : undefined }); } // no hand free for a windmill: a tap turns it into a 360
       if (a.oop && !a.sweet && inp.shoot && !p.prev.shoot) { const e = a.got === undefined ? b.t - b.T : p.t - a.got; if (e > -C.oop.early && e < C.oop.late) { a.sweet = true; this.emit('sweet', p.i); } }
+      const G = a.level === 1 && a.toss; if (G && !G.b0 && k >= G.at) { G.b0 = [b.x, b.y, b.z]; this.emit('toss', p.i); } if (G && !G.hit && k >= G.wall) { G.hit = true; this.emit('board', p.i, { v: 6, toss: true, x: b.x, y: b.y, z: b.z }); } if (G && !G.back && k >= G.got) { G.back = true; this.emit('catch', p.i, { toss: true }); }
       this.rise(p, k);
       this.turn(p, atan2(-p.x, -p.z), 12 * dt);
       if (a.putback && a.got === undefined && k > C.putback.from * 0.8 && k < C.putback.to && b.mode !== 'held' && b.mode !== 'pass' && (!b.shot || b.shot.touched)) { // meet it above the rim
@@ -571,10 +576,12 @@
         if (foe.state === 'block' && !a.hit && hypot(foe.x - p.x, foe.z - p.z) < 1.1 && this.rnd() < D.poster) this.posterize(p, foe);
         const pts = 500 + a.level * 750 + (a.hit ? 1000 : 0) + (p.gb ? 1500 : 0) + (a.oop ? C.oop.pts + (a.sweet ? 250 : 0) : a.putback ? C.putback.pts : 0), level = a.level, hit = !!a.hit;
         Object.assign(this.ball, { x: 0, y: C.rim.y - 0.06, z: 0, vx: 0, vy: -5.5, vz: 0.3, mode: 'flight', owner: -1, last: p.i, shot: null });
-        p.tally.dunks++; if (a.oop) p.tally.oops++; if (a.putback) p.tally.putbacks++; p.set('hang', { level, sig: level === 1 ? a.sig : undefined, two: a.two }); if (level === 1 && a.sig === 'reverse') p.face = wrap(p.face + PI * (a.flip ? 1 : -1)); this.flair(p, C.meter.dunk + level * C.meter.dunkLevel + (hit ? C.meter.poster : 0) + (off ? C.meter.oop : 0));
+        p.tally.dunks++; if (a.oop) p.tally.oops++; if (a.putback) p.tally.putbacks++; p.set('hang', { level, sig: level === 1 ? a.sig : undefined, two: a.two, hold: level === 1 && a.sig === 'elbow' ? C.elbow : C.dunk.hang }); if (level === 1 && a.sig === 'reverse') p.face = wrap(p.face + PI * (a.flip ? 1 : -1)); this.flair(p, C.meter.dunk + level * C.meter.dunkLevel + (hit ? C.meter.poster : 0) + (off ? C.meter.oop : 0));
         this.basket(p, 1, 'dunk', { level, ...(level === 1 ? { sig: a.sig } : {}), poster: hit, pts, ...(off ? { oop: !!a.oop, putback: !!a.putback, sweet: !!a.sweet } : {}) });
       }
     }
+    // Off the glass: when the ball leaves the hands, meets the backboard and is back, all as parts of the leap. A late one gets a little more time in the air, without a jump in the picture.
+    toss(p, k) { const a = p.act, at = max(0.3, k + 0.04), got = 0.8; a.time = max(a.time, C.glass.time / (1 - k)); p.t = k * a.time; a.toss = { at, wall: lerp(at, got, 0.46), got }; }
     // The path of a dunk: from the floor to the rim, k of the way through.
     rise(p, k) {
       const a = p.act, e = smooth(-0.15, 1.08, k), e0 = smooth(-0.15, 1.08, 0), m = (e - e0) / (1 - e0);
@@ -584,8 +591,7 @@
     }
     posterize(p, foe) { p.act.hit = true; foe.set('fall', { time: 1.9, why: 'poster' }); foe.vx = foe.x * 0.5 - p.x * 0.5; foe.vz = 1.6; foe.vy = 0; this.emit('contact', p.i); }
     do_hang(p, inp, dt) {
-      const H = C.dunk.hang;
-      if (p.t < H) { p.vx = p.vz = p.vy = 0; } else if (p.y > 0) { p.vy -= C.gravity * dt; p.y = max(0, p.y + p.vy * dt); if (!p.y) { p.vy = 0; this.emit('land', p.i); } } else p.set('move');
+      if (p.t < p.act.hold) { p.vx = p.vz = p.vy = 0; } else if (p.y > 0) { p.vy -= C.gravity * dt; p.y = max(0, p.y + p.vy * dt); if (!p.y) { p.vy = 0; this.emit('land', p.i); } } else p.set('move');
     }
 
     basket(p, value, kind, o = {}) {
@@ -596,7 +602,7 @@
       if (A && A.to === p.i && this.time - A.at < C.pass.assist) { const q = this.p[A.by]; q.tally.assists++; q.style += 200; this.fill(q, C.meter.assist); o = Object.assign({ assist: A.by }, o); }
       if (kind !== 'dunk') this.fill(p, value === 2 ? C.meter.two : C.meter.basket);
       p.gb = false; this.phase = 'scored'; this.phaseT = 0; this.next = foe.i; this.needClear = false;
-      if (p.score >= this.target) this.winner = p.i;
+      if (p.score >= this.target) this.winner = p.i; else if (!this.tense && this.late) { this.tense = true; for (const q of this.p) if (q.stats.clutch) this.emit('clutch', q.i); }
       this.emit('score', p.i, Object.assign({ value: worth, kind, gb, win: this.winner >= 0 }, o));
     }
     // Who holds a side's meter does not matter: it is shared.
@@ -704,9 +710,13 @@
       } else if (p.state === 'dunk') {
         const k = clamp(p.t / a.time, 0, 1), up = smooth(0.02, 0.5, k); yaw += p.spin;
         if (a.level === 1 && a.sig === 'mill') { const w = smooth(0.2, 0.82, k) * 2 * PI; put(h * 0.42, p.y + 1.62 + 0.72 * cos(w + PI) * -1 * up + (1 - up) * -0.5, 0.05 + 0.5 * sin(w) + 0.2 * smooth(0.8, 1, k)); }
-        else put(a.two && a.level !== 1 ? 0 : h * 0.26, p.y + lerp(1.0, 2.36, up), lerp(0.36, a.two ? -0.12 : 0.08, smooth(0.25, 0.6, k)) + 0.3 * smooth(0.7, 1, k));
+        else put((a.two && a.level !== 1) || a.sig === 'glass' ? 0 : h * 0.26, p.y + lerp(1.0, 2.36, up), lerp(0.36, a.two ? -0.12 : 0.08, smooth(0.25, 0.6, k)) + 0.3 * smooth(0.7, 1, k));
         b.x = p.x + cos(yaw) * lx + sin(yaw) * lz; b.z = p.z - sin(yaw) * lx + cos(yaw) * lz; b.y = y;
-        const s = smooth(0.8, 1, k); b.x = lerp(b.x, 0, s); b.z = lerp(b.z, 0, s); b.y = lerp(b.y, C.rim.y + 0.2, s); return;
+        const s = smooth(0.8, 1, k); b.x = lerp(b.x, 0, s); b.z = lerp(b.z, 0, s); b.y = lerp(b.y, C.rim.y + 0.2, s);
+        const G = a.level === 1 && a.toss; if (G && G.b0 && k < G.got) { // on its way to the backboard and back to wherever the hands are by now
+          const u = clamp((k - G.at) / (G.wall - G.at), 0, 1), v = clamp((k - G.wall) / (G.got - G.wall), 0, 1), W = [clamp(lerp(G.b0[0], a.x1, 0.6), -C.glass.wide, C.glass.wide), C.glass.y, C.board.z + C.ballR + 0.02], to = [b.x, b.y, b.z], q = u < 1 ? G.b0.map((n, i) => lerp(n, W[i], u)) : W.map((n, i) => lerp(n, to[i], v));
+          b.x = q[0]; b.z = q[2]; b.y = q[1] + C.glass.arc * sin(PI * (u < 1 ? u : v)); b.spin += 0.3;
+        } return;
       }
       b.x = p.x + cos(yaw) * lx + sin(yaw) * lz; b.z = p.z - sin(yaw) * lx + cos(yaw) * lz; b.y = y;
     }

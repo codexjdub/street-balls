@@ -17,9 +17,9 @@ test('a search finds movement that goes the same way', () => {
   assert.ok(speed(M.match(ask(0, 5), 'db', 0, null))[1] > 3); assert.ok(speed(M.match(ask(3, 0), 'g', 0, null))[0] > 1.2); assert.ok(speed(M.match(ask(-3, 0), 'g', 0, null))[0] < -1.2); assert.ok(Math.hypot(...speed(M.match(ask(0, 0), 'i', 0, null)).slice(0, 2)) < 0.3);
 });
 // Computer players, one or three a side, drawn by the animator without a screen.
-function game(seed, trio, players = trio ? ['tempo', 'sky', 'moose', 'dime', 'rain', 'brick'] : ['tempo', 'brick'], tap) {
+function game(seed, trio, players = trio ? ['tempo', 'sky', 'moose', 'dime', 'rain', 'breeze'] : ['tempo', 'breeze'], tap) {
   const body = W => ({ frames: R.frames(), soft: { hem: new T.Vector3(), chain: new T.Vector3(), tail: [0, 1, 2].map(() => new T.Vector3()) }, meshes: {}, look: { value: new T.Vector2() }, face() {}, rig: { W }, draw(c, m, s) { R.solve(c, this.rig, this.frames, s); } });
-  const g = new SH.Game({ seed, players, target: trio ? 21 : 11 }), ai = trio ? [new SH.Team(0, 'baller', 1), new SH.Team(1, 'baller', 2)] : [new SH.AI(0, 'baller', 1), new SH.AI(1, 'baller', 2)], an = g.p.map(p => new SH.Animator(Object.assign(body(p.id === 'brick' ? 1.22 : 1), { size: p.stats.size }), p)), think = () => { if (!trio) return ai.map(a => a.think(g, 1 / 60)); const o = []; for (const t of ai) t.think(g, 1 / 60, o); return o; }, v = Object.create(g); v.ball = Object.create(g.ball);
+  const g = new SH.Game({ seed, players, target: trio ? 21 : 11 }), ai = trio ? [new SH.Team(0, 'baller', 1), new SH.Team(1, 'baller', 2)] : [new SH.AI(0, 'baller', 1), new SH.AI(1, 'baller', 2)], an = g.p.map(p => new SH.Animator(Object.assign(body(p.id === 'moose' ? 1.22 : 1), { size: p.stats.size }), p)), think = () => { if (!trio) return ai.map(a => a.think(g, 1 / 60)); const o = []; for (const t of ai) t.think(g, 1 / 60, o); return o; }, v = Object.create(g); v.ball = Object.create(g.ball);
   return { play(secs, each) {
     for (let i = 0; i < 60 * secs && g.phase !== 'over'; i++) {
       const o = think(); if (tap) g.p.forEach((p, k) => tap(p, o[k])); g.update(1 / 60, o); let swap = false; for (const e of g.drain()) { if (e.type === 'score') g.scorer = e.who; if (e.type === 'swap') { swap = true; an.forEach(a => a.snap()); } }
@@ -45,7 +45,8 @@ test(`${who}: hands bend like real wrists, never whip round, and hold the ball t
   g.play(trio ? 50 : 100, (a, i, p, swap) => {
     if (swap) last[i] = {}; const F = a.body.frames;
     for (const q of ['L', 'R']) { const h = F[R.B['hand' + q]], now = [y(h), z(h)], o = last[i][q]; last[i][q] = now; n.frames++; if (now[0].angleTo(y(F[R.B['fore' + q]])) * deg > 70) n.bent++; if (o && !swap) turn = Math.max(turn, now[0].angleTo(o[0]) * deg, now[1].angleTo(o[1]) * deg); }
-    if (a.gripped && p.t > 0.2) { const h = F[R.B['hand' + (p.hand > 0 ? 'L' : 'R')]]; n.held++; gap = Math.max(gap, new T.Vector3().setFromMatrixPosition(h).applyMatrix4(a.world).distanceTo(a.held)); }
+    const G = p.state === 'dunk' && p.act.toss, k = G && p.t / p.act.time; if (a.gripped && p.t > 0.2 && !(G && k > G.at && k < G.got)) { // off the glass the ball is on its own for a while
+      const h = F[R.B['hand' + (p.hand > 0 ? 'L' : 'R')]]; n.held++; gap = Math.max(gap, new T.Vector3().setFromMatrixPosition(h).applyMatrix4(a.world).distanceTo(a.held)); }
   });
   assert.ok(n.bent / n.frames < 0.005, `${n.bent} bent wrists in ${n.frames}`); assert.ok(turn < 35, `a hand turned ${turn.toFixed(0)} degrees in one frame`); assert.ok(n.held > 50 && gap < 0.25, `the ball was ${gap.toFixed(2)} m from the wrist over ${n.held} frames`);
 });
@@ -53,12 +54,12 @@ test(`${who}: hands bend like real wrists, never whip round, and hold the ball t
 test('in every special dunk the feet go with the legs: never folded up, turned round or whipped about', () => {
   const x = (m, i) => new T.Vector3().setFromMatrixColumn(m, i).normalize(), deg = 180 / Math.PI, seen = new Set(), last = {};
   const tap = (p, o) => { if (p.state === 'dunk' && !p.act.oop && !p.act.putback && p.act.level < 1) o.trick = p.t > 0.1; };
-  for (const [seed, ...ids] of [[19, 'tempo', 'wonder', 'moose', 'dime', 'ghost', 'brick'], [20, 'sky', 'wonder', 'tempo', 'rain', 'ghost', 'dime']]) game(seed, true, ids, tap).play(110, (a, i, p, swap) => {
+  for (const [seed, ...ids] of [[67, 'tempo', 'wonder', 'moose', 'dime', 'ghost', 'breeze'], [20, 'sky', 'wonder', 'echo', 'rain', 'ghost', 'dime']]) game(seed, true, ids, tap).play(110, (a, i, p, swap) => {
     if (swap || p.state !== 'dunk' || p.act.level !== 1 || p.y < 0.3) { delete last[i]; return; } const F = a.body.frames, l = last[i], now = last[i] = {}, k = p.t / p.act.time; seen.add(p.act.sig);
     for (const q of ['L', 'R']) { const toe = now[q] = x(F[R.B['foot' + q]], 2), shin = x(F[R.B['calf' + q]], 1), knee = x(F[R.B['calf' + q]], 2), bend = toe.angleTo(shin) * deg, way = toe.clone().addScaledVector(shin, -toe.dot(shin)); if (l) assert.ok(toe.angleTo(l[q]) * deg < 35, `${p.act.sig}: a foot turned ${(toe.angleTo(l[q]) * deg).toFixed(0)} degrees in one frame`);
       if (k > p.act.from + 0.16) { assert.ok(bend > 30 && bend < 120, `${p.act.sig}: ankle at ${bend.toFixed(0)} degrees`); if (way.length() > 0.35) assert.ok(way.angleTo(knee) * deg < 50, `${p.act.sig}: foot turned ${(way.angleTo(knee) * deg).toFixed(0)} degrees from the knee`); } }
   });
-  assert.equal(seen.size, 8, [...seen].join());
+  assert.equal(seen.size, 9, [...seen].join());
 });
 test('every player has hands that sit on the wrists, so the fingers bend at the knuckles', () => {
   const dir = path.join(__dirname, '../assets/models'), buf = s => Uint8Array.from(Buffer.from(s, 'base64')), hand = /^(hand|th[ab]|f\d[ab])([LR])$/;

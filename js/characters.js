@@ -15,7 +15,7 @@
   const picture = (d, srgb) => { let t; coming.push(new Promise(ok => { t = new T.TextureLoader().load(d, ok, undefined, () => ok(null)); })); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
   SH.pictures = async renderer => { const all = coming; coming = []; for (const t of await Promise.all(all)) if (t) renderer.initTexture(t); };
 
-  // Standard shading plus baked occlusion and a rim of sunlight. m.hair: soft light only, as if the hair were one round shape. m.cut: see-through where the picture is (a fan's hair).
+  // Standard shading plus baked occlusion and a rim of sunlight. m.hair: soft light only, as if the hair were one round shape. m.cut: see-through where the picture is (a fan's hair). m.sun: less of that rim, for a dark dress whose wide flat front would catch it all at once.
   function material(m, { glow, edge }) {
     const mat = new T.MeshStandardMaterial({ color: '#fff', roughness: m.rough, map: picture(m.map, true), alphaTest: m.hair || m.cut ? 0.4 : 0 }); if (m.nmap) { mat.normalMap = picture(m.nmap); mat.normalScale.setScalar(m.bumpy); }
     mat.onBeforeCompile = s => {
@@ -25,9 +25,9 @@
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=.12+.88*smoothstep(0.,.14,vA);')
         .replace('#include <aomap_fragment>', m.hair ? 'reflectedLight.directSpecular*=0.;reflectedLight.indirectSpecular*=0.;reflectedLight.directDiffuse*=0.;reflectedLight.indirectDiffuse=diffuseColor.rgb*(.92+.92*dot(normal,normalize((viewMatrix*vec4(-.4,.8,.45,0.)).xyz)));' : `reflectedLight.indirectDiffuse*=vA;reflectedLight.directDiffuse*=mix(1.,vA,.45);reflectedLight.indirectSpecular*=vA*vA;reflectedLight.directSpecular*=mix(.3,1.,vA);
 float nv=1.-saturate(dot(geometryNormal,geometryViewDir)),fr=nv*nv*nv;reflectedLight.indirectDiffuse+=diffuseColor.rgb*fr*vA*.55+glow*fr;
-if(edge>0.){vec3 sd=normalize((viewMatrix*vec4(-.75,.75,-.55,0.)).xyz);float k=pow(nv,2.2)*smoothstep(.05,.75,dot(geometryNormal,sd));reflectedLight.directDiffuse+=vec3(1.,.86,.62)*(.25+diffuseColor.rgb*2.6)*k*edge*vA;}else{reflectedLight.directDiffuse*=.8;reflectedLight.indirectDiffuse*=.8;}`);
+if(edge>0.){vec3 sd=normalize((viewMatrix*vec4(-.75,.75,-.55,0.)).xyz);float k=pow(nv,2.2)*smoothstep(.05,.75,dot(geometryNormal,sd));reflectedLight.directDiffuse+=vec3(1.,.86,.62)*(.25+diffuseColor.rgb*2.6)*k*edge*vA${m.sun ? `*${m.sun}` : ''};}else{reflectedLight.directDiffuse*=.8;reflectedLight.indirectDiffuse*=.8;}`);
     };
-    mat.customProgramCacheKey = () => `person ${!!m.hair}`; return mat;
+    mat.customProgramCacheKey = () => `person ${!!m.hair} ${m.sun || 1}`; return mat;
   }
 
   class Body {

@@ -135,13 +135,41 @@ test('the same seed and inputs replay the same game', () => {
 
 test('one tap in the air is the player\'s own dunk, two is a 360', () => {
   const seenKinds = new Set();
-  for (const id of ['tempo', 'brick', 'sky', 'moose', 'dime', 'rain', 'ghost', 'wonder']) for (const taps of [1, 2]) {
-    const g = live({ players: [id, id === 'tempo' ? 'brick' : 'tempo'], seed: 4 }); park(g); put(g.p[0], 0, 5);
+  for (const id of ['tempo', 'breeze', 'sky', 'moose', 'dime', 'rain', 'ghost', 'wonder', 'echo']) for (const taps of [1, 2]) {
+    const g = live({ players: [id, id === 'tempo' ? 'breeze' : 'tempo'], seed: 4 }); park(g); put(g.p[0], 0, 5);
     const ev = run(g, 3, G => { const p = G.p[0], t = p.t; return p.state === 'dunk' ? { trick: (t > 0.08 && t < 0.12) || (taps > 1 && t > 0.18 && t < 0.22) } : { z: -1, turbo: true, shoot: Math.hypot(p.x, p.z) < 3.4 }; }, {}, e => seen(e, 'score') || seen(e, 'clank'));
     const up = ev.filter(e => e.type === 'dunkUp'); assert.equal(up.length, taps, id); assert.equal(up[0].sig, g.p[0].stats.dunks); seenKinds.add(up[0].sig);
     const s = seen(ev, 'score'); if (s) { assert.equal(s.level, taps); assert.equal(s.sig, taps === 1 ? g.p[0].stats.dunks : undefined); }
   }
-  assert.equal(seenKinds.size, 8);
+  assert.equal(seenKinds.size, 9);
+});
+test('Echo steals more often right after a trick, and only then, and nobody else does', () => {
+  const rate = (id, ago, trio) => { let n = 0; for (let seed = 1; seed <= 400; seed++) { const g = live({ players: trio ? ['tempo', 'sky', 'moose', id, 'rain', 'wonder'] : ['tempo', id], seed }), p = g.p[0], q = g.p[trio ? 3 : 1]; g.p.forEach((o, k) => { if (o !== p && o !== q) put(o, k % 2 ? 6 : -6, 9 + k * 0.4); }); g.ball.owner = 0; put(p, 0, 6); put(q, 0, 5.1); q.face = 0; p.tricked = g.time - ago; q.set('steal'); const s = seen(run(g, 0.2), 'steal'); if (s) { n++; assert.equal(!!s.eyes, id === 'echo' && ago < 1); } } return n / 400; };
+  for (const [trio, more] of [[true, 1.5], [false, 1.1]]) { // worth more in a team, where she gets fewer chances
+    const after = rate('echo', 0.3, trio), later = rate('echo', 3, trio); assert.ok(later > 0.05 && after > later * more, `${after} after a trick, ${later} later`); assert.ok(after < 0.8); assert.equal(rate('dime', 0.3, trio), rate('dime', 3, trio)); }
+  const g = live({ players: ['tempo', 'echo'] }), [p, q] = g.p; put(q, 5, 9); assert.equal(g.reads(q, p), false); g.startTrick(p, { x: 1 }, 1); run(g, 0.7); assert.equal(p.state, 'move'); assert.equal(g.reads(q, p), true); assert.equal(g.reads(p, q), false); run(g, 1.2); assert.equal(g.reads(q, p), false);
+});
+test('the elbow hang lasts longer than the others and is over before the next ball', () => {
+  const hung = id => { for (let seed = 1; seed < 20; seed++) { const g = live({ players: [id, 'moose'], seed }); park(g); put(g.p[0], 0, 5); let t = 0, high = 0, down = false; run(g, 5, G => { const p = G.p[0]; if (p.state === 'hang') { t += DT; if (p.t < p.act.hold) high = Math.max(high, p.t); } else if (t) down = down || p.state === 'move' && p.y === 0 && G.phase === 'scored'; return p.state === 'dunk' ? { trick: p.t > 0.08 && p.t < 0.12 } : { z: -1, turbo: true, shoot: Math.hypot(p.x, p.z) < 3.4 }; }, {}, e => seen(e, 'check')); if (t) { assert.ok(down, `${id} is back on the ground`); return high; } } };
+  const echo = hung('echo'), sky = hung('sky'); assert.ok(echo > sky + 0.3, `${echo} and ${sky}`); assert.ok(Math.abs(sky - C.dunk.hang) < 0.03);
+});
+test('Breeze shoots better once somebody is close to winning, and nobody else does', () => {
+  for (const players of [['breeze', 'tempo'], ['sky', 'breeze', 'moose', 'tempo', 'dime', 'rain']]) for (const side of [0, 1]) {
+    const g = new Game({ players, target: 11 }), b = g.p.find(p => p.id === 'breeze'), lead = g.lead(side); lead.score = 6; g.basket(lead, 1, 'jumper'); assert.equal(g.late, false); assert.equal(g.touch(b), b.stats.shot); assert.ok(!seen(g.drain(), 'clutch'));
+    g.basket(lead, 1, 'jumper'); assert.equal(g.late, true); assert.ok(g.touch(b) > b.stats.shot * 1.1); for (const q of g.p) if (q !== b) assert.equal(g.touch(q), q.stats.shot);
+    assert.equal(seen(g.drain(), 'clutch').who, b.i); g.basket(lead, 1, 'jumper'); assert.ok(!seen(g.drain(), 'clutch'), 'said once');
+  }
+});
+test('off the glass the ball goes to the backboard and back without a jump, however late the tap', () => {
+  for (const at of [0.02, 0.15, 0.3, 0.45, 0.56]) for (const x of [-2.4, 0, 2.4]) {
+    const g = live({ players: ['breeze', 'tempo'], seed: 4 }); park(g); put(g.p[0], x, 4.4); let was = null, body = null, wall = 0, near = 9, done = null; const p = g.p[0], types = [];
+    for (let i = 0; i < 240 && !done; i++) {
+      const up = p.state === 'dunk', r = Math.hypot(p.x, p.z); g.update(DT, [up ? { trick: p.t / p.act.time > at && p.act.level < 1 } : { x: -p.x / r, z: -p.z / r, turbo: true, shoot: r < 3.5 }, {}]); const ev = g.drain(), b = g.ball; types.push(...ev.map(e => e.type + (e.toss ? ' toss' : '')));
+      if (p.state === 'dunk' && p.act.level === 1) { if (was) { assert.ok(Math.hypot(b.x - was[0], b.y - was[1], b.z - was[2]) < 0.45, `ball moved ${Math.hypot(b.x - was[0], b.y - was[1], b.z - was[2]).toFixed(2)} m at ${(p.t / p.act.time).toFixed(2)}, tapped at ${at}`); assert.ok(Math.hypot(p.x - body[0], p.y - body[1], p.z - body[2]) < 0.2); } was = [b.x, b.y, b.z]; body = [p.x, p.y, p.z]; near = Math.min(near, b.z - C.board.z); if (b.z - C.board.z - C.ballR < 0.16) { wall++; assert.ok(Math.abs(b.x) < C.board.halfW && b.y > C.board.y0 && b.y < C.board.y1); } assert.ok(b.z > C.board.z + C.ballR - 0.001); }
+      done = ev.find(e => e.type === 'score' || e.type === 'clank');
+    }
+    assert.ok(done, 'finished'); assert.ok(wall > 0, `closest ${near.toFixed(2)}`); assert.deepEqual(types.filter(t => /toss/.test(t)), ['toss', 'board toss', 'catch toss']); if (done.type === 'score') assert.equal(done.sig, 'glass');
+  }
 });
 test('Wonder fills the Gamebreaker faster with tricks, steals and dunks, and with nothing else', () => {
   for (const [players, spark] of [[['wonder', 'tempo'], 0.115], [['wonder', 'sky', 'moose', 'tempo', 'dime', 'rain'], 0.15]]) { // half as fast again in a team, less on her own
@@ -180,5 +208,5 @@ test('any two players can play each other one on one, all the way to the end', (
     const g = new Game({ players: [a, b], target: 5, seed: 40 + n++ }), ai = [new AI(0, 'baller', n), new AI(1, 'baller', n + 50)]; let t = 0;
     for (; g.phase !== 'over' && t < 900; t += DT) { g.update(DT, ai.map(q => q.think(g, DT))); g.drain(); }
     assert.equal(g.phase, 'over', `${a} against ${b} never ended`); assert.ok(g.p.every(p => [p.x, p.y, p.z, p.score].every(Number.isFinite)), `${a} against ${b} went wrong`); assert.equal(g.p[g.winner].score >= 5, true);
-  })); assert.equal(n, 28);
+  })); assert.equal(n, 36);
 });

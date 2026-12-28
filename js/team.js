@@ -11,7 +11,8 @@
   const TASTE = {
     tempo: { near: 0, far: 0.5, cut: 0.8, dish: 1, shoot: 1, lob: 1.1, flash: 0.35 }, sky: { near: 0.4, far: 0.2, cut: 1.7, dish: 0.9, shoot: 0.7, lob: 0.7, flash: 0.15 }, moose: { near: 1.3, far: -1, cut: 0.7, dish: 1.1, shoot: 0.35, lob: 0.5, flash: 0.04 },
     ghost: { near: 0.2, far: 0.1, cut: 1.5, dish: 1, shoot: 0.8, lob: 0.8, flash: 0.2 }, wonder: { near: 0.2, far: 0.3, cut: 1.2, dish: 1, shoot: 0.9, lob: 1, flash: 0.35 },
-    brick: { near: 1.1, far: -0.6, cut: 0.7, dish: 0.9, shoot: 0.6, lob: 0.6, flash: 0.05 }, dime: { near: 0, far: 0.4, cut: 0.9, dish: 1.6, shoot: 0.9, lob: 1.5, flash: 0.45 }, rain: { near: -0.7, far: 1.3, cut: 0.6, dish: 0.8, shoot: 1.7, lob: 0.7, flash: 0.1 },
+    echo: { near: 0, far: 0.4, cut: 1.1, dish: 1.2, shoot: 0.95, lob: 1, flash: 0.3 },
+    breeze: { near: 0, far: 0.6, cut: 1, dish: 1, shoot: 1.1, lob: 0.9, flash: 0.2 }, dime: { near: 0, far: 0.4, cut: 0.9, dish: 1.6, shoot: 0.9, lob: 1.5, flash: 0.45 }, rain: { near: -0.7, far: 1.3, cut: 0.6, dish: 0.8, shoot: 1.7, lob: 0.7, flash: 0.1 },
   };
 
   const SHARE = 0.45; // how hard a team works to keep the shots even, in points per shot
@@ -40,7 +41,7 @@
     worth(g, p, open) {
       const r = hypot(p.x, p.z), t = TASTE[p.id] || TASTE.tempo, gap = clamp((open - 0.7) / 1.5, 0, 1); if (p.down) return 0;
       if (r < 3.4 && p.z > -0.3) return 0.55 + 0.4 * gap; const two = r > C.court.arc; const B = C.shot.base; let c = 0; for (let i = 1; i < B.length; i++) if (r <= B[i][0]) { c = B[i - 1][1] + (B[i][1] - B[i - 1][1]) * (r - B[i - 1][0]) / (B[i][0] - B[i - 1][0]); break; }
-      return (c * p.stats.shot + 0.2 * this.L.sharp - 0.26 * (1 - gap)) * (two ? 1.6 : 1) * (0.7 + 0.3 * min(1.2, t.shoot));
+      return (c * g.touch(p) + 0.2 * this.L.sharp - 0.26 * (1 - gap)) * (two ? 1.6 : 1) * (0.7 + 0.3 * min(1.2, t.shoot));
     }
     // How far ahead of an even share of the shots somebody is, -1 to 1. Good teams keep everybody fed.
     ahead(g, p) { const T = g.p.filter(q => q.team === p.team), n = T.reduce((t, q) => t + q.tally.shots, 0) / T.length; return clamp((p.tally.shots - n) / (n + 1.5), -1, 1); }

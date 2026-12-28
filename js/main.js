@@ -2,7 +2,7 @@
 (function () {
   const SH = window.SH, STEP = SH.config.step, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll('#versus ' + s)], Q = new URLSearchParams(location.search);
   const screens = ['menu', 'versus', 'pause', 'over', 'help'], load = $('#load'), bar = $('#load b'), wait = () => new Promise(r => setTimeout(r, 20));
-  const saved = (() => { try { return JSON.parse(localStorage.getItem('street-hoops')) || {}; } catch (e) { return {}; } })(), set = Object.assign({ size: '1', who: 'tempo', foe: 'brick', us: ['tempo', 'sky', 'moose'], them: ['dime', 'rain', 'brick'], level: 'rookie', target: '11', music: true, sound: true, fps: false }, saved), save = () => { try { localStorage.setItem('street-hoops', JSON.stringify(set)); } catch (e) { /* private window */ } };
+  const saved = (() => { try { return JSON.parse((localStorage.getItem('street-hoops') || '{}').replace(/"brick"/g, '"breeze"')) || {}; } catch (e) { return {}; } })(), set = Object.assign({ size: '1', who: 'tempo', foe: 'breeze', us: ['tempo', 'sky', 'moose'], them: ['dime', 'rain', 'breeze'], level: 'rookie', target: '11', music: true, sound: true, fps: false }, saved), save = () => { try { localStorage.setItem('street-hoops', JSON.stringify(set)); } catch (e) { /* private window */ } };
   let stage, hud, sound, input, game, ai = [], squads = null, mine = -1, pressed = false, stale = false, steer = -1, human = -1, mode = 'load', acc = 0, last = 0, wiped = false, helpFrom = 'menu';
 
   const show = name => { for (const s of screens) $('#' + s).hidden = s !== name; const f = name && $('#' + name).querySelector('.go'); if (f) f.focus({ preventScroll: true }); };
@@ -25,11 +25,11 @@
     const mates = { rookie: 'baller', baller: 'baller', legend: 'legend' }, seed = Q.has('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;
     game = new SH.Game({ players: [...set.us, ...SH.against(set.us, set.them)], target: +set.target, seed, first: 0 }); squads = [new SH.Team(0, mates[set.level], seed + 3), new SH.Team(1, set.level, seed + 7)]; ai = []; mine = 0; human = game.ctrl[0]; pressed = false; input.trio = true; begin();
   }
-  const FACES = ['tempo', 'sky', 'moose', 'wonder', 'dime', 'rain', 'brick', 'ghost'], NOTE = { moose: 'Boards and blocks', tempo: 'Handles', sky: 'Flies', brick: 'Strength', dime: 'Passing, steals', rain: 'Shoots 2s', wonder: 'Spark: fast meter', ghost: 'Speed' };
-  if (!SH.STATS[set.who]) set.who = 'tempo'; if (!SH.STATS[set.foe] || set.foe === set.who) set.foe = set.who === 'brick' ? 'tempo' : 'brick';
-  { const six = [].concat(set.us, set.them); if (six.length !== 6 || set.us.length !== 3 || new Set(six).size !== 6 || !six.every(k => FACES.includes(k))) { set.us = ['tempo', 'sky', 'moose']; set.them = ['dime', 'rain', 'brick']; } delete set.team; delete set.rest; }
-  // The other six only load when somebody wants them. here: who is ready to be seen.
-  const here = new Set(['tempo', 'brick']), coming = {}; const call = k => coming[k] = coming[k] || (async () => { try { await SH.want([k]); stage.recruit([k]); await stage.warm(); here.add(k); } catch (e) { coming[k] = null; throw e; } })();
+  const FACES = ['tempo', 'sky', 'moose', 'wonder', 'dime', 'rain', 'breeze', 'ghost', 'echo'], NOTE = { moose: 'Boards and blocks', tempo: 'Handles', sky: 'Flies', breeze: 'Clutch: late shots', dime: 'Passing, steals', rain: 'Shoots 2s', wonder: 'Spark: fast meter', ghost: 'Speed', echo: 'Sharp eyes: steals' };
+  if (!SH.STATS[set.who]) set.who = 'tempo'; if (!SH.STATS[set.foe] || set.foe === set.who) set.foe = set.who === 'breeze' ? 'tempo' : 'breeze';
+  { const six = [].concat(set.us, set.them); if (six.length !== 6 || set.us.length !== 3 || new Set(six).size !== 6 || !six.every(k => FACES.includes(k))) { set.us = ['tempo', 'sky', 'moose']; set.them = ['dime', 'rain', 'breeze']; } delete set.team; delete set.rest; }
+  // The others only load when somebody wants them. here: who is ready to be seen.
+  const here = new Set(['tempo', 'breeze']), coming = {}; const call = k => coming[k] = coming[k] || (async () => { try { await SH.want([k]); stage.recruit([k]); await stage.warm(); here.add(k); } catch (e) { coming[k] = null; throw e; } })();
   let squad = null; const recruit = () => squad = squad || (async () => {
     const need = FACES.filter(k => !here.has(k)); let n = 0; load.classList.remove('done'); load.firstElementChild.textContent = 'Calling the squad'; bar.style.transform = 'scaleX(0.05)';
     try { await Promise.all(need.map(k => SH.want([k]).then(() => { bar.style.transform = `scaleX(${0.05 + ++n / need.length * 0.6})`; }))); for (const k of need) { stage.recruit([k]); await wait(); } await stage.warm(); for (const k of need) here.add(k); } catch (e) { squad = null; throw e; } finally { if (squad === null) load.classList.add('done'); }
@@ -48,7 +48,7 @@
   }
   // Draws the screen as it is now. Somebody still on the way keeps the last player standing there until they arrive.
   function faceOff(trouble) {
-    const now = picks(), trio = now.length > 2, whose = i => i < now.length / 2 ? 'you' : 'them', on = game ? game.p.map(p => p.id) : trio ? now.slice() : ['tempo', 'brick']; now.forEach((k, i) => { if (!here.has(k)) { const other = now[1 - i]; on[i] = on[i] !== other ? on[i] : ['tempo', 'brick'].find(q => q !== other); call(k).then(() => { if (mode === 'versus') faceOff(); }, () => { if (mode === 'versus' && picks()[i] === k) { const back = picks(); back[i] = on[i]; if (back[0] !== back[1]) choose(back); turn = i; faceOff(true); } }); } else on[i] = k; });
+    const now = picks(), trio = now.length > 2, whose = i => i < now.length / 2 ? 'you' : 'them', on = game ? game.p.map(p => p.id) : trio ? now.slice() : ['tempo', 'breeze']; now.forEach((k, i) => { if (!here.has(k)) { const other = now[1 - i]; on[i] = on[i] !== other ? on[i] : ['tempo', 'breeze'].find(q => q !== other); call(k).then(() => { if (mode === 'versus') faceOff(); }, () => { if (mode === 'versus' && picks()[i] === k) { const back = picks(); back[i] = on[i]; if (back[0] !== back[1]) choose(back); turn = i; faceOff(true); } }); } else on[i] = k; });
     if (!game || on.some((k, i) => game.p[i].id !== k)) game = stage.lineup(on);
     $('#versus h2').textContent = trouble ? 'Try that again' : trio ? `Pick ${turn < 3 ? 'your' : 'their'} three` : turn ? 'Pick your opponent' : 'Pick your player'; $$(trio ? '.crew button' : '.side').forEach((b, i) => { b.classList.toggle('on', i === turn); b.querySelector('.name').textContent = SH.STATS[now[i]].name; b.querySelector('small').textContent = here.has(now[i]) ? NOTE[now[i]] : 'On the way'; });
     for (const b of $('#versus .faces').children) { const i = now.indexOf(b.dataset.id); b.className = i < 0 ? '' : whose(i); b.classList.toggle('soon', i >= 0 && !here.has(b.dataset.id)); b.setAttribute('aria-label', SH.STATS[b.dataset.id].name + (i < 0 ? '' : trio ? `, on ${i < 3 ? 'your' : 'their'} side` : i ? ', your opponent' : ', you')); } place();
@@ -118,7 +118,7 @@
 
   async function boot() {
     const tick = async k => { bar.style.transform = `scaleX(${k})`; await wait(); };
-    await SH.want(['tempo', 'brick', 'crowd']);
+    await SH.want(['tempo', 'breeze', 'crowd']);
     await Promise.all(['"Bowlby One"', '"Sedgwick Ave Display"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f.includes('px') ? f : `40px ${f}`))); await tick(0.88);
     stage = new SH.Stage($('#game'), { low: SH.lite }); await stage.warm(); await tick(0.95); hud = new SH.Hud(); sound = new SH.Sound(); sound.on = set.sound; sound.music = set.music; input = new SH.Input(); SH.screen.playing = () => input.playing; input.bind($('#touch')); wire(); labels(); demo();
     if (Q.has('play')) $(`[name=size][value="${Q.get('play') === '3' ? 3 : 1}"]`).checked = true;

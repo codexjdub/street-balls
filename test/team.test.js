@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { Game, STATS, against, config: C } = require('../js/game.js');
 const { Team } = require('../js/team.js');
 
-const DT = C.step, SIX = ['tempo', 'sky', 'moose', 'dime', 'rain', 'brick'];
+const DT = C.step, SIX = ['tempo', 'sky', 'moose', 'dime', 'rain', 'breeze'];
 const live = (opts = {}) => { const g = new Game({ players: SIX, first: 0, ...opts }); while (g.phase !== 'live') g.update(DT, []); g.drain(); return g; };
 const put = (p, x, z, face) => { p.x = x; p.z = z; p.vx = p.vz = 0; if (face !== undefined) p.face = face; };
 const park = (g, team) => g.p.filter(p => p.team === team).forEach((p, i) => put(p, -7 + i * 1.2, -1.5)); // out of the way
@@ -88,6 +88,6 @@ test('any three can play any other three, all the way to the end', () => {
   }
 });
 test('players of the same build start out guarding each other, whatever order they were picked in', () => {
-  assert.deepEqual(against(['moose', 'tempo', 'sky'], ['brick', 'dime', 'rain']), ['brick', 'dime', 'rain']); assert.deepEqual(against(['tempo', 'sky', 'moose'], ['brick', 'dime', 'rain']), ['dime', 'rain', 'brick']);
-  const them = ['ghost', 'moose', 'wonder'], out = against(['brick', 'dime', 'rain'], them); assert.equal(out[0], 'moose'); assert.deepEqual(out.slice().sort(), them.slice().sort()); assert.deepEqual(them, ['ghost', 'moose', 'wonder']);
+  assert.deepEqual(against(['moose', 'tempo', 'sky'], ['rain', 'dime', 'breeze']), ['rain', 'dime', 'breeze']); assert.deepEqual(against(['tempo', 'sky', 'moose'], ['rain', 'dime', 'breeze']), ['dime', 'breeze', 'rain']);
+  const them = ['ghost', 'moose', 'wonder'], out = against(['rain', 'dime', 'breeze'], them); assert.equal(out[0], 'moose'); assert.deepEqual(out.slice().sort(), them.slice().sort()); assert.deepEqual(them, ['ghost', 'moose', 'wonder']);
 });

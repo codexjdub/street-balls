@@ -12,6 +12,7 @@
   const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'wristL', 'clavR', 'armR', 'foreR', 'handR', 'wristR', 'thighL', 'calfL', 'footL', 'cuffL', 'thighR', 'calfR', 'footR', 'cuffR'];
   // Index, middle, ring and little finger: near and far halves. Then the thumb.
   for (const c of ['L', 'R']) for (const k of ['f0', 'f1', 'f2', 'f3', 'th']) BONES.push(k + 'a' + c, k + 'b' + c);
+  BONES.push('skirtF', 'skirtB'); // the front and the back of a skirt
   const B = {}; BONES.forEach((b, i) => B[b] = i);
   const LEN = { neck: 0.56, arm: 0.325, fore: 0.3, thigh: 0.47, calf: 0.47, ankle: 0.105, stand: 0.98 };
 
@@ -108,13 +109,17 @@
         aim(out[B['tha' + c]], o, d, n); aim(out[B['thb' + c]], v().copy(o).addScaledVector(d, l0 * k), v().copy(d).addScaledVector(hdir, 0.28 + 0.1 * q).addScaledVector(X, -0.1 - 0.5 * q * cl).addScaledVector(palm, 0.1 * q), n); }
       joints['hand' + c] = (joints['hand' + c] || new T.Vector3()).copy(end).addScaledVector(hdir, 0.1 * k); joints['sh' + c] = (joints['sh' + c] || new T.Vector3()).copy(sj);
     }
+    const legs = [];
     for (let i = 0; i < 2; i++) {
-      const c = i ? 'R' : 'L', { to, j, mid, end, po, th, sn } = leg(p, i, W, body, H);
+      const c = i ? 'R' : 'L', { to, j, mid, end, po, th, sn } = legs[i] = leg(p, i, W, body, H);
       aim(out[B['thigh' + c]], j, th, po); aim(out[B['calf' + c]], mid, sn, po);
       aim(out[B['cuff' + c]], mid, mixv(th, sn, 0.42).normalize(), po);
       const fd = get(p, 'l' + c + 'd').normalize(), tip = 1 - 0.6 * max(0, min(1, (to.y - 0.25) / 0.35)), fu = flat(v().copy(sn).multiplyScalar(tip - 1).add(v(0, tip, 0)), fd).normalize(); /* soles stay level near the ground */ basis(out[B['foot' + c]], cross(fu, fd), fu, fd, end);
       joints['foot' + c] = (joints['foot' + c] || new T.Vector3()).copy(end); joints['knee' + c] = (joints['knee' + c] || new T.Vector3()).copy(mid);
     }
+    // The front of a skirt goes with the leg that is further forward, the back with the one that is further back.
+    const [l, r] = legs, a = legs.map(q => Math.atan2(q.th.dot(hf), -q.th.dot(hup))), gap = sqrt((a[0] - a[1]) ** 2 + 0.01) / 2, x = (l.th.dot(hip) + r.th.dot(hip)) / 2, mid = v().copy(l.j).add(r.j).multiplyScalar(0.5);
+    for (const [b, s] of [['skirtF', 1], ['skirtB', -1]]) { const t = (a[0] + a[1]) / 2 + s * gap, k = sqrt(1 - x * x); aim(out[B[b]], mid, v().copy(hf).multiplyScalar(sin(t) * k).addScaledVector(hup, -cos(t) * k).addScaledVector(hip, x), v().copy(hf).multiplyScalar(cos(t)).addScaledVector(hup, sin(t))); }
     return out;
   }
   const frames = () => Array.from({ length: BONES.length }, () => new T.Matrix4());

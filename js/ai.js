@@ -57,7 +57,7 @@
         if (this.saw.go && this.saw.t > this.saw.wait && away < 2) { this.saw.go = false; o.shoot = true; }
         return;
       }
-      if (me.free && away < 1.25 && foe.y < 0.1 && this.rnd() < L.steal * dt * (foe.state === 'trick' ? 0.6 : 1.5) * (foe.speed < 0.6 ? 1.8 : 1)) this.tap(o, 'trick', 0.9);
+      if (me.free && away < 1.25 && foe.y < 0.1 && this.rnd() < L.steal * dt * (foe.state === 'trick' ? 0.6 : 1.5) * (foe.speed < 0.6 ? 1.8 : 1) * (g.reads(me, foe) ? 1.4 : 1)) this.tap(o, 'trick', 0.9);
     }
 
     attack(g, me, foe, o, dt) {

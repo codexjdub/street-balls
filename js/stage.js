@@ -22,7 +22,7 @@
     constructor(canvas, { low = false } = {}) { this.phone = matchMedia('(pointer: coarse)').matches;
       this.low = low; const R = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.CustomToneMapping; R.toneMappingExposure = SH.LOOK.exposure;
       this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(40, 1, 0.1, 400); this.W = SH.buildWorld(this.scene, R, low); this.scene.add(this.W.ball);
-      this.bodies = {}; this.recruit(['tempo', 'brick']);
+      this.bodies = {}; this.recruit(['tempo', 'breeze']);
       const spots = [[-5.6, -3.75], [-4.45, -4.15], [-2.1, -4.1], [-6.9, -4.2], [1.75, -4.1], [2.85, -3.85], [5.1, -4.05], [6.4, -3.75]]; this.fans = SH.models.crowd.map((m, i) => { if (!m) return null; const b = new SH.Body(m); b.edge.value = 0; this.scene.add(b.group); return new SH.Fan(b, spots[i][0], spots[i][1], i); }).filter(Boolean);
       this.dust = new Particles(this.scene, 160, false); this.sparks = new Particles(this.scene, 260, true); this.decals();
       this.mode = 'menu'; this.focus = V(0, 0, 6); this.pos = V(0, 2.6, 13); this.look = V(0, 1.5, 3); this.fwd = { x: 0, z: -1 }; this.fov = 40; this.shake = 0; this.kick = 0; this.time = 0; this.timeScale = 1; this.slow = 0; this.slowTo = 1; this.stop = 0; this.off = V(); this.drawn = V(); this.rimA = 0; this.rimV = 0; this.q = new T.Quaternion(); this.tmp = V(); this.tmp2 = V(); this.scale = 1; this.level = 0; this.ms = 16; this.limit = 21; this.wait = 8000; this.sure = this.slowFor = this.calmFor = 0; this.cut = true;
@@ -81,6 +81,7 @@
       if (e.type === 'contact') { this.shake = 0.5; this.slowmo(0.3, 0.45); }
       if (e.type === 'block') { this.stop = 0.06 * C.show.impact; this.shake = 0.45; this.kick = 4; this.burst(e.x, e.y, e.z, 14, [1, 0.95, 0.8]); this.cheer('shock', 2); }
       if (e.type === 'pass' && e.lob) this.cheer('shock', 1.4); if (e.type === 'catch' && e.oop) { this.stop = 0.03; this.burst(g.ball.x, g.ball.y, g.ball.z, 10, [1, 0.9, 0.5]); } if (e.type === 'rebound' && e.putback) this.burst(g.ball.x, g.ball.y, g.ball.z, 8, [1, 0.9, 0.5]);
+      if (e.type === 'board' && e.toss) { this.burst(e.x, e.y, e.z, 10, [1, 0.9, 0.5]); this.cheer('shock', 1.2); }
       if (e.type === 'steal') { this.kick = 3; this.cheer('up', 1.2); }
       if (e.type === 'score') { g.scorer = this.view.scorer = e.who; this.W.net.kick(e.kind === 'dunk' ? 9 : 5); this.cheer('up', 3); if (e.kind === 'dunk') { this.stop = 0.07 * C.show.impact; this.shake = 0.7 + 0.25 * (e.level || 0) + (e.oop ? 0.3 : 0); this.rimV = 5; this.slowmo(0.45, 0.35); this.burst(0, 3, 0, 20, [1, 0.8, 0.5]); } if (e.gb) this.burst(0, 3, 0, 90, [1, 0.62, 0.12]); }
       if (e.type === 'rim') { this.rimV += e.v * 0.25; this.W.net.kick(1); }
@@ -121,7 +122,7 @@
       g.p.forEach(p => { const u = this.bodies[p.id].glow.value, w = p.gb ? 0.9 + 0.4 * Math.sin(this.time * 9) : 0; u.lerp(this.tmp2.set(w, w * 0.5, w * 0.08), damp(8, dt)); });
 
       for (const f of this.fans) f.update(dt, ball.position); this.dust.update(gdt || dt * 0.05); this.sparks.update(gdt || dt * 0.05); this.W.net.update(Math.min(0.02, gdt), ball.position);
-      const hang = g.p.some(p => p.state === 'hang' && p.t < C.dunk.hang); this.rimV += ((hang ? 0.085 : 0) - this.rimA) * 260 * dt - this.rimV * 9 * dt; this.rimA = clamp(this.rimA + this.rimV * dt * (hang ? 1 : 0.35), -0.1, 0.16); this.W.rim.rotation.x = this.rimA;
+      const hang = g.p.some(p => p.state === 'hang' && p.t < p.act.hold); this.rimV += ((hang ? 0.085 : 0) - this.rimA) * 260 * dt - this.rimV * 9 * dt; this.rimA = clamp(this.rimA + this.rimV * dt * (hang ? 1 : 0.35), -0.1, 0.16); this.W.rim.rotation.x = this.rimA;
       { const me = v.p[this.human], on = me && this.mode !== 'air' && this.mode !== 'podium' && g.phase !== 'over'; let n = 0; if (on) for (const p of v.p) if (p.team === me.team) { const r = this.rings[n++], big = !g.trio ? 1.05 : p.i === this.human ? 1.25 : 0.92; r.size = this.cut ? big : r.size + (big - r.size) * damp(14, dt); r.position.x = p.x; r.position.z = p.z; r.scale.setScalar(r.size * (1 - Math.min(0.4, p.y * 0.3))); r.material.opacity = 0.95 - p.y * 0.4; } this.rings.forEach((r, i) => { r.visible = i < n; }); }
       if (g.trio) this.aim(g, v, dt); else this.mark.visible = this.dots.visible = false;
       this.arc.visible = g.needClear && g.phase === 'live' && g.ball.owner === this.human; if (this.arc.visible) this.arc.material.opacity = 0.55 + 0.35 * Math.sin(this.time * 8);

@@ -117,3 +117,28 @@ export function armholes(body, sleeves) {
   for (const [a, b] of rim) { const c = inside(a), d = inside(b); c.n.copy(a.n); d.n.copy(b.n); more.push({ v: [copy(b), copy(a), c], dim: 0.9 }, { v: [copy(b), c, d], dim: 0.9 }); }
   return more;
 }
+
+// The long hair of somebody else on her own face. Their hair is partly loose sheets and partly the top of their head, so masks painted from the pictures say which is which: long (theirs), own and tail (hers, pressed flat or taken away).
+export function longHair(heads, hair, scalp, them, masks, crown, { from, down }, body) {
+  const at = (m, u, v) => m[Math.min(255, Math.max(0, Math.floor((1 - v) * 256))) * 256 + Math.min(255, Math.max(0, Math.floor(u * 256)))], spots = [[.34, .33, .33], [.6, .2, .2], [.2, .6, .2], [.2, .2, .6], [.45, .45, .1], [.1, .45, .45], [.45, .1, .45]];
+  const isHair = ({ v: [a, b, c] }, m, no) => spots.reduce((n, [i, j, k]) => n + [no, 1, 0][at(m, a.u * i + b.u * j + c.u * k, a.v * i + b.v * j + c.v * k)], 0) > 0;
+  for (const t of heads) if (t.v.every(q => 1 - q.v > 0.58) && isHair(t, masks.tail, -1)) scalp.add(t);
+  const done = new Set(); for (const q of heads.flatMap(t => t.v)) if (!done.has(q)) { done.add(q); q.p.lerp(crown, 0.16 * at(masks.own, q.u, q.v) / 255); }
+  hair.length = 0; const take = (t, v0) => hair.push({ ...t, v: t.v.map(q => { const r = copy(q); r.v = v0 + q.v * 0.5; return r; }) });
+  for (const t of them) if (t.kind === 'hair') take(t, 0.5); else if (t.kind === 'head' && isHair(t, masks.long, 0) && !(t.v.every(q => q.p.y < 1.69) && t.v.some(q => q.p.z > -0.02 && Math.abs(q.p.x) < 0.1))) take(t, 0);
+  for (const t of hair) for (const q of t.v) { if (q.p.y > 1.6) q.p.x *= 1.012; if (q.p.y < from) q.p.y = from - (from - q.p.y) * down; }
+  const ray = new T.Ray(), hit = V(), back = body.filter(t => t.part === 'top' && t.v.some(q => q.p.y > 1.2 && q.p.z < 0)), high = (x, y) => { ray.set(V(x, y, -1), V(0, 0, 1)); let z = 9; for (const t of back) if (ray.intersectTriangle(t.v[0].p, t.v[1].p, t.v[2].p, false, hit)) z = Math.min(z, hit.z); return z; };
+  for (const t of hair) for (const q of t.v) if (q.p.z < 0 && q.p.y < 1.7) q.p.z = Math.min(q.p.z, high(q.p.x, q.p.y) - 0.027); // it lies on her back, not in it
+  for (let k = 0; k < 2; k++) { const push = new Map(), key = q => q.p.toArray().map(v => v.toFixed(4)).join(); // nor does a shoulder come through between two points of it
+    for (const { v } of hair) if (v.every(q => q.p.z < 0.01 && q.p.y < 1.72)) { let by = 0; for (const [i, j, l] of spots) { const p = V().addScaledVector(v[0].p, i).addScaledVector(v[1].p, j).addScaledVector(v[2].p, l), z = high(p.x, p.y); if (z < 1 && p.z - z < 0.02) by = Math.max(by, p.z - z + 0.007); } if (by) for (const q of v) push.set(key(q), Math.max(by, push.get(key(q)) || 0)); }
+    for (const q of hair.flatMap(t => t.v)) q.p.z -= push.get(key(q)) || 0; }
+}
+// Open edges of a mesh inside a box, as loops, the longest first.
+export function loops(list, ok) {
+  const E = new Map(); for (const t of list) for (let i = 0; i < 3; i++) { const a = t.v[i], b = t.v[(i + 1) % 3], k = pair(a, b); if (at4(a) !== at4(b)) E.set(k, E.has(k) ? null : [a, b]); }
+  const next = new Map(), put = (a, b) => (next.get(at4(a)) || next.set(at4(a), { q: a, to: new Set() }).get(at4(a))).to.add(at4(b)); for (const e of E.values()) if (e && ok(e[0]) && ok(e[1])) { put(...e); put(e[1], e[0]); }
+  const out = [], seen = new Set(); for (const s of [...next.keys()].sort((a, b) => next.get(a).to.size - next.get(b).to.size)) { if (seen.has(s)) continue; const l = []; let k = s; while (k && !seen.has(k)) { seen.add(k); l.push(next.get(k).q); k = [...next.get(k).to].find(n => !seen.has(n)); } l.closed = l.length > 2 && next.get(at4(l[l.length - 1])).to.has(at4(l[0])); out.push(l); }
+  return out.sort((a, b) => b.length - a.length);
+}
+// The neck goes further down, so no gap shows inside a wide collar.
+export function neckDown(heads, z0, by = 0.07) { const L = loops(heads, q => q.p.y > 1.4 && q.p.y < 1.74)[0]; if (!L) return; const n = L.length, low = L.map(q => { const r = copy(q); r.p.y -= by; r.p.x *= 1.12; r.p.z = z0 + (r.p.z - z0) * 1.12; r.n.set(q.p.x, 0.25, q.p.z - z0).normalize(); return r; }); for (let i = 0; i < (L.closed ? n : n - 1); i++) { const j = (i + 1) % n; for (const v of [[L[i], low[i], L[j]], [L[j], low[i], low[j]]]) { heads.push({ kind: 'head', part: 'top', v: v.map(copy) }, { kind: 'head', part: 'top', v: [v[0], v[2], v[1]].map(copy) }); } } }

@@ -1,0 +1,60 @@
+// Breeze's Chinese silk dress, a qipao: a bodice with short sleeves made from somebody's T-shirt, a high collar, a skirt with a slit at each side, and high heels. qipao.py paints it.
+import * as T from 'three'; import { R, V, sst } from './person.mjs'; import { copy, loops } from './shape.mjs'; const B = R.B;
+const lerp = (a, b, k) => a + (b - a) * k, up = V(0, 1, 0);
+const cloth = t => t.part === 'top' && t.v.every(q => q.u > 0.328 && q.u < 0.672 && 1 - q.v < 0.8);
+// Puts the bodice on its own picture: the shirt fills it down to 0.8, the yoke and the collar lie below that.
+const onto = t => { for (const q of t.v) q.u = (q.u - 0.335) / 0.33; return t; };
+export function bodice(them, heads, zn) {
+  const all = them.tris.filter(t => t.kind === 'body' && (t.part === 'top' || t.part === 'hand')).map(t => ({ ...t, v: t.v.map(copy) })), shirt = all.filter(t => cloth(t) && t.v.some(q => q.p.y > 1.04)), arms = all.filter(t => !cloth(t) && t.v.every(q => Math.abs(q.p.x) > 0.17));
+  // The open edge round the neck, and where it is in any direction.
+  const L = loops(shirt, q => q.p.y > 1.5 && Math.abs(q.p.x) < 0.11)[0];
+  const ang = q => { const a = Math.atan2(q.p.x, q.p.z - zn); return a < -0.02 ? a + Math.PI * 2 : a; }, ring = L.map(q => [ang(q), q]).sort((a, b) => a[0] - b[0]); ring.push([ring[0][0] + Math.PI * 2, ring[0][1]]); ring.unshift([ring[ring.length - 2][0] - Math.PI * 2, ring[ring.length - 2][1]]);
+  const edge = a => { let i = 1; while (i < ring.length - 1 && ring[i][0] < a) i++; const [a0, p] = ring[i - 1], [a1, q] = ring[i], f = Math.min(1, Math.max(0, (a - a0) / (a1 - a0 || 1))), r = copy(f < 0.5 ? p : q); r.p.lerpVectors(p.p, q.p, f); r.n.lerpVectors(p.n, q.n, f).normalize(); return r; };
+  // The skin of her neck, without the tied hair behind it.
+  const ray = new T.Ray(), hit = V(), skin = (a, y) => { ray.set(V(0, y, zn), V(Math.sin(a), 0, Math.cos(a))); let r = 0; for (const t of heads) if (ray.intersectTriangle(t.v[0].p, t.v[1].p, t.v[2].p, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < 0.098) r = Math.max(r, d); } return r; };
+  const n = 56, low = a => 1.58 + 0.076 * (1 - Math.cos(a)) / 2, smooth = (f, w = 3) => { for (let j = 0; j < w; j++) f = f.map((v, i) => (f[(i + n - 1) % n] + 2 * v + f[(i + 1) % n]) / 4); return f; }, A = Array.from({ length: n }, (_, i) => i / n * Math.PI * 2), tall = 0.043, rows = 4;
+  const fill = f => { for (let j = 0; j < 9; j++) f = f.map((v, i) => v > 0.02 ? v : Math.max(f[(i + n - 1) % n], f[(i + 1) % n])); return f; }, base = smooth(fill(A.map(a => skin(a, low(a)))).map(v => v + 0.009)), high = smooth(fill(A.map(a => skin(a, low(a) + tall)))), rTop = base.map((v, i) => Math.max(high[i] + 0.006, v - 0.012));
+  // The skin of her neck and shoulders stays under the cloth.
+  const done = new Set(); for (const t of heads) for (const q of t.v) if (!done.has(q)) { done.add(q); const dx = q.p.x, dz = q.p.z - zn, r = Math.hypot(dx, dz), a = Math.atan2(dx, dz), i = Math.round((a < 0 ? a + Math.PI * 2 : a) / (Math.PI * 2) * n) % n, y = low(a) + 0.022; if (r < 0.15 && q.p.y < y && r > base[i] - 0.008) { const k = (base[i] - 0.008) / r; q.p.x *= k; q.p.z = zn + dz * k; } }
+  const cols = [...A, Math.PI * 2].map((a, c) => { const i = c % n, q = edge(a % (Math.PI * 2)), dir = V(Math.sin(a), 0, Math.cos(a)), foot = dir.clone().multiplyScalar(base[i]).add(V(0, low(a), zn)), u = c / n, yoke = [], rise = [], x = Math.sin(a) * base[i], dip = Math.cos(a) > 0 ? 0.007 * Math.exp(-((x / 0.009) ** 2)) : 0;
+    for (let j = 0; j <= 4; j++) { const f = j / 4, r = copy(q); r.p.lerpVectors(q.p, foot, f); r.p.y += 0.006 * Math.sin(f * Math.PI); r.n.copy(q.n).lerp(V(dir.x, 0.9, dir.z).normalize(), f * 0.3).normalize(); r.u = u; r.v = 1 - (0.82 + 0.06 * f); yoke.push(r); }
+    for (let j = 0; j <= rows; j++) { const f = j / rows, r = copy(q); r.p.copy(dir).multiplyScalar(lerp(base[i], rTop[i], f) + 0.0015 * Math.sin(f * Math.PI)).add(V(0, low(a) + (tall - dip) * f, zn)); r.n.set(dir.x, 0.12, dir.z).normalize(); r.u = u; r.v = 1 - (0.90 + 0.08 * f); r.w = new Map([[B.neck, 0.55 + 0.25 * f], [B.chest, 0.45 - 0.25 * f]]); rise.push(r); }
+    yoke[4].w = new Map(rise[0].w); return { yoke, rise, dir }; });
+  const more = [], face = (a, b, dim) => { for (let j = 0; j + 1 < a.length; j++) for (const v of [[a[j], b[j], a[j + 1]], [a[j + 1], b[j], b[j + 1]]]) more.push({ kind: 'body', part: 'top', pic: 'gown', v: v.map(copy), dim }); }, inn = c => c.rise.map(q => { const r = copy(q); r.p.addScaledVector(c.dir, -0.0035); r.n.negate(); return r; });
+  for (let i = 0; i < n; i++) { const a = cols[i], b = cols[i + 1], c = inn(a), d = inn(b); face(a.yoke, b.yoke); face(a.rise, b.rise); face(d, c, 0.6); face([a.rise[rows], c[rows]].map(copy).map(q => (q.n.copy(up), q)), [b.rise[rows], d[rows]].map(copy).map(q => (q.n.copy(up), q))); }
+  return [...shirt.map(onto).map(t => ({ ...t, pic: 'gown' })), ...more, ...arms.map(t => ({ ...t, pic: 'body' }))];
+}
+// The skirt: rings from the waist to the hem, just outside the body and closed in front of and behind the legs. Below the slits the front and the back are separate, and part a little with the legs. What is under it is drawn in a little, so that it never comes through.
+export function panels(tris, org, { top, to, slit }) {
+  const n = 112, K = 112, side = [n / 4, n * 3 / 4], h = org('thighL'), zc = h.z - 0.012, m = Math.round((top - to) / 0.034), y = j => top + (to - top) * j / m, js = Math.round((top - slit) / (top - to) * m), step = 0.0085 * (top - to) / m / 0.0378, ray = new T.Ray(), hit = V();
+  const under = tris.filter(t => !t.loose && t.part !== 'hand' && t.v.every(q => Math.abs(q.p.x) < 0.26)), near = under.filter(t => t.v.some(q => q.p.y < top + 0.03) && t.v.some(q => q.p.y > to - 0.03)), pts = near.flatMap(t => t.v);
+  const far = Array.from({ length: m + 1 }, (_, j) => Array.from({ length: K }, (_, i) => { const a = i / K * Math.PI * 2; ray.set(V(0, y(j), zc), V(Math.sin(a), 0, Math.cos(a))); let r = 0; for (const t of near) if (ray.intersectTriangle(t.v[0].p, t.v[1].p, t.v[2].p, false, hit)) r = Math.max(r, hit.distanceTo(ray.origin)); return r; })), R0 = [];
+  for (let j = 0; j <= m; j++) { let r = far[j].map((_, i) => { let v = 0; for (let d = -4; d <= 4; d++) for (const e of [-1, 0, 1]) v = Math.max(v, far[Math.min(m, Math.max(0, j + e))][(i + d + K) % K] - Math.abs(d) * 0.002 - Math.abs(e) * 0.004 * (j ? 1 : 3)); return v; }); for (let k = 0; k < 3; k++) r = r.map((v, i) => Math.max(v, (r[(i + K - 3) % K] + r[(i + 3) % K]) / 2)); R0.push(r.map((v, i) => Math.max(v, j ? R0[j - 1][i] - step : 0))); }
+  const point = (i, j, half) => { const Y = y(j), F = (top - Y) / 0.34, a = i / n * Math.PI * 2, g = i % K, r = R0[j][g] + 0.007 * sst(-0.02, 0.09, top - Y) + 0.001, p = V(Math.sin(a) * r, Y, zc + Math.cos(a) * r), ahead = half ? half > 0 : Math.cos(a) > 0;
+    let b, d = 9; for (const q of pts) { const e = q.p.distanceToSquared(p); if (e < d) { d = e; b = q; } } // moves with the body under it, and further down with the legs: see skirtF and skirtB in rig.js
+    const free = sst(slit + 0.04, slit - 0.07, Y), pan = Math.max(sst(0.1, 0.62, Math.abs(Math.cos(a))) * (1 - 0.8 * sst(0.012, 0.085, Math.abs(p.x))), 0.3 * free), k = 0.98 * sst(0.06, 0.6, F), own = 1 - sst(0.3, 0.75, F), w = new Map();
+    for (const [src, s] of [[b.w, own], [[[B.hips, 1 - k], [ahead ? B.skirtF : B.skirtB, k * pan], [p.x > 0 ? B.thighL : B.thighR, k * (1 - pan)]], 1 - own]]) for (const [bone, x] of src) w.set(bone, (w.get(bone) || 0) + x * s);
+    return { p, n: V(), u: i / n, v: 1 - j / m, w, near: b.n }; };
+  const grid = Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => { const s = side.includes(i) && j > js; return s ? [point(i, j, i < n / 2 ? 1 : -1), point(i, j, i < n / 2 ? -1 : 1)] : [point(i, j)]; })), before = g => g[0], after = g => g[g.length - 1];
+  const out = []; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = after(grid[j][i]), b = after(grid[j + 1][i]), c = before(grid[j + 1][i + 1]), d = before(grid[j][i + 1]); out.push([a, b, c], [a, c, d]); }
+  for (const [a, b, c] of out) { const f = V().crossVectors(b.p.clone().sub(a.p), c.p.clone().sub(a.p)); for (const q of [a, b, c]) q.n.add(f); } for (const row of grid) { row[0][0].n.add(row[n][0].n); row[n][0].n.copy(row[0][0].n); for (const g of row) { if (g.length > 1) { const s = g[0].n.clone().add(g[1].n); g[0].n.copy(s); g[1].n.copy(s); } for (const q of g) q.n.normalize(); } }
+  for (let j = 0; j < 3; j++) for (const g of grid[j]) for (const q of g) q.n.lerp(q.near, [1, 0.6, 0.25][j]).normalize(); // no seam at the waist
+  const seen = new Set(); for (const q of under.flatMap(t => t.v)) if (!seen.has(q)) { seen.add(q); const k = 0.14 * sst(slit - 0.03, slit + 0.06, q.p.y) * (1 - sst(top - 0.05, top - 0.015, q.p.y)), c = Math.max(-Math.abs(h.x), Math.min(Math.abs(h.x), q.p.x)); q.p.x += (c - q.p.x) * k; q.p.z += (h.z - q.p.z) * k; }
+  for (const t of under) if (t.v.every(q => q.p.y < top - 0.02 && q.p.y > to - 0.04)) t.light = 0.4; // not pitch dark under there when a knee goes up
+  const inside = q => { const r = copy(q); r.p.addScaledVector(q.n, -0.003); r.n.negate(); return r; }; return [...out.map(v => ({ kind: 'body', part: 'cloth', v: v.map(copy) })), ...out.map(([a, b, c]) => ({ kind: 'body', part: 'cloth', dim: 0.45, light: 0.3, v: [a, c, b].map(inside) }))];
+}
+
+// High heels from somebody else's feet, on the legs of the bare one: the leg above takes over smoothly, the heel gets higher and slimmer.
+export function heels(them, under, axis, join) {
+  const list = them.filter(t => t.kind === 'body' && (t.part === 'leg' || t.part === 'shoe') && t.v.some(q => q.p.y < join)).map(t => ({ kind: 'body', part: 'pump', v: t.v.map(copy) })), ray = new T.Ray(), hit = V(), pts = under.flatMap(t => t.v).filter(q => q.p.y < join + 0.08), done = new Set();
+  // The shoes are open at the toes. A cap over each opening, from rim to rim, closes them.
+  const key = q => q.p.toArray().map(v => v.toFixed(4)).join(), inner = q => { const x = Math.abs(q.u - 0.5), d = 1 - q.v; return x > 0.276 && x < 0.303 && d > 0.0105 && d < 0.034; };
+  for (const s of [1, -1]) { const tip = list.flatMap(t => t.v).filter(q => q.p.x * s > 0 && q.p.z > 0.15 && 1 - q.v < 0.13), edge = new Set(tip.filter(inner).map(key)), rim = [...new Map(tip.filter(q => !inner(q) && edge.has(key(q))).map(q => [key(q), q])).values()], c = copy(rim[0]), sum = f => rim.reduce((a, q) => a + f(q), 0) / rim.length;
+    c.p.set(sum(q => q.p.x), sum(q => q.p.y), sum(q => q.p.z)); c.u = sum(q => q.u); c.v = sum(q => q.v); c.n.set(0.16 * s, 0.25, 1).normalize(); const turn = q => Math.atan2(q.p.y - c.p.y, (q.p.x - c.p.x) * s); rim.sort((p, q) => turn(p) - turn(q)); c.p.addScaledVector(c.n, 0.004);
+    rim.forEach((q, i) => { const r = rim[(i + 1) % rim.length]; list.push({ kind: 'body', part: 'pump', v: (s > 0 ? [c, q, r] : [c, r, q]).map(copy) }); }); }
+  for (const t of list) for (const q of t.v) if (!done.has(q)) { done.add(q);
+    const d = 1 - q.v; q.v = 1 - (d < 0.3 ? 0.45 + d : d - 0.05); const k = sst(0.125, join - 0.01, q.p.y);
+    if (k > 0) { const a = axis(q.p.x > 0 ? 1 : -1, q.p.y), dir = V(q.p.x - a.x, 0, q.p.z - a.z), r = dir.length(); dir.normalize(); ray.set(V(a.x, q.p.y, a.z), dir); let far = 0; for (const s of under) if (s.v[0].p.x * a.x > 0 && ray.intersectTriangle(s.v[0].p, s.v[1].p, s.v[2].p, false, hit)) far = Math.max(far, hit.distanceTo(ray.origin)); if (far) { const R = lerp(r, far - 0.0004, k); q.p.x = a.x + dir.x * R; q.p.z = a.z + dir.z * R; let b, e = 9; for (const s of pts) { const f = s.p.distanceToSquared(q.p); if (f < e) { e = f; b = s; } } q.n.lerp(b.n, k).normalize(); } }
+    const s = q.p.x > 0 ? 1 : -1, y = q.p.y, back = sst(0.1, 0.0, q.p.z); if (y < 0.03 && q.p.z < 0.01) { const cx = s * 0.158, cz = -0.034, f = 0.62; q.p.x = cx + (q.p.x - cx) * f; q.p.z = cz + (q.p.z - cz) * f; } q.p.y += 0.017 * back * sst(0.004, 0.032, y) * (1 - sst(0.05, 0.115, y)); }
+  return list;
+}

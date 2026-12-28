@@ -23,6 +23,10 @@
     layup: { range: 2.7, time: 0.5, height: 0.62, base: 0.86, contest: 0.36 },
     euro: { near: 1.1, range: 3.6, foe: 2.1, steps: 0.5, side: 0.72, base: 0.8 }, // steps: time spent on the ground, one foot each way
     dunk: { range: 2, turboRange: 3.875, gbRange: 6.5, height: 1.666, miss: 0.04, missPerLevel: 0.08, block: 0.403, poster: 0.77, crowded: 0.3, hang: 0.5 },
+    glass: { time: 0.54, y: 3.52, wide: 0.5, arc: 0.1 }, // off the backboard to yourself. time: the least it takes from the tap to the rim; y, wide: where on the board
+    elbow: 0.95, // how long somebody hangs from the rim by the elbow
+    eyes: 1.1, // for this long after a trick some players read the other one better
+    clutch: 3, // so close to the winning score that some players shoot better
     jump: { v: 4.0, reach: 2.45 },
 
     steal: { time: 0.46, hitAt: 0.12, range: 1.3, chance: 0.26, idle: 0.1, turbo: 0.14 },
