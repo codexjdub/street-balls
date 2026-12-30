@@ -154,7 +154,9 @@
     }
   }
 
-  function basketball(r) { const c = canvas(1024, 512, x => { x.fillStyle = '#c4561c'; x.fillRect(0, 0, 1024, 512); over(x, grit, 1024, 512, 1, 'overlay', 0.55); over(x, cloudT, 1024, 512, 1, 'soft-light', 0.5); x.strokeStyle = '#16100d'; x.lineWidth = 11; x.beginPath(); x.moveTo(0, 256); x.lineTo(1024, 256); for (const u of [0, 256, 512, 768, 1024]) { x.moveTo(u, 0); x.lineTo(u, 512); } x.stroke(); for (const u of [128, 640]) for (const s of [0, 256]) { x.beginPath(); x.ellipse(u + s, 256, 78, 170, 0, 0, 7); x.stroke(); } }), m = new T.Mesh(new T.SphereGeometry(r, 32, 24), new T.MeshStandardMaterial({ map: texture(c), roughness: 0.62, bumpMap: texture(grit, 5, 3, false), bumpScale: 1.4 })); m.castShadow = m.receiveShadow = true; return m; }
+  const skin = (rubber, seam, glow = 0) => { const c = canvas(1024, 512, x => { x.fillStyle = rubber; x.fillRect(0, 0, 1024, 512); over(x, grit, 1024, 512, 1, 'overlay', 0.55); over(x, cloudT, 1024, 512, 1, 'soft-light', 0.5); x.strokeStyle = seam; x.lineWidth = 11; x.beginPath(); x.moveTo(0, 256); x.lineTo(1024, 256); for (const u of [0, 256, 512, 768, 1024]) { x.moveTo(u, 0); x.lineTo(u, 512); } x.stroke(); for (const u of [128, 640]) for (const s of [0, 256]) { x.beginPath(); x.ellipse(u + s, 256, 78, 170, 0, 0, 7); x.stroke(); } }), map = texture(c), m = new T.MeshStandardMaterial({ map, roughness: 0.62, bumpMap: texture(grit, 5, 3, false), bumpScale: 1.4 }); if (glow) Object.assign(m, { metalness: 0.5, roughness: 0.3, emissive: new T.Color('#fff'), emissiveMap: map, emissiveIntensity: glow }); return m; };
+  const goldBall = () => skin('#ffbe1c', '#4a2c00', 0.32); // the prize for winning a street run
+  function basketball(r) { const m = new T.Mesh(new T.SphereGeometry(r, 32, 24), skin('#c4561c', '#16100d')); m.castShadow = m.receiveShadow = true; return m; }
 
   function boombox() {
     const G = new T.Group(), b = (w, h, d, x, y, z, c, m = 0.3, r = 0.4) => slab(G, w, h, d, std(c, r, m), x, y, z); b(0.78, 0.4, 0.2, 0, 0.2, 0, '#b9bbbc', 0.8, 0.32); b(0.74, 0.36, 0.02, 0, 0.2, 0.1, '#1d1e21');
@@ -191,6 +193,6 @@
     for (const [x, z, h, d] of [[-8.6, -8, 7.6, 24], [7.4, -8.2, 8.2, 26], [11.6, 2, 6.6, 18], [-11.4, 4.5, 7, 18]]) { const t = tree(h, '#a9c46a', low ? d >> 1 : d); t.position.set(x, 0, z); S.add(t); }
     const bx = boombox(); bx.position.set(3.95, 0.3, -4.1); bx.rotation.y = -0.35; const c1 = crate('#2f5fa8'); c1.position.set(3.95, 0, -4.15); c1.rotation.y = 0.2; const c2 = crate('#b5392c'); c2.position.set(-3.25, 0, -4.2); c2.rotation.y = 0.5; S.add(bx, c1, c2);
     scene.add(merge(S)); const h = hoop(P.hoop); scene.add(h.group);
-    return { sun, rim: h.rim, net: new Net(scene), ball: basketball(SH.config.ballR), sunDir: V(...P.sun) };
+    return { sun, rim: h.rim, net: new Net(scene), ball: basketball(SH.config.ballR), goldBall, sunDir: V(...P.sun) };
   };
 })();

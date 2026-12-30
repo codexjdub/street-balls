@@ -58,10 +58,17 @@
     lineup(ids) {
       const g = new SH.Game({ players: ids, target: 99 }); g.phase = 'live'; g.posing = true; g.update = () => {}; g.has = () => false; g.ball.mode = 'loose'; g.ball.owner = -1; g.p.forEach(p => p.place(0, 3.35, p.team ? (g.trio ? -0.16 : -0.2) : (g.trio ? 0.16 : 0.2))); this.mode = 'versus'; this.show(g, -1); this.pos.set(0, 1.75, 10.2); this.pair(0, SH.screen.h); return g;
     }
+    // Your street-run crew, you first. The first two stand up front, or after the final you alone, and the others behind them.
+    crew(ids, won) {
+      const g = this.lineup(ids.slice(0, 2)), P = g.p[0].constructor; ids.slice(2).forEach((k, i) => g.p.push(new P(i + 2, k, g.p[0].side))); g.crew = won ? 'won' : 'on'; this.show(g, -1); this.pair(0, SH.screen.h); return g;
+    }
+    // The gold ball, or the everyday one.
+    gild(on) { const b = this.W.ball; this.plain = this.plain || b.material; if (on) this.gold = this.gold || this.W.goldBall(); b.material = on ? this.gold : this.plain; }
     // Where they stand, and how many pixels make a meter, so that they fill the space from top to bottom (in pixels) on any screen. at: how far each is from the middle of the picture.
     pair(top, bottom) {
       const { w, h } = SH.screen, tall = w < h, g = this.game, fit = (high, wide) => Math.max(20, Math.min((bottom - top) / high, w / 2 / wide)); let px, x;
-      if (g.trio) { // the first pick up front, the other two behind on either side
+      if (g.crew) { const won = g.crew === 'won', many = tall && g.p.length > 5, back = tall ? many ? [[-1.42, 2.6], [1.42, 2.6], [-0.3, 1.5], [0.32, 1.6]] : [[-1.05, 2.5], [1.05, 2.5], [0, 2.2]] : [[-1.55, 2.9], [1.55, 2.9], [-2.45, 2.6], [2.45, 2.6]], front = won ? [[0, 4], ...(tall ? [[-0.72, 3.1], [0.72, 3.1]] : [[-1.05, 3.4], [1.05, 3.4]])] : [[many ? -0.68 : -0.52, 3.6], [many ? 0.68 : 0.52, 3.6], ...back]; px = fit(2.3, tall ? many ? 1.62 : 1.3 : 2.9); x = 0; g.p.forEach((p, i) => { [p.x, p.z] = front[i]; p.face = -0.1 * p.x; }); }
+      else if (g.trio) { // the first pick up front, the other two behind on either side
         const wide = tall ? 1.46 : 3.2; px = fit(2.24, wide); const spare = Math.max(0, w / 2 / px - wide), gap = tall ? 0.34 + Math.min(0.36, spare * 0.3) : 0.8, z = tall ? 2.6 : 3.1, spots = [[tall ? 0 : 0.14, 3.6], [-gap, z], [gap, z]]; x = tall ? 0.72 + Math.min(0.6, spare * 0.45) : 1.95 + Math.min(0.4, spare * 0.5); g.p.forEach((p, i) => { const [a, z] = spots[i % 3], s = p.team ? 1 : -1; p.x = s * (x - a); p.z = z; });
       } else { px = fit(2.16, tall ? 1.16 : 1.56); x = tall ? clamp(w / 4 / px, 0.6, 1.5) : 1; g.p.forEach((p, i) => { p.x = i ? x : -x; }); }
       const t = g.p.find(p => p.id === 'tempo'); if (t) { const k = this.bodies.tempo.size || 1, a = t.face + 0.22, u = -0.36 * k, v = 0.05 * k; Object.assign(g.ball, { x: t.x + u * Math.cos(a) + v * Math.sin(a), y: 1.06 * k, z: t.z - u * Math.sin(a) + v * Math.cos(a) }); } /* on Tempo's hip */ else Object.assign(g.ball, { x: 0, y: C.ballR, z: 3.7 }); // or on the ground, between them

@@ -20,12 +20,18 @@
     const x = c.getContext('2d'); x.font = `${size}px "Bowlby One"`; const lines = text.split('\n'), w = Math.max(...lines.map(l => x.measureText(l).width)) * 0.86 * 1.32 + size * 0.5; c.width = w; c.height = size * (1.95 + (lines.length - 1) * 1.25); lines.forEach((l, i) => P().piece(c.getContext('2d'), l, w / 2 + (i ? size * 0.35 : -size * 0.05) * (lines.length > 1 ? 1 : 0), size * (0.88 + i * 1.22), size, Array.isArray(palette) ? palette[i] : palette)); return c;
   }
 
+  // The champion's crown.
+  function crown(c) {
+    const x = c.getContext('2d'); c.width = 300; c.height = 200; x.lineJoin = 'round'; x.beginPath(); for (const p of [[52, 160], [34, 62], [96, 108], [150, 34], [204, 108], [266, 62], [248, 160]]) x.lineTo(...p); x.closePath(); for (const [k, w] of [['#fff', 36], ['#121016', 23]]) { x.strokeStyle = k; x.lineWidth = w; x.stroke(); }
+    const g = x.createLinearGradient(0, 40, 0, 160); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#ffb021'); x.fillStyle = g; x.fill();
+  }
+
   class Hud {
     constructor() {
       this.el = { hud: $('#hud'), calls: $('.calls'), big: $('.big'), tip: $('.tip'), meter: $('.meter'), bar: $('.meter canvas'), turbo: $('.turbo'), shot: $('#shot'), fx: $('#fx'), wipe: $('#wipe'), plates: [$('#plate0'), $('#plate1')] };
       this.words = {}; for (const [k, t, p] of [['ankles', 'ANKLE BREAKER', HOT], ['poster', 'POSTERIZED', HOT], ['block', 'REJECTED', COOL], ['gamebreaker', 'GAMEBREAKER', HOT], ['broke', 'GAME BROKEN', HOT], ['oop', 'ALLEY-OOP', HOT]]) this.words[k] = word(t, p);
       for (const c of document.querySelectorAll('.go canvas')) spray(c, 266, 112, '#c3202b', { drips: 3, thick: 0.72 }); word('VS', HOT, $('#versus .court canvas'), 150);
-      word('STREET\nHOOPS', [Object.assign({}, HOT, { deep: '#1b2f6b' }), COOL], $('#logo'), 200); this.wipes = {}; for (const c of [YOU, THEM]) this.wipes[c] = this.wipeArt(c); this.el.tags = [0, 1].map(() => { const d = document.createElement('div'); d.className = 'mate'; d.hidden = true; d.append(document.createElement('b'), document.createElement('span')); this.el.hud.append(d); return d; }); // drips and names
+      word('STREET\nHOOPS', [Object.assign({}, HOT, { deep: '#1b2f6b' }), COOL], $('#logo'), 200); for (const c of document.querySelectorAll('.crown')) crown(c); this.wipes = {}; for (const c of [YOU, THEM]) this.wipes[c] = this.wipeArt(c); this.el.tags = [0, 1].map(() => { const d = document.createElement('div'); d.className = 'mate'; d.hidden = true; d.append(document.createElement('b'), document.createElement('span')); this.el.hud.append(d); return d; }); // drips and names
       const z = $('#shot i'), S = C.shot, span = S.latest, at = v => (v / span) * 100; z.style.bottom = at(S.ideal - S.perfect - 0.012) + '%'; z.style.height = at(S.perfect * 2 + 0.024) + '%';
       const f = document.createElement('canvas'); spray(f, 480, 80, '#121016', { drips: 0, thick: 0.72 }); const a = document.createElement('canvas'); spray(a, 480, 80, '#ffb021', { drips: 3, thick: 0.52 }); this.barBack = f; this.barFill = a; this.el.bar.width = 960; this.el.bar.height = 160;
     }
@@ -80,6 +86,13 @@
         const q = M[i]; d.hidden = !on; if (!on) return; const [x, y, ok] = stage.head(q.i), W = SH.screen.w, H = SH.screen.h, m = 46, X = ok ? x : W - x, cx = clamp(X, m, W - m), cy = clamp(ok ? y - 26 : H - 80, 90, H - 90), out = !ok || X < m || X > W - m || y - 26 > H - 90; if (d.dataset.n !== q.id) { d.dataset.n = q.id; d.firstChild.textContent = q.stats.name; }
         d.style.transform = `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) translate(-50%,-100%)`; const to = me.aim === q.i && g.has(me), lob = to && (this.lobT = g.lobOdds(me, q) > 0.6 ? 0.25 : Math.max(0, this.lobT - 1 / 60)) > 0; d.classList.toggle('to', to); d.classList.toggle('lob', lob); d.classList.toggle('out', out); if (out) d.lastChild.style.transform = `rotate(${(ok && y - 26 > H - 90 && X > m && X < W - m) || !ok ? 90 : X < m ? 180 : 0}deg)`;
       });
+    }
+    // Painted over your crew when somebody joins, and when the run is won.
+    title(c, text) { word(text.toUpperCase(), HOT, c, 170); c.setAttribute('aria-label', text); }
+    // The street run as a line on the ground: solid gold as far as you have come, dots for what is left.
+    path(c, stops, now) {
+      const x = c.getContext('2d'); c.width = c.offsetWidth * 2; c.height = c.offsetHeight * 2; x.scale(2, 2); x.lineCap = x.lineJoin = 'round'; const at = stops.map(s => [s.offsetLeft + s.offsetWidth / 2 - c.offsetLeft, s.offsetTop + s.offsetHeight / 2 - c.offsetTop]); at.unshift([5, at[0][1] + 8]);
+      const draw = (a, color, w, dash = []) => { x.setLineDash(dash); x.strokeStyle = color; x.lineWidth = w; x.beginPath(); for (const p of a) x.lineTo(...p); x.stroke(); }; draw(at, '#12101699', 13); draw(at, '#f6efe0aa', 5, [2, 12]); const done = at.slice(0, now + 2); draw(done, '#121016', 14); draw(done, '#ffcd28', 7.5);
     }
     result(game, human) {
       const w = game.p[game.winner].team === this.team, sum = t => { const P = game.p.filter(p => p.team === t), o = { stats: { name: this.names[t] }, score: P[0].score, style: 0, tally: {} }; for (const p of P) { o.style += p.style; for (const k in p.tally) o.tally[k] = (o.tally[k] || 0) + p.tally[k]; } o.top = P.reduce((m, p) => p.tally.points > m.tally.points ? p : m); return o; }, a = sum(this.team), b = sum(1 - this.team), c = $('#overTitle'); word(w ? 'YOU WIN' : 'YOU LOSE', w ? HOT : COOL, c, 190); c.setAttribute('aria-label', w ? 'You win' : 'You lose'); $('#over .final').textContent = `${a.stats.name} ${a.score}, ${b.stats.name} ${b.score}`;

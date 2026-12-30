@@ -1,6 +1,6 @@
 # Street Hoops
 
-Streetball in the browser, one on one or three on three. Break ankles, dunk on people, first to 11.
+Streetball in the browser: one on one, three on three, or a street run through all nine players. Break ankles, dunk on people, first to 11.
 
 ![The nine players of Street Hoops](docs/dunk.jpg)
 
@@ -37,6 +37,8 @@ A controller works in the menus too: A picks, B goes back and Start plays. Flick
 
 One on one, press Play and pick any two of the nine: tap a face for yourself, then one for your opponent, or let Random find you one. To change either, tap them on the court and then a new face. The game remembers the pair. Three on three works the same way: tap three for yourself, then three for them. Tap somebody you just picked to take them back. Blue is always you and red is always them. On the menu, choose one of three levels, and a game to 11 or 21.
 
+**Street run:** pick who you are, then beat five players one on one, first to 7. They get harder on the way, and everybody you beat joins your crew. For the final, pick two of them and play the last three, first to 11. Lose and you try that game again. The run is saved in your browser, so you can stop and go on later. Win it all for a gold ball to play with and a crown on the menu.
+
 ## Work on it
 
 | Path | What it does |
@@ -44,6 +46,7 @@ One on one, press Play and pick any two of the nine: tap a face for yourself, th
 | `js/config.js` | Every number that tunes the feel of the game |
 | `js/game.js` | The rules. No graphics, so it also runs in Node |
 | `js/ai.js`, `js/team.js` | The computer opponent, and computer team mates and team defence |
+| `js/run.js` | The street run: who you meet, how hard, and who joins you |
 | `js/rig.js`, `js/characters.js` | Skeleton and drawing of the players and fans |
 | `js/motion.js`, `js/animate.js` | Picks the recorded movement that fits the moment and fits it to the ball, the court and the other player |
 | `js/party.js` | Each player's own celebration and losing reaction, and how teammates cheer |
