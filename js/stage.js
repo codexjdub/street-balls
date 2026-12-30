@@ -45,6 +45,7 @@
       this.under = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: soft, color: '#17100c', transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), 18); this.under.frustumCulled = false; this.underM = new T.Matrix4(); this.scene.add(this.under);
       // Three on three: a ring under whoever would get the pass, and a dotted line to them.
       this.mark = paint(t, '#ffffff', 0.013); this.mark.scale.setScalar(1.22); this.dots = new T.InstancedMesh(new T.SphereGeometry(0.045, 10, 8), new T.MeshBasicMaterial({ color: '#ffd23c', transparent: true, opacity: 0.95 }), 24); this.dots.frustumCulled = false; this.dotM = new T.Matrix4(); this.dots.visible = false; this.scene.add(this.dots);
+      this.coin = new T.Mesh(new T.CylinderGeometry(0.044, 0.044, 0.012, 20), ['#8a5a12', '#ffcf4d', '#e09a1c'].map(color => new T.MeshBasicMaterial({ color }))); this.coin.visible = false; this.scene.add(this.coin); // the one Dime flips
     }
 
     // Start showing a game. human: index of your player, or -1 for a demo.
@@ -113,7 +114,9 @@
         if (g.trio) { v.p.filter(p => p !== w && p.team === w.team).forEach((p, i) => Object.assign(p, { x: i ? 1.05 : -1.05, y: 0, z: 4.15, face: i ? -0.1 : 0.25, spin: 0 })); v.p.filter(p => p.team !== w.team).forEach((p, i) => Object.assign(p, { x: 1.9 + i * 0.95, y: 0, z: 2.7 - i * 0.35, face: -0.35, spin: 0 })); }
         else Object.assign(v.p[1 - g.winner], { x: 1.45, y: 0, z: 3.3, face: -0.35, spin: 0 }); }
       const vb = v.ball; if (B) { vb.x = lerp(B.b[0], b.x, k); vb.y = lerp(B.b[1], b.y, k); vb.z = lerp(B.b[2], b.z, k); } else { vb.x = b.x; vb.y = b.y; vb.z = b.z; }
+      v.final = this.mode === 'podium'; v.lens = g.phase === 'scored' && g.scorer !== undefined ? this.seat(v) : this.cam.position; // celebrations play to the camera, or to where it is going
       { const i = b.mode === 'held' ? b.owner : 0; this.anim[i].update(v, gdt, this.time); this.anim.forEach((a, j) => { if (j !== i) a.update(v, gdt, this.time); }); } // the owner first: it places the ball
+      { const a = this.anim.find(a => a.coin), c = this.coin; c.visible = !!a; if (a) { c.position.copy(a.coin); c.rotation.x = this.time * 27; } }
 
       // The ball follows the hand while gripped and eases back to its true path on release.
       const own = b.mode === 'held' ? this.anim[b.owner] : null, grip = own && own.gripped, at = this.tmp.copy(grip ? own.held : this.tmp2.set(vb.x, vb.y, vb.z)); const key = grip ? 1 : own ? 0 : 2; if (key !== this.wasGrip) { if (!this.cut && !(this.wasGrip === 2 && !key)) this.off.copy(this.drawn).sub(at); if (this.off.length() > 0.9) this.off.set(0, 0, 0); this.wasGrip = key; }
@@ -147,7 +150,7 @@
       if (this.mode === 'versus') { play.set(0, 1.15, 10); aim.set(0, 1.15, 0); fov = Math.atan(SH.screen.h / this.duel.px / 2 / 6.65) * 360 / Math.PI - (tall ? 14 : 0); rate = 60; }
       else if (this.mode === 'menu') { const w = Math.sin(this.time * 0.13); play.set(w * 4.6 + f.x * 0.4, 1.35, f.z + 4.9); aim.set(f.x, 1.35, f.z - 1); fov = 38; rate = 1.6; }
       else if (this.mode === 'air') { const a = this.air, p = g.p[a.who], k = p.state === 'dunk' ? p.t / p.act.time : 1; play.set(a.side * 1.75 + p.x * 0.25, lerp(1.4, 0.95, k), a.z); aim.set(lerp(p.x, 0, 0.4 * k), Math.max(lerp(1.35, 1.9, k), 1.3 + p.y * 0.95), lerp(p.z, 0, 0.6)); fov = 47; rate = 9; if (p.state !== 'dunk' && p.state !== 'hang' && g.phase !== 'scored') this.mode = 'play'; }
-      if (this.mode !== 'menu' && g.phase === 'scored' && g.scorer !== undefined && g.phaseT > (this.mode === 'air' ? 1.05 : 0.75)) { const p = g.p[g.scorer], d = g.other(p), s = g.trio ? this.clearest(g, p) : d.z > p.z - 0.4 && Math.abs(d.x - p.x) < 2.5 && d.x > p.x ? -1.5 : 1.5; play.set(p.x + s, 1.35, p.z + (tall ? 5 : 3.9)); aim.set(p.x, 1.5, p.z); fov = 38; rate = 5; }
+      if (this.mode !== 'menu' && g.phase === 'scored' && g.scorer !== undefined && g.phaseT > (this.mode === 'air' ? 1.05 : C.phase.bow + 0.1)) { const p = g.p[g.scorer], at = this.seat(g); play.set(at.x, 1.35, at.z); aim.set(p.x, 1.5, p.z); fov = 38; rate = 5; }
       if (this.mode !== 'menu' && g.phase === 'over') { const p = g.p[g.winner]; play.set(p.x + (this.mode === 'podium' ? 0 : this.pos.x < p.x ? -1.3 : 1.3) + Math.sin(this.time * 0.3) * 0.6, 1.3, p.z + (tall ? 5.2 : 4)); aim.set(p.x + 0.2, tall ? 0.75 : 1.25, p.z); fov = 36; rate = 2.5; }
       const k = this.cut ? 1 : damp(rate, dt); this.pos.lerp(play, k); this.look.lerp(aim, k);
       // One on one: step back, and sideways on a narrow screen, just far enough to keep the ball and the shoes of whoever matters in the picture.
@@ -158,6 +161,8 @@
       const s = this.shake * 0.11 * C.show.impact, q = this.time * 47; cam.position.set(this.pos.x - ox + Math.sin(q) * s, Math.max(0.3, this.pos.y + Math.sin(q * 1.3 + 1) * s), this.pos.z - oz + Math.sin(q * 0.8 + 2) * s); cam.up.set(this.mode === 'air' ? 0.05 * this.air.side : 0, 1, 0); cam.lookAt(this.tmp.set(this.look.x - ox, this.look.y, this.look.z - oz)); cam.fov = this.fov - this.kick * C.show.impact;
       if (this.mode === 'versus') cam.setViewOffset(SH.screen.w, SH.screen.h, 0, SH.screen.h / 2 + 1.15 * this.duel.px - this.duel.bottom, SH.screen.w, SH.screen.h); /* feet right above the names or the faces */ else if ((this.mode === 'menu' || this.mode === 'podium') && !tall) cam.setViewOffset(SH.screen.w, SH.screen.h, -SH.screen.w * (this.mode !== 'menu' ? 0.17 : SH.screen.h < 470 ? 0.31 : clamp(860 / SH.screen.w - 0.5, 0.17, 0.33)), 0, SH.screen.w, SH.screen.h); else { const to = g.trio && this.phone && !tall && this.mode === 'play' && g.phase !== 'over' ? 1 : 0, n = this.nudge = this.cut ? to : (this.nudge || 0) + (to - (this.nudge || 0)) * k; if (n > 0.01) cam.setViewOffset(SH.screen.w, SH.screen.h, SH.screen.w * 0.045 * n, SH.screen.h * 0.03 * n, SH.screen.w, SH.screen.h); /* clear of the thumb buttons */ else if (cam.view) cam.clearViewOffset(); } cam.updateProjectionMatrix();
     }
+    // Where the camera watches somebody from who has just scored.
+    seat(g) { const p = g.p[g.scorer], d = g.other(p), s = g.trio ? this.clearest(g, p) : d.z > p.z - 0.4 && Math.abs(d.x - p.x) < 2.5 && d.x > p.x ? -1.5 : 1.5; return { x: p.x + s, z: p.z + (this.cam.aspect < 1 ? 5 : 3.9) }; }
     // After a basket with a crowd around: the side with nobody standing in front of the scorer. Chosen once.
     clearest(g, p) {
       if (this.shotOf === g.p[p.i].tally.points + g.time - g.phaseT) return this.shotX; this.shotOf = g.p[p.i].tally.points + g.time - g.phaseT; let best = 1.5, top = -9; for (const s of [1.5, -1.5, 2.8, -2.8, 0.2]) { let r = 1.2; for (const d of g.p) if (d.i !== p.i) { const k = clamp(((d.x - p.x) * s + (d.z - p.z) * 3.9) / (s * s + 15.2), 0, 1); r = Math.min(r, Math.hypot(d.x - p.x - s * k, d.z - p.z - 3.9 * k)); } r -= Math.abs(s) * 0.03; if (r > top) { top = r; best = s; } } return this.shotX = best;

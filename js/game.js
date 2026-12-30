@@ -125,7 +125,7 @@
       if (this.phase === 'check' && this.phaseT > C.phase.check) { this.phase = 'live'; this.emit('live', this.ball.owner); }
       if (this.phase === 'scored') {
         if (this.winner >= 0) { if (this.phaseT > 1.7) { this.phase = 'over'; this.emit('over', this.winner); } }
-        else if (this.phaseT > C.phase.swap) { this.emit('swap', this.next); this.check(this.next); }
+        else if (this.phaseT > this.rest) { this.emit('swap', this.next); this.check(this.next); }
       }
       const none = {};
       for (const p of this.p) this.stepPlayer(p, (this.phase === 'live' && inputs[p.i]) || none, dt);
@@ -601,7 +601,7 @@
       p.tally.makes++; p.tally.points += worth; p.style += o.pts || value * 200;
       if (A && A.to === p.i && this.time - A.at < C.pass.assist) { const q = this.p[A.by]; q.tally.assists++; q.style += 200; this.fill(q, C.meter.assist); o = Object.assign({ assist: A.by }, o); }
       if (kind !== 'dunk') this.fill(p, value === 2 ? C.meter.two : C.meter.basket);
-      p.gb = false; this.phase = 'scored'; this.phaseT = 0; this.next = foe.i; this.needClear = false;
+      p.gb = false; this.phase = 'scored'; this.phaseT = 0; this.rest = C.phase.swap + (kind === 'dunk' ? C.phase.dunk : C.phase.shot); /* time to celebrate; a dunker has to land first */ this.next = foe.i; this.needClear = false;
       if (p.score >= this.target) this.winner = p.i; else if (!this.tense && this.late) { this.tense = true; for (const q of this.p) if (q.stats.clutch) this.emit('clutch', q.i); }
       this.emit('score', p.i, Object.assign({ value: worth, kind, gb, win: this.winner >= 0 }, o));
     }

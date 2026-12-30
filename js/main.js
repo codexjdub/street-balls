@@ -120,7 +120,7 @@
   function step() {
     stage.keep(); const inputs = squads ? orders() : ai.map(a => a && a.think(game, STEP)); if (!squads && human >= 0 && !ai[human]) inputs[human] = input.read(stage.fwd); game.update(STEP, inputs); if (squads) human = stage.human = hud.me = game.ctrl[mine];
     for (const e of game.drain()) { stage.on(e); if (human >= 0) { hud.on(e); sound.event(e, e.who >= 0 && game.p[e.who].team === mine); feel(e); } if (e.type === 'swap') wiped = false; if (e.type === 'over' && human >= 0) finish(); }
-    if (human >= 0 && game.phase === 'scored' && game.winner < 0 && !wiped && game.phaseT > SH.config.phase.swap - 0.34) { wiped = true; hud.wipe(game.p[game.next].team); sound.spray(0.5); }
+    if (human >= 0 && game.phase === 'scored' && game.winner < 0 && !wiped && game.phaseT > game.rest - 0.34) { wiped = true; hud.wipe(game.p[game.next].team); sound.spray(0.5); }
   }
   function orders() {
     const g = game, out = [], b = g.ball, auto = Q.has('auto'); const o = auto ? null : input.read(stage.fwd), tapped = o && o.pass && !pressed, ours = b.mode === 'held' && g.p[b.owner].team === mine, coming = b.mode === 'pass' && b.to === g.ctrl[mine]; if (o) { if (!o.pass) stale = false; else if (steer !== g.ctrl[mine]) stale = true; steer = g.ctrl[mine]; pressed = o.pass; if (stale) o.pass = false; } // still holding the key from the last pass: whoever caught it does not throw it straight back

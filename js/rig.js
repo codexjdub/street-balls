@@ -7,6 +7,7 @@
   const { max, min, sqrt, cos, sin, abs } = Math;
 
   const FIELDS = ['pel', 'neck', 'sho', 'hip', 'hd', 'hu', 'aLt', 'aLp', 'aLn', 'aLd', 'aRt', 'aRp', 'aRn', 'aRd', 'lLt', 'lLp', 'lLd', 'lRt', 'lRp', 'lRd', 'curl', 'spr'];
+  // The third number of curl points the right index finger: 1 is straight, whatever the others do.
   const OFF = {}; FIELDS.forEach((f, i) => OFF[f] = i * 3);
   const SIZE = FIELDS.length * 3;
   const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'wristL', 'clavR', 'armR', 'foreR', 'handR', 'wristR', 'thighL', 'calfL', 'footL', 'cuffL', 'thighR', 'calfR', 'footR', 'cuffR'];
@@ -101,7 +102,7 @@
       const hm = aim(out[B['hand' + c]], end, hdir, palm), k = HAND.scale(rig), X = v().setFromMatrixColumn(hm, 0).multiplyScalar(-s), cl = p[OFF.curl + i], sp = p[OFF.spr + i];
       const bend = (b, o, along, a) => { const d = v().copy(along).multiplyScalar(cos(a)).addScaledVector(palm, sin(a)), z = v().copy(palm).multiplyScalar(cos(a)).addScaledVector(along, -sin(a)); basis(out[B[b + c]], cross(d, z), d, z, o); return d; };
       HAND.fingers.forEach(([x, y, z, l0, , fan], f) => {
-        const a = cl * (0.72 + 0.13 * f) - 0.05 * sp, e = a + cl * (1.15 + 0.08 * f) + 0.06, w = fan * (0.35 + 0.95 * sp) * max(0.15, 1 - cl * 0.6), o = v().copy(end).addScaledVector(X, x * k).addScaledVector(hdir, y * k).addScaledVector(palm, z * k), al = v().copy(hdir).multiplyScalar(cos(w)).addScaledVector(X, sin(w));
+        const cf = i && !f ? cl * (1 - p[OFF.curl + 2]) : cl, a = cf * (0.72 + 0.13 * f) - 0.05 * sp, e = a + cf * (1.15 + 0.08 * f) + 0.06, w = fan * (0.35 + 0.95 * sp) * max(0.15, 1 - cl * 0.6), o = v().copy(end).addScaledVector(X, x * k).addScaledVector(hdir, y * k).addScaledVector(palm, z * k), al = v().copy(hdir).multiplyScalar(cos(w)).addScaledVector(X, sin(w));
         const d = bend('f' + f + 'a', o, al, a); bend('f' + f + 'b', v().copy(o).addScaledVector(d, l0 * k), al, e);
       });
       { const [[x, y, z], l0] = HAND.thumb, q = max(0, min(1, 0.25 + cl * 0.6 - sp * 0.3)), o = v().copy(end).addScaledVector(X, x * k).addScaledVector(hdir, y * k).addScaledVector(palm, z * k);

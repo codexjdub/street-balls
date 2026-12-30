@@ -45,7 +45,7 @@
     spots: { ball: [0, 7.9], off: [[4.7, 5.2], [-3.6, 2.2]], gap: 2 }, // where a possession starts, and how far off the defence stands
 
     show: { slow: 1.35, impact: 1.8, near: 1.1 }, // big plays: slow motion, hit-stop and shake; how close the camera stays
-    phase: { check: 0.85, scored: 2.125, swap: 1.7425 },
+    phase: { check: 0.85, scored: 2.125, swap: 1.7425, bow: 0.45, shot: 0.5, dunk: 1 },
   };
   if (typeof module !== 'undefined') module.exports = SH.config;
 })(typeof window !== 'undefined' ? window : globalThis);

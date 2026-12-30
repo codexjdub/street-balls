@@ -27,6 +27,15 @@ export function thighs(list, h, o) {
   for (const t of list) for (const q of t.v) { const L = (q.w.get(B.thighL) || 0) + (q.w.get(B.calfL) || 0), R = (q.w.get(B.thighR) || 0) + (q.w.get(B.calfR) || 0), m = (L > R ? 1 : -1) * Math.sign(h.x), x = q.p.x * m, c = k * 1.02; if (Math.abs(L - R) > 0.3 && x < c) q.p.x = m * (c - (c - x) * (1 - less * sst(0.45, 0.6, q.p.y) * (1 - sst(0.79, 0.92, q.p.y)))); }
 }
 
+// Shoulders and straps in one soft light: every point there takes the average direction of the skin and cloth around it, so the small ledges between them don't catch the sun.
+export function calm(tris, reach = 0.016) {
+  const at = q => q.p.y > 1.36 && q.p.y < 1.68 && Math.abs(q.p.x) < 0.25, near = tris.filter(t => t.part !== 'hand' && t.part !== 'leg' && t.v.some(at)), a = V(), b = V(), done = new Map(), now = [];
+  const flat = near.map(t => { const n = a.copy(t.v[1].p).sub(t.v[0].p).cross(b.copy(t.v[2].p).sub(t.v[0].p)).clone(), m = V(); for (const q of t.v) m.add(q.n); if (n.dot(m) < 0) n.negate(); return { n, up: (Math.hypot(n.x, n.z) / (n.length() || 1)) ** 6, v: t.v.map(q => q.p) }; }); // up: a ledge that lies flat counts for little at the neckline
+  const tri = new T.Triangle(), c = V();
+  for (const t of near) for (const q of t.v) if (at(q)) { const k = at4(q); let n = done.get(k); if (!n) { n = V(); const low = q.p.y < 1.54 && Math.abs(q.p.x) < 0.13; for (const f of flat) { if (Math.abs(f.v[0].y - q.p.y) > 0.2) continue; tri.set(...f.v); const d = tri.closestPointToPoint(q.p, c).distanceTo(q.p); if (d < reach) n.addScaledVector(f.n, (1 - d / reach) * (low ? f.up : 1)); } done.set(k, n.normalize()); } now.push([q, n]); }
+  for (const [q, n] of now) if (n.lengthSq() > 0.5) q.n.copy(n);
+}
+
 // A fuller chest and nothing else: the front of the ribcage swells smoothly.
 export function chest(body, heads, by) {
   let top = null; for (const t of body) if (t.part === 'top') for (const q of t.v) if (q.p.y > 1.3 && q.p.y < 1.56 && Math.abs(q.p.x) < 0.14 && (!top || q.p.z > top.z)) top = q.p.clone();
@@ -141,4 +150,4 @@ export function loops(list, ok) {
   return out.sort((a, b) => b.length - a.length);
 }
 // The neck goes further down, so no gap shows inside a wide collar.
-export function neckDown(heads, z0, by = 0.07) { const L = loops(heads, q => q.p.y > 1.4 && q.p.y < 1.74)[0]; if (!L) return; const n = L.length, low = L.map(q => { const r = copy(q); r.p.y -= by; r.p.x *= 1.12; r.p.z = z0 + (r.p.z - z0) * 1.12; r.n.set(q.p.x, 0.25, q.p.z - z0).normalize(); return r; }); for (let i = 0; i < (L.closed ? n : n - 1); i++) { const j = (i + 1) % n; for (const v of [[L[i], low[i], L[j]], [L[j], low[i], low[j]]]) { heads.push({ kind: 'head', part: 'top', v: v.map(copy) }, { kind: 'head', part: 'top', v: [v[0], v[2], v[1]].map(copy) }); } } }
+export function neckDown(heads, z0, by = 0.07) { const L = loops(heads, q => q.p.y > 1.4 && q.p.y < 1.74)[0]; if (!L) return; const n = L.length, low = L.map(q => { const r = copy(q); r.p.y -= by; r.p.x *= 1.12; r.p.z = z0 + (r.p.z - z0) * 1.12; return r; }), round = L.closed || L[0].p.distanceTo(L[n - 1].p) < 0.03; for (let i = 0; i < (round ? n : n - 1); i++) { const j = (i + 1) % n; for (const v of [[L[i], low[i], L[j]], [L[j], low[i], low[j]]]) { heads.push({ kind: 'head', part: 'top', v: v.map(copy) }, { kind: 'head', part: 'top', v: [v[0], v[2], v[1]].map(copy) }); } } }

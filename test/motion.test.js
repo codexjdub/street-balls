@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'), path = require('path'), fs = require('fs');
 const at = f => path.join(__dirname, '..', f), warn = console.warn; console.warn = () => {};
 global.window = global; const T = global.THREE = require(at('vendor/three.min.js')); console.warn = warn;
-for (const f of ['js/config.js', 'js/game.js', 'js/ai.js', 'js/team.js', 'js/rig.js', 'assets/motion.js', 'js/motion.js', 'js/animate.js']) require(at(f));
+for (const f of ['js/config.js', 'js/game.js', 'js/ai.js', 'js/team.js', 'js/rig.js', 'assets/motion.js', 'js/motion.js', 'js/party.js', 'js/animate.js']) require(at(f));
 const SH = global.SH, M = SH.motion, R = SH.rig, O = R.OFF;
 const ask = (vx, vz, low = 1) => { const p = new Float32Array(M.N); M.sample(M.clips.ready, 1, 0, p); return { p, fv: new Float32Array(6), v: [vx, vz], back: [-vx * M.BACK, -vz * M.BACK], path: M.AHEAD.flatMap(t => [vx * t, vz * t]), turn: [0, 0, 0], low }; };
 const speed = m => M.motion(m.c, m.t, m.mir, []);
@@ -54,12 +54,21 @@ test(`${who}: hands bend like real wrists, never whip round, and hold the ball t
 test('in every special dunk the feet go with the legs: never folded up, turned round or whipped about', () => {
   const x = (m, i) => new T.Vector3().setFromMatrixColumn(m, i).normalize(), deg = 180 / Math.PI, seen = new Set(), last = {};
   const tap = (p, o) => { if (p.state === 'dunk' && !p.act.oop && !p.act.putback && p.act.level < 1) o.trick = p.t > 0.1; };
-  for (const [seed, ...ids] of [[67, 'tempo', 'wonder', 'moose', 'dime', 'ghost', 'breeze'], [20, 'sky', 'wonder', 'echo', 'rain', 'ghost', 'dime']]) game(seed, true, ids, tap).play(110, (a, i, p, swap) => {
+  for (const [seed, ...ids] of [[13, 'tempo', 'wonder', 'moose', 'dime', 'ghost', 'breeze'], [108, 'sky', 'wonder', 'echo', 'rain', 'ghost', 'dime']]) game(seed, true, ids, tap).play(110, (a, i, p, swap) => {
     if (swap || p.state !== 'dunk' || p.act.level !== 1 || p.y < 0.3) { delete last[i]; return; } const F = a.body.frames, l = last[i], now = last[i] = {}, k = p.t / p.act.time; seen.add(p.act.sig);
     for (const q of ['L', 'R']) { const toe = now[q] = x(F[R.B['foot' + q]], 2), shin = x(F[R.B['calf' + q]], 1), knee = x(F[R.B['calf' + q]], 2), bend = toe.angleTo(shin) * deg, way = toe.clone().addScaledVector(shin, -toe.dot(shin)); if (l) assert.ok(toe.angleTo(l[q]) * deg < 35, `${p.act.sig}: a foot turned ${(toe.angleTo(l[q]) * deg).toFixed(0)} degrees in one frame`);
       if (k > p.act.from + 0.16) { assert.ok(bend > 30 && bend < 120, `${p.act.sig}: ankle at ${bend.toFixed(0)} degrees`); if (way.length() > 0.35) assert.ok(way.angleTo(knee) * deg < 50, `${p.act.sig}: foot turned ${(way.angleTo(knee) * deg).toFixed(0)} degrees from the knee`); } }
   });
   assert.equal(seen.size, 9, [...seen].join());
+});
+test('everybody has their own celebration and their own way to take it, and stands on the floor with real wrists all through it', () => {
+  const y = m => new T.Vector3().setFromMatrixColumn(m, 1).normalize(), deg = 180 / Math.PI, ids = Object.keys(SH.STATS); assert.deepEqual(Object.keys(SH.party.win).sort(), [...ids].sort()); assert.deepEqual(Object.keys(SH.party.lose).sort(), [...ids].sort());
+  for (const final of [false, true]) for (const id of ids) for (const [scorer, me] of [[0, 0], [3, 0], [1, 0]]) { // the scorer, somebody on the other side, a team mate of the scorer
+    const g = new SH.Game({ seed: 1, players: [id, ...ids.filter(k => k !== id).slice(0, 5)] }), a = new SH.Animator({ frames: R.frames(), soft: {}, meshes: {}, rig: { W: 1 }, size: 1, draw(c) { R.solve(c, this.rig, this.frames); } }, g.p[me]), p = g.p[me], x = p.x, z = p.z; g.phase = 'scored'; g.phaseT = 1; g.scorer = scorer; g.ball.mode = 'loose'; g.ball.owner = -1; g.final = final; g.lens = { x: x + 1.5, y: 1.35, z: z + 3.9 }; const last = {}, name = `${id} ${scorer}${final ? ' last screen' : ''}`;
+    for (let i = 0; i < 60 * (final ? 12 : 2.8); i++) { p.x = x; p.z = z; a.update(g, 1 / 60); const F = a.body.frames; assert.equal(a.show.key, scorer === 3 ? 'lose' : scorer === 0 || final ? 'win' : 'mate', name); assert.ok(F.every(m => m.elements.every(Number.isFinite)), name);
+      for (const q of ['L', 'R']) { const h = y(F[R.B['hand' + q]]), bend = h.angleTo(y(F[R.B['fore' + q]])) * deg, foot = F[R.B['foot' + q]].elements[13], at = F.joints['hand' + q].clone(); assert.ok(bend < 72, `${name}: wrist bent ${bend.toFixed(0)} degrees`); assert.ok(foot > 0.07 && foot < 0.3, `${name}: ankle at ${foot.toFixed(2)} m`); if (last[q]) assert.ok(at.distanceTo(last[q]) < 0.2, `${name}: a hand jumped`); last[q] = at; } }
+    if (id === 'breeze' && scorer === 0 && !final) { const F = a.body.frames, d = y(F[R.B.f0bR]).transformDirection(a.world), to = new T.Vector3(g.lens.x, 1.3, g.lens.z).sub(F.joints.handR.clone().applyMatrix4(a.world)).normalize(); assert.ok(d.angleTo(to) * deg < 16, `points ${(d.angleTo(to) * deg).toFixed(0)} degrees past the camera`); assert.ok(Math.cos(a.yaw - Math.atan2(to.x, to.z)) < -0.3, 'has turned away'); }
+  }
 });
 test('every player has hands that sit on the wrists, so the fingers bend at the knuckles', () => {
   const dir = path.join(__dirname, '../assets/models'), buf = s => Uint8Array.from(Buffer.from(s, 'base64')), hand = /^(hand|th[ab]|f\d[ab])([LR])$/;

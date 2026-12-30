@@ -53,8 +53,12 @@ test('good timing helps, a hand in the face hurts', () => {
 });
 
 test('the player who was scored on gets the ball next', () => {
-  const g = live(); g.basket(g.p[0], 1, 'jumper'); run(g, C.phase.swap + 0.1);
+  const g = live(); g.basket(g.p[0], 1, 'jumper'); run(g, g.rest - 0.1); assert.equal(g.phase, 'scored'); run(g, 0.2);
   assert.equal(g.phase, 'check'); assert.equal(g.ball.owner, 1);
+});
+
+test('the break after a dunk is longer, so that the dunker has time to land and celebrate', () => {
+  const g = live(); g.basket(g.p[0], 1, 'jumper'); const shot = g.rest; g.basket(g.p[0], 1, 'dunk'); assert.ok(shot > C.phase.swap && g.rest > shot);
 });
 
 test('after a change of possession the ball must be cleared before shooting', () => {
