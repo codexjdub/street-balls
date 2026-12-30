@@ -159,7 +159,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 @media (max-height: 470px) and (orientation: landscape) {
   .screen { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   #menu { display: grid; grid-template-columns: auto 1fr; align-content: safe space-evenly; align-items: end; gap: 8px 26px; } #menu > .row { grid-column: 1 / -1; } #menu > h1 { align-self: center; }
-  #pause { display: grid; grid-template-columns: repeat(3, auto); place-content: safe center; justify-items: center; gap: 6px 44px; } #pause :is(h2, .go, .ver) { grid-column: 1 / -1; }
+  #pause { display: grid; grid-template-columns: repeat(3, auto); place-content: safe center; justify-items: center; gap: 6px 44px; } #pause :is(h2, #lost, .go, .ver) { grid-column: 1 / -1; } #lost { margin-bottom: 9px; }
 }
 #help .go { flex-shrink: 0; }
 @media (max-width: 600px) and (orientation: portrait) { /* phones held upright: everything on the menu has to fit, switches included */
@@ -170,3 +170,16 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
   #logo { width: min(46vw, 78vh, 640px, max(150px, (100vh - 262px) * 1.59)); width: min(46vw, 78dvh, 640px, max(150px, (100dvh - 262px) * 1.59)); }
 }
 @media (pointer: coarse) and (max-height: 470px) { .keys :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; } }
+
+/* ---------------------------------------------------------------- controller. body.joy: one is being used */
+.bt { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border: 0.13em solid var(--ink); border-radius: 50%; font: 400 17px/1 var(--fat); font-style: normal; color: #fff; -webkit-text-stroke: 0; box-shadow: inset 0 -0.14em 0 #0003; vertical-align: middle; flex: none; } .bt.A { background: #3c9a3f; } .bt.B { background: #cf2f34; } .bt.X { background: #2769c4; } .bt.Y { background: #e0a512; } .bt.shape { background: #23222b; } .bt.word { width: auto; padding: 0 0.5em 0.06em; border-radius: 0.5em; background: var(--paper); color: var(--ink); font-family: var(--text); font-weight: 600; white-space: nowrap; }
+.bt svg { width: 0.86em; height: 0.86em; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.screen button .bt { display: none; } .joy .screen button .bt { display: inline-grid; } .plain .bt { margin: -0.4em 0.5em -0.3em 0; } .joy .screen .plain { white-space: nowrap; } .go .bt { position: absolute; left: calc(100% + 13px); top: 50%; translate: 0 -50%; } #tipoff .bt { left: auto; right: calc(100% + 13px); } .joy .row.actions .go { margin-right: 62px; }
+.tip .bt { font-size: 0.66em; margin: 0 0.45em 0 0.7em; vertical-align: 0.1em; } .tip.teach .bt { margin-left: 1.5em; } .tip .bt:first-child { margin-left: 0; } @media (orientation: landscape) { .joy .tip.teach { left: 53.5%; } }
+#ring { position: fixed; border: 4px solid var(--gold); border-radius: 15px; box-shadow: 0 0 0 3px var(--ink), 0 0 26px 4px #ffd23c90, inset 0 0 0 3px var(--ink); pointer-events: none; transition: left 0.08s, top 0.08s, width 0.08s, height 0.08s; } .joy .screen :focus-visible, .joy .chips label:has(:focus-visible) span { outline: none; }
+#lost { font: 600 clamp(17px, 3vh, 23px)/1.2 var(--text); text-align: center; text-wrap: balance; } #pause:has(#lost:not([hidden])) h2 { white-space: nowrap; font-size: min(clamp(30px, 8vh, 74px), 13vw); } .thumbs { display: none; } @media (pointer: coarse) { .thumbs { display: inline; } .wired { display: none; } }
+#deaf { position: fixed; right: var(--r); bottom: max(3vh, env(safe-area-inset-bottom)); padding: 9px 15px 10px; border-radius: 10px; background: var(--gold); color: var(--ink); font: 600 19px/1 var(--text); pointer-events: none; } #versus:not([hidden]) ~ #deaf { bottom: auto; top: max(12px, env(safe-area-inset-top)); } @media (orientation: portrait) { #deaf { bottom: auto; top: calc(max(2.6vh, env(safe-area-inset-top)) + 56px); } }
+.held, .joy #help .keys { display: none; } .joy .held { display: grid; justify-items: center; gap: 14px; margin-bottom: 22px; } #padart svg { display: block; width: min(430px, 78vw, 62vh); } .does { display: grid; grid-template-columns: auto auto; gap: 11px 56px; font: 400 27px/1 var(--hand); } .does p { display: flex; align-items: center; gap: 12px; white-space: nowrap; } .does p:nth-child(odd) .bt { min-width: 5.9em; }
+@media (max-width: 600px) and (orientation: portrait) { #tipoff .bt { right: calc(100% + 5px); } .joy .tip.teach { font-size: calc(var(--u) * 3.3); } .tip.teach .bt { margin-left: 0.8em; } .does { grid-template-columns: auto; gap: 9px; } .does p .bt { min-width: 5.9em; } .does .bt:not(.word) { min-width: 1.5em; margin: 0 2.2em; } .does p:nth-child(odd) { order: -1; } }
+@media (max-height: 470px) and (orientation: landscape) { .joy .held { grid-template-columns: auto auto; align-items: center; gap: 26px; } .does { font-size: 21px; gap: 7px 30px; } .does .bt { font-size: 14px; } .joy #tipoff { margin-left: 66px; } }
+@media (prefers-reduced-motion: reduce) { #ring { transition: none; } }

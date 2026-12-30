@@ -12,11 +12,13 @@ Download the project and open `index.html`. There is nothing to install or build
 |---|---|---|---|---|
 | Move | Arrows | WASD | Left stick | Drag on the left |
 | Turbo | Shift | Shift | Right trigger | Drag further |
-| Shoot, dunk, jump | X or Space | J or Space | X | Shoot, or Block on defence |
-| Pass, switch player (3 on 3) | C | L | B | Pass, or Switch on defence |
-| Trick, steal | Z | K or E | A | Trick, or Steal on defence |
-| Gamebreaker | C, or V in 3 on 3 | L, or Q in 3 on 3 | Y | Break |
-| Pause | P or Esc | P or Esc | Start | Pause |
+| Shoot, dunk, jump | X or Space | J or Space | X (□) | Shoot, or Block on defence |
+| Pass, switch player (3 on 3) | C | L | A (✕) | Pass, or Switch on defence |
+| Trick, steal | Z | K or E | B (○), or flick the right stick | Trick, or Steal on defence |
+| Gamebreaker | C, or V in 3 on 3 | L, or Q in 3 on 3 | Y (△) | Break |
+| Pause | P or Esc | P or Esc | Start (Options) | Pause |
+
+A controller works in the menus too: A picks, B goes back and Start plays. Flick the right stick and the trick goes that way. If the controller turns off, the game waits for it. Dunks, blocks and steals shake it in browsers that can do that, with a switch in the pause menu.
 
 - **Shooting:** hold, then let go at the top of the jump.
 - **Dunks:** turbo at the hoop and press shoot. Tap trick in the air for your player's own special dunk, or twice for a 360: worth more style, but easier to miss. Moose has a tomahawk, Breeze throws it off the glass to herself, Tempo a reverse, Dime a cradle, Sky goes between the legs, Rain has the windmill, Ghost a split, Wonder the Statue of Liberty, and Echo hangs from the rim by her elbow.

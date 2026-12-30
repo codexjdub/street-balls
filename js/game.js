@@ -139,7 +139,7 @@
     stepPlayer(p, inp, dt) {
       // A press made a moment too early is remembered until the player is free.
       const due = this.ball.mode === 'pass' && this.ball.to === p.i; // a pass is on its way to them: keep the press for the catch
-      for (const k of ['shoot', 'trick', 'gb', 'pass']) if (inp[k] && !p.prev[k]) p.buffer[k] = C.buffer; else if (!due) p.buffer[k] = max(0, (p.buffer[k] || 0) - dt);
+      for (const k of ['shoot', 'trick', 'gb', 'pass']) if (inp[k] && !p.prev[k]) { p.buffer[k] = C.buffer; if (k === 'trick') p.flick = inp.flick || null; } else if (!due) p.buffer[k] = max(0, (p.buffer[k] || 0) - dt);
       const press = k => { if (!(p.buffer[k] > 0) || (k === 'shoot' && !inp.shoot)) return false; p.buffer[k] = 0; return true; };
       const has = this.has(p), foe = this.other(p), M = C.move;
       p.t += dt; p.cool = max(0, p.cool - dt); p.whiff = max(0, p.whiff - dt);
@@ -168,7 +168,7 @@
           if (press('gb')) this.startGamebreaker(p);
           if (press('shoot')) this.startShot(p, wantTurbo, inp);
           else if (this.trio && press('pass')) this.startPass(p, wantTurbo);
-          else if (press('trick')) this.startTrick(p, inp, mag);
+          else if (press('trick')) this.startTrick(p, p.flick || inp, p.flick ? 1 : mag); // a flicked stick says which way by itself
         } else if (due) { /* hands up for the catch */ } else {
           if (this.trio && p.buffer.shoot > 0 && inp.shoot && this.tipIn(p)) { /* gone up for the put-back */ }
           else if (inp.shoot && this.waiting(p)) p.buffer.shoot = C.buffer; // near the rim with your side's shot in the air: hold it and go up as it comes off
@@ -379,7 +379,7 @@
       this.steer(p, a.vx * push, a.vz * push, 60 * dt);
       p.spin = a.kind === 'spin' ? a.dir * 2 * PI * smooth(0.05, 0.92, k) : 0;
       this.turn(p, atan2(-p.x, -p.z), 14 * dt);
-      if ((a.kind === 'cross' || a.kind === 'behind') && inp.trick && !p.prev.trick && p.t < C.double.mid && !a.twice && p.turbo > 0) this.doubleUp(p, a); // tapped again: and back the other way
+      if ((a.kind === 'cross' || a.kind === 'behind') && inp.trick && !p.prev.trick && p.t < C.double.mid && !a.twice && p.turbo > 0 && !(inp.flick && inp.flick.x * a.vx + inp.flick.z * a.vz > 0)) this.doubleUp(p, a); // tapped again: and back the other way
       if (a.kind === 'double') { const D = C.double, w = smooth(D.mid - 0.07, D.mid + 0.09, p.t), out = 1 - smooth(D.time - 0.12, D.time, p.t) * 0.45; this.steer(p, lerp(a.wx, a.vx, w) * out, lerp(a.wz, a.vz, w) * out, 70 * dt); if (!a.checked2 && p.t > D.mid + 0.1) { a.checked2 = true; this.checkAnkles(p, foe, a); } if (p.t > (D.mid + D.time) / 2 && !a.back) { a.back = true; p.hand = a.from; this.emit('dribble', p.i, { x: this.ball.x, z: this.ball.z }); } }
       if (!a.checked && p.t > 0.14) { a.checked = true; this.checkAnkles(p, foe, a); }
       if (p.t >= (a.kind === 'double' ? C.trick.time : a.time) * 0.5 && !a.bounced) { a.bounced = true; p.hand = a.to; this.emit(a.kind === 'dome' ? 'dome' : 'dribble', p.i, { x: this.ball.x, z: this.ball.z }); }
