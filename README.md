@@ -47,6 +47,7 @@ One on one, press Play and pick any two of the nine: tap a face for yourself, th
 | `js/rig.js`, `js/characters.js` | Skeleton and drawing of the players and fans |
 | `js/motion.js`, `js/animate.js` | Picks the recorded movement that fits the moment and fits it to the ball, the court and the other player |
 | `js/party.js` | Each player's own celebration and losing reaction, and how teammates cheer |
+| `js/moves.js` | Street-style dribbling and tricks, each player's own jump shot, and the lay-up |
 | `js/world.js`, `js/stage.js` | The court, cameras, slow motion and effects |
 | `js/hud.js`, `js/audio.js`, `js/input.js`, `js/main.js` | Scoreboard, sound, controls, menus |
 | `js/screen.js` | Keeps the whole game in view when a phone or tablet browser zooms the page |

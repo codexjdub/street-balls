@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'), path = require('path'), fs = require('fs');
 const at = f => path.join(__dirname, '..', f), warn = console.warn; console.warn = () => {};
 global.window = global; const T = global.THREE = require(at('vendor/three.min.js')); console.warn = warn;
-for (const f of ['js/config.js', 'js/game.js', 'js/ai.js', 'js/team.js', 'js/rig.js', 'assets/motion.js', 'js/motion.js', 'js/party.js', 'js/animate.js']) require(at(f));
+for (const f of ['js/config.js', 'js/game.js', 'js/ai.js', 'js/team.js', 'js/rig.js', 'assets/motion.js', 'js/motion.js', 'js/party.js', 'js/moves.js', 'js/animate.js']) require(at(f));
 const SH = global.SH, M = SH.motion, R = SH.rig, O = R.OFF;
 const ask = (vx, vz, low = 1) => { const p = new Float32Array(M.N); M.sample(M.clips.ready, 1, 0, p); return { p, fv: new Float32Array(6), v: [vx, vz], back: [-vx * M.BACK, -vz * M.BACK], path: M.AHEAD.flatMap(t => [vx * t, vz * t]), turn: [0, 0, 0], low }; };
 const speed = m => M.motion(m.c, m.t, m.mir, []);
@@ -51,6 +51,22 @@ test(`${who}: hands bend like real wrists, never whip round, and hold the ball t
   assert.ok(n.bent / n.frames < 0.005, `${n.bent} bent wrists in ${n.frames}`); assert.ok(turn < 35, `a hand turned ${turn.toFixed(0)} degrees in one frame`); assert.ok(n.held > 50 && gap < 0.25, `the ball was ${gap.toFixed(2)} m from the wrist over ${n.held} frames`);
 });
 }
+test('in every trick a hand is on the ball when it leaves and when it comes back, and on the shot all the way up', () => {
+  const moves = { cross: [-1, 0], behind: [1, 0], legs: [0, 0], stepback: [0, 1], double: [-1, 0], shoot: [0, 0] }, V = () => new T.Vector3();
+  for (const id of Object.keys(SH.STATS)) for (const hand of [-1, 1]) for (const kind in moves) {
+    const g = new SH.Game({ seed: 5, players: [id, id === 'moose' ? 'sky' : 'moose'] }), [p, f] = g.p, [x, z] = moves[kind], v = Object.create(g), name = `${id} ${kind} ${hand > 0 ? 'left' : 'right'}`, last = {}; v.ball = Object.create(g.ball); let n = 0, seen = '';
+    const a = new SH.Animator({ size: p.stats.size, frames: R.frames(), soft: { hem: V(), chain: V(), tail: [0, 1, 2].map(V) }, meshes: {}, look: { value: new T.Vector2() }, face() {}, rig: { W: 1 }, draw(c, m, s) { R.solve(c, this.rig, this.frames, s); } }, p);
+    p.place(0.3, 6, Math.atan2(-0.3, -6)); p.hand = hand; g.phase = 'live'; Object.assign(g.ball, { mode: 'held', owner: 0 }); g.needClear = false; p.turbo = 1;
+    for (let i = 0; i < 110; i++) {
+      const back = kind === 'double' && i > 71 ? -1 : 1, on = i >= 60 && i < 64 || kind === 'double' && i >= 72 && i < 76, go = i >= 60; Object.assign(f, { x: p.x, z: p.z - 2, vx: 0, vz: 0 }); g.shot = 24;
+      g.update(1 / 60, [{ x: go ? -x * hand * back : 0, z: go ? z : 0, trick: on && kind !== 'shoot', shoot: go && i < 88 && kind === 'shoot' }, { x: 0, z: 0 }]); g.drain(); if (g.phase !== 'live' || g.ball.mode !== 'held') break;
+      Object.assign(v.ball, { x: g.ball.x, y: g.ball.y, z: g.ball.z }); a.update(v, 1 / 60); if (p.state !== 'trick' && p.state !== 'shoot') continue; seen = p.state === 'trick' ? p.act.kind : p.state; const J = a.body.frames.joints, b = a.gripped ? a.held : V().copy(v.ball), len = p.act.time;
+      const [l, r] = ['L', 'R'].map(q => { const h = J['hand' + q].clone().applyMatrix4(a.world), o = last[q]; last[q] = h; if (o) assert.ok(h.distanceTo(o) < 0.36, `${name}: a hand jumps ${h.distanceTo(o).toFixed(2)} m`); return h.distanceTo(b); });
+      if (seen === 'shoot' || p.t < 0.1 || p.t > len - 0.06) { n++; assert.ok(Math.min(l, r) < 0.24, `${name}: the nearest hand is ${Math.min(l, r).toFixed(2)} m from the ball at ${p.t.toFixed(2)} s`); }
+    }
+    assert.equal(seen, kind, name); assert.ok(n > 6, name);
+  }
+});
 test('in every special dunk the feet go with the legs: never folded up, turned round or whipped about', () => {
   const x = (m, i) => new T.Vector3().setFromMatrixColumn(m, i).normalize(), deg = 180 / Math.PI, seen = new Set(), last = {};
   const tap = (p, o) => { if (p.state === 'dunk' && !p.act.oop && !p.act.putback && p.act.level < 1) o.trick = p.t > 0.1; };

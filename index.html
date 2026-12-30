@@ -6,10 +6,10 @@
 <title>Street Hoops</title>
 <meta name="description" content="One-on-one and three-on-three streetball in the browser. Break ankles, dunk on people, first to 11.">
 <meta name="theme-color" content="#1b1720">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/icon/icon-32.png?v=34">
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon/icon-512.png?v=34">
-<link rel="apple-touch-icon" href="assets/icon/icon-180.png?v=34">
-<link rel="stylesheet" href="css/style.css?v=34">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon/icon-32.png?v=35">
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon/icon-512.png?v=35">
+<link rel="apple-touch-icon" href="assets/icon/icon-180.png?v=35">
+<link rel="stylesheet" href="css/style.css?v=35">
 </head>
 <body>
 <canvas id="game" aria-label="Street Hoops court"></canvas>
@@ -43,7 +43,7 @@
 <canvas id="wipe" aria-hidden="true"></canvas>
 
 <section id="menu" class="screen" hidden>
-  <p class="ver">Version 34</p>
+  <p class="ver">Version 35</p>
   <h1><canvas id="logo" role="img" aria-label="Street Hoops"></canvas></h1>
   <div class="row">
     <fieldset class="chips"><legend>Game</legend>
@@ -78,7 +78,7 @@
   <p id="lost" hidden><span class="wired">Turn it back on, or play with the keyboard.</span><span class="thumbs">Turn it back on, or tap to play with your fingers.</span></p>
   <button class="go" data-act="resume"><canvas></canvas><span>Resume</span></button>
   <button class="plain" data-act="help">Controls</button><button class="plain" data-act="sound">Sound on</button><button class="plain" data-act="music">Music on</button><button class="plain" data-act="fps">FPS off</button><button class="plain" data-act="buzz" hidden>Vibration on</button><button class="plain" data-act="quit">Quit to menu</button>
-  <p class="ver">Version 34</p>
+  <p class="ver">Version 35</p>
 </section>
 
 <section id="over" class="screen" hidden>
@@ -128,28 +128,29 @@
 {
   const lite = matchMedia('(pointer: coarse)').matches || /[?&]low\b/.test(location.search), got = {}, bar = document.querySelector('#load b'); let mb = 0;
   document.addEventListener('load', e => { if (e.target.dataset && e.target.dataset.mb) { mb += +e.target.dataset.mb; bar.style.transform = `scaleX(${0.05 + Math.min(1, mb / 8.5) * 0.8})`; } }, true);
-  const fetch1 = n => got[n] = got[n] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/models/${lite ? 'lite/' : ''}${n}.js?v=34`; s.dataset.mb = 2.1; s.onload = ok; s.onerror = () => { got[n] = null; s.remove(); no(new Error('could not load ' + n)); }; document.head.append(s); });
+  const fetch1 = n => got[n] = got[n] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/models/${lite ? 'lite/' : ''}${n}.js?v=35`; s.dataset.mb = 2.1; s.onload = ok; s.onerror = () => { got[n] = null; s.remove(); no(new Error('could not load ' + n)); }; document.head.append(s); });
   window.SH = { lite, want: names => Promise.all(names.map(fetch1)) }; SH.want(['tempo', 'breeze', 'crowd']).catch(() => {});
 }
 </script>
 <script src="vendor/three.min.js" data-mb="0.6"></script>
-<script src="js/screen.js?v=34"></script>
-<script src="js/config.js?v=34"></script>
-<script src="js/game.js?v=34"></script>
-<script src="js/ai.js?v=34"></script>
-<script src="js/team.js?v=34"></script>
-<script src="js/rig.js?v=34"></script>
-<script src="js/characters.js?v=34"></script>
+<script src="js/screen.js?v=35"></script>
+<script src="js/config.js?v=35"></script>
+<script src="js/game.js?v=35"></script>
+<script src="js/ai.js?v=35"></script>
+<script src="js/team.js?v=35"></script>
+<script src="js/rig.js?v=35"></script>
+<script src="js/characters.js?v=35"></script>
 <script src="assets/motion.js" data-mb="1.5"></script>
-<script src="js/motion.js?v=34"></script>
-<script src="js/party.js?v=34"></script>
-<script src="js/animate.js?v=34"></script>
-<script src="js/world.js?v=34"></script>
-<script src="js/stage.js?v=34"></script>
-<script src="js/audio.js?v=34"></script>
-<script src="js/buttons.js?v=34"></script>
-<script src="js/input.js?v=34"></script>
-<script src="js/hud.js?v=34"></script>
-<script src="js/main.js?v=34"></script>
+<script src="js/motion.js?v=35"></script>
+<script src="js/party.js?v=35"></script>
+<script src="js/moves.js?v=35"></script>
+<script src="js/animate.js?v=35"></script>
+<script src="js/world.js?v=35"></script>
+<script src="js/stage.js?v=35"></script>
+<script src="js/audio.js?v=35"></script>
+<script src="js/buttons.js?v=35"></script>
+<script src="js/input.js?v=35"></script>
+<script src="js/hud.js?v=35"></script>
+<script src="js/main.js?v=35"></script>
 </body>
 </html>
