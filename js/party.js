@@ -59,7 +59,7 @@
     },
     // A hand to the ear, for one side of the crowd and then the other.
     echo(q) {
-      const u = (q % 3.2) / 3.2, k = smooth(0.42, 0.52, u) * (1 - smooth(0.92, 1, u)), s = lerp(-1, 1, k), ear = [[0.135, -0.1 + 0.008 * sin(q * 8), 0.02], [0.8, -1, 0.5], [-0.35, 0, 0.93], [-0.05, 1, -0.02], 0.3, 0.06, 'head'], rest = HIP;
+      const u = (q % 3.2) / 3.2, k = smooth(0.4, 0.54, u) * (1 - smooth(0.86, 1, u)), s = lerp(-1, 1, k), ear = [[0.135, -0.1 + 0.008 * sin(q * 8), 0.02], [0.8, -1, 0.5], [-0.35, 0, 0.93], [-0.05, 1, -0.02], 0.3, 0.06, 'head'], rest = HIP;
       return { x: 0.03 * s, y: -0.03, bow: 0.09, lean: 0.13 * s, tilt: -0.1 * s, turn: -0.55 * s, nod: 0.02, roll: 0.1 * s, L: ear, R: ear, rest, part: [k, 1 - k], feet: stand(0.18, 0.05 * (1 - k), 0.18, 0.05 * k) };
     },
   };
@@ -91,7 +91,7 @@
     // Hides behind a hand, and wipes it down the face.
     ghost(q) { const u = q % 4.6, k = smooth(0.05, 0.4, u) * (1 - smooth(3.2, 3.8, u)), d = smooth(1.3, 2.6, u); return { y: -0.02, bow: 0.1 + 0.06 * k, lean: -0.02, turn: 0.08 * sin(u * 6) * k, nod: -0.05 - 0.38 * k, L: HIP, R: [[-0.02, -0.075 - 0.07 * d, 0.15], [0.55, -1, 0.2], [0.08, 0.05, -1], [0.16, 0.95, -0.12], 0.16, 0.45, 'head'], from: HANG, there: k, feet: stand(0.17, 0.08, 0.15, -0.04) }; },
     // Covers both ears.
-    echo(q) { const t = sin(q * 7) * (0.65 + 0.35 * sin(q * 1.3)), h = [[0.122, -0.095, 0.02], [0.75, -1, 0.6], [-1, 0, 0], [-0.08, 0.98, -0.12], 0.14, 0.25, 'head']; return { y: -0.05, bow: 0.12, lean: 0.015 * t, turn: 0.3 * t, nod: -0.2, L: h, R: h, feet: stand(0.13, 0.04, 0.13, 0.04) }; },
+    echo(q) { const t = sin(q * 7) * (0.65 + 0.35 * sin(q * 1.3)), h = [[0.128, -0.06, 0.065], [0.75, -1, 0.6], [-1, 0, 0], [-0.08, 0.92, -0.38], 0.14, 0.25, 'head']; return { y: -0.05, bow: 0.12, lean: 0.015 * t, turn: 0.22 * t, nod: -0.2, L: h, R: h, feet: stand(0.13, 0.04, 0.13, 0.04) }; },
   };
   // Team mates of the scorer: one claps in front of the chest, the next over the head.
   function mate(q, i) {
@@ -118,7 +118,7 @@
     };
     const over = (from, to, k) => { for (const f of ['to', 'e', 'n', 'd']) to[f].lerp(from[f], 1 - k); to.curl = lerp(from.curl, to.curl, k); to.spread = lerp(from.spread, to.spread, k); return to; };
     ['L', 'R'].forEach((q, i) => {
-      const g = i ? -1 : 1; let h = hand(A[q], g); if (i && A.from) h = over(hand(A.from, g), h, A.there); if (A.rest) h = over(hand(A.rest, g), h, A.part[i]);
+      const g = i ? -1 : 1; let h = hand(A[q], g); if (i && A.from) h = over(hand(A.from, g), h, A.there); if (A.rest) { const k = A.part[i], w = sin(PI * k); h = over(hand(A.rest, g), h, k); h.to.x += g * 0.13 * w; h.to.z += 0.2 * w; h.e.y -= 1.1 * w; h.d.z += 0.8 * w; h.n.x -= g * 0.7 * w; } // round the shoulder, not past it: a hand too close to it folds the arm until the sleeve creases
       if (i && A.point) { const d = v(sin(at), -0.02, cos(at)), tw = A.twist || 0; h = over(h, { to: v(-0.17 * cos(tw), 0.5, 0.17 * sin(tw)).addScaledVector(d, 0.57), e: v(-0.3, -0.9, 0.2), n: v(0, -1, 0), d, curl: 1.45, spread: 0.2 }, A.point); }
       put(t, `a${q}t`, h.to.x, h.to.y, h.to.z); put(t, `a${q}p`, h.e.x, h.e.y, h.e.z); put(t, `a${q}n`, h.n.x, h.n.y, h.n.z); put(t, `a${q}d`, h.d.x, h.d.y, h.d.z); a.fingers(q, h.curl, h.spread); a.uses[q] = 'free';
     });
