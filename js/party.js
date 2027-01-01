@@ -11,7 +11,7 @@
     // Air drums, with a big cymbal hit.
     tempo(q) {
       const b = q * 12, l = max(0, sin(b)), r = max(0, -sin(b)), u = q % 2.6, c = smooth(0.95, 1.1, u) * (1 - smooth(1.35, 1.6, u)), hit = smooth(1.13, 1.22, u);
-      const stick = k => [mix([0.2, 0.12 + 0.3 * k, 0.4], [0.44, 0.74 - 0.35 * hit, 0.34], c), [0.9, -0.4, -0.5], [-0.25, -0.9, 0.2], [-0.15, 0.3 + 0.5 * k, 0.9], 1.35];
+      const stick = k => [mix([0.17, 0.13 + 0.29 * k, 0.42], [0.42, 0.78 - 0.37 * hit, 0.36], c), [0.7, -1, -0.5], [-0.75, -0.6, 0.15], [0, 0.12 - 0.1 * k, 0.1], 1.35];
       return { y: -0.04 - 0.03 * abs(sin(b)), bow: 0.09, lean: 0.03 * sin(b / 2), nod: -0.06 - 0.1 * abs(sin(b)) + 0.2 * c * (1 - hit), turn: 0.12 * sin(b / 4), L: stick(l), R: stick(r), feet: [{ x: 0.2, z: 0.04 }, { x: 0.2, z: 0.04, tip: -0.3 * max(0, sin(b)) }] };
     },
     // An airplane, banking one way and the other.
@@ -21,24 +21,24 @@
     },
     // Antlers, thumbs at the temples, and a hoof that paws the ground.
     moose(q) {
-      const t = sin(q * 5.2), k = max(0, sin(q * 7.8)), antler = [[0.19, -0.05, 0.06], [0.75, -0.9, 0.7], [0.05, 0.1, 1], [0.32, 0.95, 0.05], 0.12 + 0.1 * sin(q * 9), 1.4, 'head'];
+      const t = sin(q * 5.2), k = max(0, sin(q * 7.8)), antler = [[0.25, 0.14, 0.04], [1, -0.6, 0.1], [0, 0, 1], [0.3, 0.95, 0], 0.12 + 0.1 * sin(q * 9), 1.4, 'head'];
       return { y: -0.07 - 0.02 * k, bow: 0.17, lean: 0.04 * t, twist: 0.16 * t, along: true, turn: 0.24 * t, nod: -0.13 - 0.08 * k, roll: 0.12 * t, L: antler, R: antler, feet: [{ x: 0.2, z: 0.06 }, { x: 0.2, z: 0.1 - 0.26 * k, y: 0.05 * sin(PI * k) }] };
     },
     // Yoga: the mountain, arms up from the sides until the palms meet, then a turn from the waist to one side and the other.
     wonder(q, last) {
       const u = last ? q % 7.4 : min(q, 4.2), up = smooth(0, 0.55, u), a = lerp(-1.4, PI / 2, up), e = smooth(0.6, 1, up), down = smooth(4.4, 5.2, u), rest = smooth(6.6, 7.3, u), twist = 0.95 * (smooth(0.65, 1.05, u) - 2 * smooth(1.9, 2.6, u) + smooth(3.5, 4.1, u));
-      let h = [[lerp(0.19, 0.04, e) + 0.57 * cos(a), 0.5 + 0.57 * sin(a), 0.04], [0.9, 0, -0.4], [-sin(a), cos(a), 0.3 * (1 - e)], [cos(a) - 0.04 * e, sin(a), 0], lerp(0.3, 0.02, up), 0.12]; h = blend(h, [[0.035, 0.34, 0.2], [1, -0.35, -0.1], [-1, 0, 0], [0, 1, 0.12], 0.02, 0.1], down); h[0][2] += 0.24 * sin(PI * down); h[1][1] -= 1.2 * sin(PI * down); /* down in front, clear of the face */ h = blend(h, HANG, rest);
+      let h = [[lerp(0.19, 0.035, e) + 0.64 * cos(a), 0.5 + 0.65 * sin(a), 0.05], [0.9, 0, -0.4], [-sin(a), cos(a), 0.3 * (1 - e)], [cos(a) - 0.04 * e, sin(a), 0], lerp(0.3, 0.02, up), 0.12]; h = blend(h, [[0.035, 0.34, 0.2], [1, -0.35, -0.1], [-1, 0, 0], [0, 1, 0.12], 0.02, 0.1], down); h[0][2] += 0.24 * sin(PI * down); h[1][1] -= 1.2 * sin(PI * down); /* down in front, clear of the face */ h = blend(h, HANG, rest);
       return { y: 0.03 - 0.004 * down * (1 + sin(q * 1.7)), bow: -0.01, twist, hip: [0, -0.32 * twist], turn: 1.15 * twist, nod: 0.12 * up * (1 - down), along: true, L: h, R: h, feet: stand(0.085, 0) };
     },
     // Flips a coin, watches it, catches it and slaps it on the back of the other hand.
     dime(q) {
       const u = (q * 1.3) % 2.8, f = smooth(0.25, 0.38, u), air = (u - 0.38) / 0.8, c = smooth(1.12, 1.2, u), s = smooth(1.35, 1.52, u) * (1 - smooth(2.5, 2.75, u)), y = 0.24 + 0.1 * f * (1 - smooth(0.45, 0.7, u)) + 0.14 * smooth(0.95, 1.15, u) * (1 - smooth(1.18, 1.35, u));
       return { y: -0.02 - 0.03 * f * (1 - clamp(air, 0, 1)), lean: 0.02, turn: -0.2 * (1 - s), nod: 0.4 * smooth(0.35, 0.6, u) * (1 - smooth(0.85, 1.1, u)) - 0.16 * s - 0.04, coin: air > 0 && air < 1 ? air : -1, feet: stand(0.12, 0, 0.17, 0.12),
-        L: [mix([0.255, -0.1, 0.09], [-0.02, 0.315, 0.34], smooth(1.2, 1.45, u) * (1 - smooth(2.5, 2.75, u))), [0.9, -0.4, -0.4], [-0.2, -0.95, 0], [-0.85, 0, 0.5], 0.6], R: [mix([0.2, y, 0.4], [-0.03, 0.36, 0.33], s), [0.7, -0.7, -0.3], mix([-0.15, 0.95, 0], [0, -1, 0], s), mix([-0.15, 0.1, 1], [-0.85, 0, 0.5], s), lerp(lerp(0.5, 0.25, f), lerp(1.3, 0.1, s), c)] };
+        L: blend(HANG, [[0.1, 0.25, 0.37], [0.9, -0.8, -0.3], [-0.1, -0.95, 0.1], [-0.9, 0.05, 0.3], 1.1, 0.1], smooth(1.15, 1.42, u) * (1 - smooth(2.5, 2.75, u))), R: [mix([0.2, y, 0.4], [0.1, 0.315, 0.4], s), [0.7, -0.7, -0.3], mix([-0.15, 0.95, 0], [0, -1, -0.1], s), mix([-0.15, 0.1, 1], [-0.9, -0.1, 0.25], s), lerp(lerp(0.5, 0.25, f), lerp(1.3, 0.25, s), c), lerp(0.35, 0.1, s)] };
     },
     // Reaches up and makes it rain.
     rain(q) {
-      const u = q % 2, d = smooth(0.35, 1.6, u) * (1 - smooth(1.72, 2, u)), way = 0.03 * sin(q * PI), hand = s => { const w = sin(q * 7 + s); return [[lerp(0.32, 0.36, d) + 0.05 * w, lerp(1.08, 0.22, d), lerp(0.2, 0.4, d)], [1, -0.1, -0.3], [0, -0.75, 0.65], [0.12 * w, lerp(0.75, -0.55, d), 0.75], 0.18 + 0.24 * sin(q * 17 + s * 2), 1]; };
+      const u = q % 2, d = smooth(0.35, 1.6, u) * (1 - smooth(1.72, 2, u)), way = 0.03 * sin(q * PI), hand = s => { const w = sin(q * 7 + s); return [[lerp(0.3, 0.24, d) + 0.04 * w, lerp(1.06, 0.26, d), lerp(0.24, 0.46, d)], [lerp(0.9, 0.55, d), -0.9, -0.3], [-0.1, -0.6, 0.8], [0.12 * w, lerp(0.8, 0.12, d) + 0.18 * sin(q * 17 + s * 2), 0.7], 0.22 + 0.2 * sin(q * 17 + s * 2), 0.9]; };
       return { x: way, y: -0.02 - 0.07 * d, bow: 0.1 * d - 0.03, lean: way, nod: lerp(0.2, -0.08, d), L: hand(0), R: hand(1.6), feet: stand(0.16, 0.02, 0.16, 0.02) };
     },
     // A catwalk towards the camera, a turn away, and a look and a finger back at it. On the last screen four steps and a stop; after a basket two quick ones, or none when somebody is in the way (room: 0).
@@ -77,7 +77,7 @@
     // A fist into the palm: next one.
     wonder(q) {
       const u = q % 1.6, k = smooth(0.1, 0.4, u) * (1 - smooth(0.42, 0.52, u)), hit = smooth(0.5, 0.53, u) * (1 - smooth(0.6, 0.9, u));
-      return { y: -0.03 - 0.02 * hit, bow: 0.08 + 0.02 * hit, lean: 0.02, tilt: 0.03 * k, turn: -0.08, nod: -0.08 - 0.1 * hit, L: [[0.12 - 0.015 * hit, 0.31, 0.38 + 0.01 * hit], [0.9, -0.6, -0.3], [-1, 0, 0.05], [-0.2, 0.55, 0.8], 0.3, 0.4], R: [[lerp(0.03, 0.3, k), lerp(0.31, 0.36, k), lerp(0.33, 0.2, k)], [0.9, -0.5, -0.4], [-0.2, -0.6, -0.4], [-0.95, 0, 0.35], 1.5, 0.1], feet: stand(0.19, 0.06, 0.18, -0.04) };
+      return { y: -0.03 - 0.02 * hit, bow: 0.08 + 0.02 * hit, lean: 0.02, tilt: 0.03 * k, turn: -0.08, nod: -0.08 - 0.1 * hit, L: [[0.13 - 0.015 * hit, 0.26, 0.33 + 0.01 * hit], [0.8, -0.9, -0.3], [-0.95, 0.1, -0.1], [-0.15, 0.8, 0.5], 0.35, 0.25], R: [[lerp(0.04, 0.26, k), lerp(0.335, 0.36, k), lerp(0.36, 0.26, k)], [0.9, -0.8, -0.3], [-0.1, -0.9, 0.1], [0, 0, 0], 1.5, 0.1], feet: stand(0.19, 0.06, 0.18, -0.04) };
     },
     // A big shrug.
     dime(q) { const u = q % 4.2, k = smooth(0.1, 0.4, u) * (1 - smooth(2.7, 3.2, u)), h = blend(HANG, [[0.4, 0.2 + 0.02 * sin(q * 5), 0.24], [0.35, -1, -0.4], [0, 0.95, 0.25], [0.75, 0, 0.6], 0.22, 0.6], k); return { y: -0.02, bow: 0.02, lean: 0.02 * k, turn: 0.2 * sin(u * 6.5) * k, nod: 0.03, roll: 0.16 * k, L: h, R: h, feet: stand(0.15, 0.08, 0.15, -0.02) }; },
@@ -95,7 +95,7 @@
   };
   // Team mates of the scorer: one claps in front of the chest, the next over the head.
   function mate(q, i) {
-    const high = i % 3 === 1, b = q * (high ? 9.5 : 11) + i, open = max(0, sin(b)), hop = abs(sin(b / 2)), w = 0.055 + 0.13 * open, h = high ? [[w, 0.98 - 0.05 * open, 0.12], [1, 0, -0.2], [-1, 0, 0.1], [-0.1, 0.95, 0.15], 0.08, 0.4] : [[w, 0.4, 0.34], [1, -0.55, -0.3], [-1, 0.1, 0], [-0.05, 0.75, 0.6], 0.12, 0.35];
+    const high = i % 3 === 1, b = q * (high ? 9.5 : 11) + i, open = max(0, sin(b)), hop = abs(sin(b / 2)), w = 0.055 + 0.13 * open, h = high ? [[w, 1.09 - 0.04 * open, 0.14], [1, 0, -0.1], [-1, 0, 0.1], [-0.1 + 0.25 * open, 0.95, 0.15], 0.08, 0.3] : [[w, 0.33, 0.41], [0.35, -1, -0.25], [-1, 0.1, 0], [-0.05 + 0.3 * open, 0.5, 0.75], 0.14, 0.25];
     return { y: -0.02 - 0.035 * hop, bow: 0.06, lean: 0.02 * sin(b / 2), L: h, R: h, feet: stand(0.17, 0.05, 0.16, -0.03) };
   }
 
@@ -119,7 +119,7 @@
     const over = (from, to, k) => { for (const f of ['to', 'e', 'n', 'd']) to[f].lerp(from[f], 1 - k); to.curl = lerp(from.curl, to.curl, k); to.spread = lerp(from.spread, to.spread, k); return to; };
     ['L', 'R'].forEach((q, i) => {
       const g = i ? -1 : 1; let h = hand(A[q], g); if (i && A.from) h = over(hand(A.from, g), h, A.there); if (A.rest) { const k = A.part[i], w = sin(PI * k); h = over(hand(A.rest, g), h, k); h.to.x += g * 0.13 * w; h.to.z += 0.2 * w; h.e.y -= 1.1 * w; h.d.z += 0.8 * w; h.n.x -= g * 0.7 * w; } // round the shoulder, not past it: a hand too close to it folds the arm until the sleeve creases
-      if (i && A.point) { const d = v(sin(at), -0.02, cos(at)), tw = A.twist || 0; h = over(h, { to: v(-0.17 * cos(tw), 0.5, 0.17 * sin(tw)).addScaledVector(d, 0.57), e: v(-0.3, -0.9, 0.2), n: v(0, -1, 0), d, curl: 1.45, spread: 0.2 }, A.point); }
+      if (i && A.point) { const d = v(sin(at), -0.02, cos(at)), tw = A.twist || 0; h = over(h, { to: v(-0.17 * cos(tw), 0.5, 0.17 * sin(tw)).addScaledVector(d, 0.57), e: v(-0.3, -0.9, 0.2), n: v(cos(at), -0.45, -sin(at)), d, curl: 1.45, spread: 0.2 }, A.point); }
       put(t, `a${q}t`, h.to.x, h.to.y, h.to.z); put(t, `a${q}p`, h.e.x, h.e.y, h.e.z); put(t, `a${q}n`, h.n.x, h.n.y, h.n.z); put(t, `a${q}d`, h.d.x, h.d.y, h.d.z); a.fingers(q, h.curl, h.spread); a.uses[q] = 'free';
     });
     t[O.curl + 2] = A.point || 0;

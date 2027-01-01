@@ -58,7 +58,7 @@
   // One arm: shoulder, elbow and wrist, and the directions of its two bones.
   function limb(p, i, W, { pel, up, shoDir, at }) {
     const L = LEN, s = i ? -1 : 1, c = i ? 'R' : 'L', to = get(p, 'a' + c + 't').add(pel), sj = at(0.9, -0.005).addScaledVector(shoDir, s * 0.205 * W), lift = max(0, min(1, (to.y - sj.y) / 0.5));
-    sj.addScaledVector(up, 0.06 * lift).addScaledVector(shoDir, -s * 0.03 * lift); // the shoulder rides up as the arm goes overhead
+    sj.addScaledVector(up, 0.12 * lift).addScaledVector(shoDir, -s * 0.01 * lift); // the shoulder rides up as the arm goes overhead
     const pole = get(p, 'a' + c + 'p'), d = v().copy(to).sub(sj); let len = d.length(); const reach = (L.arm + L.fore) * 0.995; if (len > reach) { d.multiplyScalar(reach / len); len = reach; } if (len < 0.12) { d.multiplyScalar(0.12 / (len || 1)); len = d.length() || 0.12; }
     const u = v().copy(d).normalize(), x = (L.arm * L.arm - L.fore * L.fore + len * len) / (2 * len), h = sqrt(max(0, L.arm * L.arm - x * x)), po = flat(v().copy(pole), u).normalize();
     const mid = v().copy(sj).addScaledVector(u, x).addScaledVector(po, h), end = v().copy(sj).add(d); return { sj, mid, end, u, po, ua: v().copy(mid).sub(sj).normalize(), fa: v().copy(end).sub(mid).normalize() };
@@ -76,6 +76,13 @@
   // For the animator: the shin's direction, and the way the shin bone faces, which is where the toes go.
   function shin(p, i, W, out) { np = 0; const a = leg(p, i, W, torso(p)), f = flat(a.po, a.sn).normalize(); out[0] = a.sn.x; out[1] = a.sn.y; out[2] = a.sn.z; out[3] = f.x; out[4] = f.y; out[5] = f.z; return out; }
 
+  // Which way the upper arm's skin faces. A turn of the arm about itself is shared between the shoulder and the elbow, so that neither is wrung: k is how much of it the shoulder is spared.
+  const Q = new T.Quaternion();
+  function unwrung({ sh, up, fw }, s, ua, inner, k) {
+    const from = v().addScaledVector(sh, s * 0.79).addScaledVector(up, -0.61).normalize(), n = v().copy(fw).applyQuaternion(Q.setFromUnitVectors(from, ua)), x = cross(ua, n), turn = Math.atan2(inner.dot(x), inner.dot(n)), a = turn - k * sin(turn);
+    return n.multiplyScalar(cos(a)).addScaledVector(x, sin(a));
+  }
+
   // rig: { W build width, S shoulder width if it is not the same }. out: array of Matrix4, one per bone.
   function solve(p, rig, out) {
     np = 0; const W = rig.W || 1, S = rig.S || W, L = LEN, body = torso(p), { pel, up, shoDir, sh, fw, at } = body, neck = v().copy(up).multiplyScalar(L.neck).add(pel);
@@ -90,12 +97,12 @@
     const joints = out.joints || (out.joints = {}); joints.head = (joints.head || new T.Vector3()).copy(hc);
 
     for (let i = 0; i < 2; i++) {
-      const s = i ? -1 : 1, c = i ? 'R' : 'L', { sj, mid, end, po, ua, fa } = limb(p, i, S, body), inner = v().copy(po).multiplyScalar(-1);
-      const root0 = at(0.97, -0.01, s * 0.045); aim(out[B['clav' + c]], root0, v().copy(sj).sub(root0), fw);
-      aim(out[B['arm' + c]], sj, ua, inner);
+      const s = i ? -1 : 1, c = i ? 'R' : 'L', { sj, mid, end, u, po, ua, fa } = limb(p, i, S, body), inner = v().copy(po).multiplyScalar(-1);
+      const root0 = at(0.97, -0.01, s * 0.045); aim(out[B['clav' + c]], root0, v().copy(sj).sub(root0).addScaledVector(up, 0.03 * max(0, min(1, ua.dot(up) + 0.35))), fw);
+      aim(out[B['arm' + c]], sj, ua, unwrung(body, s, ua, inner, 0.8));
       const dir = get(p, 'a' + c + 'd'), dl = dir.length(), hdir = v().copy(fa).multiplyScalar(max(0, 1 - dl)).add(dir).normalize(), palm = flat(get(p, 'a' + c + 'n'), hdir).normalize();
-      // Share the wrist's twist along the forearm so the skin does not wring.
-      const fz = flat(v().copy(inner), fa).normalize(), pz = flat(v().copy(palm), fa), side = cross(fa, fz);
+      // Share the wrist's twist along the forearm so the skin does not wring. Measured from the plane the arm bends in, which holds still even when the arm is folded up.
+      const fz = cross(cross(po, u), fa).normalize(), pz = flat(v().copy(palm), fa), side = cross(fa, fz);
       const rest = i ? rig.restR : rig.restL; // palm angle around the forearm in the bind pose
       let ang = Math.atan2(pz.dot(side), pz.dot(fz)); if (rest !== undefined) { ang -= rest; ang = Math.atan2(sin(ang), cos(ang)); } else (out.rest || (out.rest = {}))[c] = ang;
       const tw = rest === undefined ? 0 : ang; for (const [b, q, o] of [['fore', 0.2, mid], ['wrist', 0.85, mid]]) aim(out[B[b + c]], o, fa, v().copy(fz).multiplyScalar(cos(tw * q)).addScaledVector(side, sin(tw * q)));

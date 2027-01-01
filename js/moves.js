@@ -64,18 +64,18 @@
   function low(A, p, sp, on, dt) { const to = on ? lerp(0.45, 1, A.near || 0) * (1 - smooth(0.5, 2, sp)) : 0; A.low = A.fresh ? to : (A.low || 0) + (to - (A.low || 0)) * (1 - Math.exp(-(to > (A.low || 0) ? 8 : 11) * dt)); }
   function stance(A, p, t, b, sp) {
     const q = way(p), s = p.hand, k = A.low, d = k * q.deep, w = lerp(0.62, 1, k) * q.wide, h = clamp((b.y - GROUND) / 0.6, 0, 1), beat = (h - 0.55) * (1 - 0.6 * smooth(2, 5, sp)); // beat: the body goes with the bounce
-    if (k > 0.01) {
-      const u = smooth(0, 1, k), to = (f, x, y, z, e = u) => { const o = O[f]; t[o] = lerp(t[o], x, e); t[o + 1] = lerp(t[o + 1], y, e); t[o + 2] = lerp(t[o + 2], z, e); };
+    const still = smooth(0, 1, A.still || 0); if (k > 0.01) {
+      const u = smooth(0, 1, k), leg = max(u, still), to = (f, x, y, z, e = u) => { const o = O[f]; t[o] = lerp(t[o], x, e); t[o + 1] = lerp(t[o + 1], y, e); t[o + 2] = lerp(t[o + 2], z, e); };
       to('pel', -s * 0.03, stands(lerp(0.94, 0.72, d)), -0.05 - 0.09 * d); to('neck', -s * 0.05, lerp(0.54, 0.455, d), lerp(0.12, 0.32, d)); to('sho', 1, -s * 0.05, -s * 0.46 * d); to('hip', 1, 0, -s * 0.32 * d);
-      const f = side(-s), r = side(s); to(`l${f}t`, -s * 0.33 * w, ANKLE, 0.31 * w); to(`l${f}d`, -s * 0.32, 0, 1); to(`l${f}p`, -s * 0.5, 0, 1); to(`l${r}t`, s * 0.35 * w, ANKLE, -0.28 * w); to(`l${r}d`, s * 0.62, 0, 1); to(`l${r}p`, s * 0.75, 0, 1);
-      if (k > 0.55) A.info.L = A.info.R = 1;
+      const f = side(-s), r = side(s); to(`l${f}t`, -s * 0.33 * w, ANKLE, 0.31 * w, leg); to(`l${f}d`, -s * 0.32, 0, 1, leg); to(`l${f}p`, -s * 0.5, 0, 1, leg); to(`l${r}t`, s * 0.35 * w, ANKLE, -0.28 * w, leg); to(`l${r}d`, s * 0.62, 0, 1, leg); to(`l${r}p`, s * 0.75, 0, 1, leg);
+      if (max(k, still) > 0.55) A.info.L = A.info.R = 1;
     }
     t[O.pel + 1] += 0.022 * beat; t[O.neck] += s * 0.02 * beat; t[O.neck + 2] -= 0.025 * beat; t[O.sho + 1] += s * 0.16 * beat;
   }
   // The free arm: a bar between the ball and whoever is close, loose and bent otherwise.
   function bar(A, p, c) {
-    const s = side(1) === c ? 1 : -1, t = A.tgt, k = max((A.near || 0) * lerp(1, 0.3, A.run), 0.75 * (A.low || 0)), n = A.near || 0; if (k < 0.02) return;
-    const v = [mix([0.36, 0.04, 0.2], [0.37, 0.22, 0.47], n), mix([-0.75, -0.2, 0.3], [-0.2, -0.35, 0.9], n), mix([0, -0.3, 0.6], [-0.35, 0.5, 0.5], n), mix([0.8, -0.1, -0.6], [1, -0.25, -0.15], n)];
+    const s = side(1) === c ? 1 : -1, t = A.tgt, k = max((A.near || 0) * lerp(1, 0.55, A.run), 0.8 * (A.low || 0), lerp(0.7, 0.45, A.run)), n = A.near || 0;
+    const v = [mix([0.33, 0.12, 0.3], [0.37, 0.24, 0.45], n), mix([-0.85, -0.3, 0.2], [-0.35, -0.3, 0.9], n), mix([-0.05, 0, 0.3], [-0.1, 0.2, 0.3], n), mix([0.7, -0.6, -0.6], [0.9, -0.55, -0.25], n)];
     ['t', 'n', 'd', 'p'].forEach((f, i) => { const o = O[`a${c}${f}`]; for (let j = 0; j < 3; j++) t[o + j] = lerp(t[o + j], v[i][j] * (j ? 1 : s), k); }); A.fingers(c, 0.3, 0.55); A.uses[c] = 'near';
   }
 
@@ -158,8 +158,8 @@
   }
   // The hand goes on after the ball, wrist over, and stays there till they come down. Then it drops in front of the shoulder, clear of the face.
   function finish(A, p, c, off) {
-    const S = way(p).shot, f = A.fade || 0, k = smooth(0, 0.2, p.t), d = 1 - smooth(0, 0.2, A.toLand(p)), end = mix([S.end[0], S.end[1] - 0.04 * f, S.end[2] - 0.26 * f], [0.36, 0.42, 0.46], d), n = mix([-0.1, -0.7, 0.7], [-0.5, -0.7, 0.4], d); A.arm(c, end, [0.6, -0.3, 0.2], n, [0, lerp(-0.5, 0.1, d), 0.85], 0.22);
-    if (S.off === 'push') A.arm(off, end, [0.6, -0.3, 0.2], n, [0, lerp(-0.3, 0.1, d), 0.95], 0.2); else if (S.off === 'wide') A.arm(off, mix([0.27, 0.66, 0.34], [0.56, 0.5, 0.12], k), [0.6, -0.6, -0.4], mix([-0.9, 0, 0.4], [-0.1, -0.95, 0.2], k), mix([0, 0.8, 0.55], [0.75, 0.15, 0.2], k), 0.2);
+    const S = way(p).shot, f = A.fade || 0, k = smooth(0, 0.2, p.t), d = 1 - smooth(0, 0.2, A.toLand(p)), end = mix([S.end[0], S.end[1] - 0.04 * f, S.end[2] - 0.26 * f], [0.36, 0.42, 0.46], d), n = mix([-0.1, -0.7, 0.7], [-0.5, -0.7, 0.4], d); end[0] += 0.2 * sin(PI * d); end[2] += 0.1 * sin(PI * d); A.arm(c, end, [0.6, -0.3, 0.2], n, [0, lerp(-0.5, 0.1, d), 0.85], 0.22);
+    if (S.off === 'push') A.arm(off, end, [0.6, -0.3, 0.2], n, [0, lerp(-0.3, 0.1, d), 0.95], 0.2); else if (S.off === 'wide') A.arm(off, mix(mix([0.27, 0.66, 0.34], [0.44, 0.56, 0.3], k), [0.36, 0.3, 0.38], d), [0.7, -0.8, -0.3], mix(mix([-0.9, 0, 0.4], [-0.5, -0.1, 0.85], k), [-0.8, -0.4, 0.4], d), mix(mix([0, 0.8, 0.55], [0.35, 0.8, 0.3], k), [0, 0.3, 0.8], d), 0.28);
     else if (S.off === 'down') A.arm(off, mix([0.27, 0.66, 0.34], [0.34, 0.16, 0.3], k), [0.8, -0.5, -0.3], [-0.8, -0.2, 0.4], mix([0, 0.8, 0.55], [0, 0.2, 0.7], k), 0.35); else A.arm(off, mix([0.27, 0.66, 0.34 - 0.2 * f], [0.36, 0.3, 0.4], d), [0.8, -0.5, -0.1], mix([-0.9, 0, 0.4], [-0.8, -0.4, 0.4], d), [0, lerp(0.8, 0.3, d), 0.55 + 0.3 * d], 0.25);
   }
 
