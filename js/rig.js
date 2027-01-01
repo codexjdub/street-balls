@@ -115,7 +115,7 @@
       const c = i ? 'R' : 'L', { to, j, mid, end, po, th, sn } = legs[i] = leg(p, i, W, body, H);
       aim(out[B['thigh' + c]], j, th, po); aim(out[B['calf' + c]], mid, sn, po);
       aim(out[B['cuff' + c]], mid, mixv(th, sn, 0.42).normalize(), po);
-      const fd = get(p, 'l' + c + 'd').normalize(), tip = 1 - 0.6 * max(0, min(1, (to.y - 0.25) / 0.35)), fu = flat(v().copy(sn).multiplyScalar(tip - 1).add(v(0, tip, 0)), fd).normalize(); /* soles stay level near the ground */ basis(out[B['foot' + c]], cross(fu, fd), fu, fd, end);
+      const fd = get(p, 'l' + c + 'd').normalize(), tip = (1 - 0.6 * max(0, min(1, (to.y - 0.25) / 0.35))) * max(0, min(1, (-sn.y - 0.45) / 0.35)), fu = flat(cross(v().setFromMatrixColumn(out[B['calf' + c]], 0), fd).multiplyScalar(1 - tip).add(v(0, tip, 0)), fd).normalize(); /* soles stay level near the ground, and go with the shin when the leg is stretched out flat */ basis(out[B['foot' + c]], cross(fu, fd), fu, fd, end);
       joints['foot' + c] = (joints['foot' + c] || new T.Vector3()).copy(end); joints['knee' + c] = (joints['knee' + c] || new T.Vector3()).copy(mid);
     }
     // The front of a skirt goes with the leg that is further forward, the back with the one that is further back.

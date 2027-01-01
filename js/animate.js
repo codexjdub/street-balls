@@ -449,11 +449,11 @@
       if (sig === 'elbow') { const u = smooth(0.24, 0.48, k) * (1 - smooth(0.76, 0.96, k)) * high; spine(0.55, -0.03, u); foot(c, [s * 0.14, -0.6, -0.36], [0, 0.1, 1], u); foot(off, [-s * 0.13, -0.46, 0.1], [-s * 0.2, 0.3, 1], u); } // both knees up, so that the whole body gets above the rim
       if (sig === 'statue') { const u = smooth(0.2, 0.4, k) * (1 - smooth(0.8, 0.95, k)) * high; spine(0.54, 0.01, u); foot(c, [s * 0.1, -0.97, -0.07], [0, 0, 1], u); foot(off, [-s * 0.09, -0.9, -0.24], [0, 0, 1], u); } // tall and straight, one foot a little behind
       if (sig === 'legs') { const u = smooth(0.18, 0.36, k) * (1 - smooth(0.54, 0.7, k)) * high; spine(0.47, 0.29, u); t[O.neck] -= 0.03 * s * u; foot(c, [s * 0.2, -0.34, 0.45], [s * 0.05, 0.85, 0.5], u); foot(off, [-s * 0.14, -0.78, -0.2], [0, 0, 1], u); }
-      if (sig !== 'legs') for (const q of ['L', 'R']) this.toes(q, sig === 'split' ? 45 : 65, smooth(a.from, a.from + 0.16, k) * smooth(0.05, 0.3, p.y)); // from the moment of the tap, ahead of the legs
+      if (sig !== 'legs') for (const q of ['L', 'R']) { const w = max(0.16, a.from + 0.04), open = sig === 'split' ? smooth(w, w + 0.3, k) * (1 - smooth(0.68, 0.94, k)) : 0, [least, most] = q === off ? [80, 85] : [26, 30]; this.toes(q, lerp(sig === 'split' ? 50 : 65, most, open), smooth(a.from, a.from + 0.16, k) * smooth(0.05, 0.3, p.y), lerp(40, least, open)); } // from the moment of the tap, ahead of the legs. In the split the front toes are pulled up like a hurdler's, the back ones point away
     }
-    // A foot in the air goes with its leg: the toes point the way the knee does, and hang down from the shin. most: degrees between toes and shin, 90 is a flat foot.
-    toes(q, most, u) {
-      const t = this.tgt, o = O[`l${q}d`], F = R.shin(t, q === 'L' ? 0 : 1, this.body.rig && this.body.rig.W || 1, this.fs || (this.fs = new Float32Array(6))), n = hypot(t[o], t[o + 1], t[o + 2]) || 1, d = clamp((t[o] * F[0] + t[o + 1] * F[1] + t[o + 2] * F[2]) / n, -1, 1), rad = PI / 180, w = sqrt(max(1e-4, 1 - d * d)), b = Math.acos(d), a = lerp(b, clamp(b, 40 * rad, most * rad), u), T = this.tv || (this.tv = [0, 0, 0]);
+    // A foot in the air goes with its leg: the toes point the way the knee does, and hang down from the shin. least, most: degrees between toes and shin, 90 is a flat foot.
+    toes(q, most, u, least = 40) {
+      const t = this.tgt, o = O[`l${q}d`], F = R.shin(t, q === 'L' ? 0 : 1, this.body.rig && this.body.rig.W || 1, this.fs || (this.fs = new Float32Array(6))), n = hypot(t[o], t[o + 1], t[o + 2]) || 1, d = clamp((t[o] * F[0] + t[o + 1] * F[1] + t[o + 2] * F[2]) / n, -1, 1), rad = PI / 180, w = sqrt(max(1e-4, 1 - d * d)), b = Math.acos(d), a = lerp(b, clamp(b, least * rad, most * rad), u), T = this.tv || (this.tv = [0, 0, 0]);
       for (let i = 0; i < 3; i++) T[i] = lerp((t[o + i] / n - F[i] * d) / w, F[i + 3], u); const m = hypot(...T) || 1; for (let i = 0; i < 3; i++) t[o + i] = F[i] * cos(a) + T[i] / m * sin(a);
     }
     // Smooth curve through keys: [moment, ...values].
