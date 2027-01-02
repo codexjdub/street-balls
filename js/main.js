@@ -28,7 +28,7 @@
     begin();
   }
   function begin() {
-    stage.mode = 'play'; stage.show(game, human); hud.begin(game, human); mode = 'play'; input.clear(); input.playing = true; wiped = false; $('#hud').hidden = false; $('#touch').hidden = input.kind !== 'touch'; show(null); if (document.activeElement) document.activeElement.blur(); hud.wipe(mine);
+    stage.mode = 'play'; stage.show(game, human); hud.begin(game, human); mode = 'play'; input.clear(); input.playing = true; wiped = false; $('#hud').hidden = false; $('#touch').hidden = input.kind !== 'touch'; show(null); if (document.activeElement) document.activeElement.blur(); hud.wipe(mine); turned();
   }
   // Three on three. You steer whoever has the ball; the rest of both sides run themselves.
   function start3({ players, target, level }) {
@@ -105,6 +105,11 @@
   }
   function pause(on) { if (on) { $('#pause h2').textContent = 'Paused'; $('#lost').hidden = true; } if (on && mode === 'play') { mode = 'pause'; input.playing = false; input.clear(); sound.pause(true); show('pause'); } else if (!on && mode === 'pause') { mode = 'play'; input.playing = true; input.clear(); sound.pause(false); show(null); if (document.activeElement) document.activeElement.blur(); } }
 
+  // ---- a phone is played on its side. Held upright it only says to turn it, and a game waits. Tablets are wide enough both ways.
+  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600, tall = matchMedia('(orientation: portrait)'), upright = () => phone && tall.matches;
+  function turned() { const up = upright(); if (up && mode === 'play') pause(true); $('#turn').hidden = !up; $('#turn .held-up').hidden = mode !== 'pause'; }
+  if (/iPhone|iPod/.test(navigator.userAgent)) $('#turn .apple').hidden = false; tall.addEventListener('change', turned); turned();
+
   // ---- controller
   const open = () => screens.map(n => $('#' + n)).find(n => !n.hidden), box = e => { const r = (e.type === 'radio' ? e.nextElementSibling : e.classList.contains('side') ? e.firstElementChild : e).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; };
   // The next thing on the screen in the direction pushed. At the end of a row or list, a fresh push comes round to the other side.
@@ -115,6 +120,7 @@
     return best(on.filter(([, b]) => ahead(b) > 1), b => ahead(b) + off(b)) || (held ? null : best(on.filter(([, b]) => ahead(b) < -1), b => ahead(b) + off(b)));
   }
   function joy(a, held) {
+    if (upright() && a !== 'lost') return;
     if (a === 'lost') { if (mode !== 'play') return; pause(true); $('#pause h2').textContent = 'Controller lost'; $('#lost').hidden = false; return; } if (a === 'pause') return pause(true);
     const s = open(); if (!s || !load.classList.contains('done')) return; const press = q => { const b = s.querySelector(q); if (b) b.click(); }, home = s.querySelector('.go'), at = document.activeElement, lit = dressed === 'joy' && s.contains(at) && at !== s; if (s.id === 'over' && performance.now() - shownAt < 700) return; // still hammering a button when the game ended
     if (a === 'start') press('.go'); else if (a === 'back') { if (s.id === 'pause' || s.id === 'help') press('.go'); else if (s.id !== 'menu') press('[data-act=quit]'); } else if (a === 'other') { if (s.id === 'versus') press('#anyone'); } else if (a === 'ok') { if (!lit) home.focus({ preventScroll: true }); (lit ? at : home).click(); }
@@ -123,7 +129,7 @@
   // What changes when a controller is picked up or put down: button pictures, the gold frame, and which controls page there is.
   let dressed = '', maker = '', deaf = 0;
   function dress(dt) {
-    const pad = input.kind === 'pad', now = pad ? 'joy' : 'none'; if (maker !== input.maker) SH.buttons.dress(maker = input.maker); if (dressed !== now) { dressed = now; document.body.classList.toggle('joy', pad); $('[data-act=buzz]').hidden = !input.buzzes; if (pad) { $('#pause h2').textContent = 'Paused'; $('#lost').hidden = true; } }
+    const pad = input.kind === 'pad', now = pad ? 'joy' : input.kind; if (maker !== input.maker) SH.buttons.dress(maker = input.maker); if (dressed !== now) { dressed = now; document.body.classList.toggle('joy', pad); document.body.classList.toggle('hand', now === 'touch'); $('[data-act=buzz]').hidden = !input.buzzes; if (pad) { $('#pause h2').textContent = 'Paused'; $('#lost').hidden = true; } }
     const s = open(), e = document.activeElement, on = pad && s && s.contains(e) && e !== s && load.classList.contains('done'), ring = $('#ring'); ring.hidden = !on;
     if (on) { const b = box(e), z = SH.screen.zoom, [x, y] = SH.screen.at(b.l, b.t), m = e.closest('.faces') ? 4 : e.classList.contains('go') ? 2 : 6; ring.style.cssText = `left:${(x - m).toFixed(1)}px;top:${(y - m).toFixed(1)}px;width:${((b.r - b.l) * z + 2 * m).toFixed(1)}px;height:${((b.b - b.t) * z + 2 * m).toFixed(1)}px`; }
     if (s && input.scroll) (s.id === 'help' ? $('#help .scroll') : s).scrollTop -= input.scroll * dt * 900;
@@ -145,6 +151,7 @@
     $('#versus .court').addEventListener('click', e => { if (e.target.closest('button') || !game.trio) return; const [x] = SH.screen.at(e.clientX, e.clientY), far = i => Math.abs(stage.duel.at[i] + SH.screen.w / 2 - x) + (i % 3 ? 12 : 0), i = [0, 1, 2, 3, 4, 5].reduce((a, b) => far(b) < far(a) ? b : a); if (far(i) > stage.duel.px * 0.6) return; sound.start(); sound.click(); change(i); }); // a tap on one of six players
     $('#anyone').addEventListener('click', () => { sound.start(); sound.spray(0.18); anyone(); }); $('#tipoff').addEventListener('click', () => { sound.start(); sound.spray(0.5); tipOff(); }); $('#onward').addEventListener('click', () => { sound.start(); sound.spray(0.5); if (set.run) versus('road'); else demo(); });
     input.joy = joy; input.menu = a => {
+      if (upright() && a !== 'blur') return false;
       if (a.startsWith('Arrow') || a === 'Enter') { // arrows walk the menu: up and down between rows, left and right along one
         const s = screens.map(n => $('#' + n)).find(n => !n.hidden), on = document.activeElement; if (!s) return false; const radio = on && on.type === 'radio' && s.contains(on); if (a === 'Enter') { if (radio) s.querySelector('.go').click(); return radio; } if (radio && (a === 'ArrowLeft' || a === 'ArrowRight')) return false;
         const stops = [...s.querySelectorAll('input,button')].filter(e => (e.type !== 'radio' || e.checked) && !e.closest('[hidden]')), i = stops.findIndex(e => e === on || (radio && e.name === on.name)), d = a === 'ArrowDown' || a === 'ArrowRight' ? 1 : -1; if (stops.length < 2) return false; stops[i < 0 ? 0 : (i + d + stops.length) % stops.length].focus(); return true;

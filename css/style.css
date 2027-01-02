@@ -98,7 +98,6 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 @media (max-width: 760px), (max-height: 470px) {
   .go { height: 62px; width: 180px; } .go canvas { width: 206px; height: 92px; } .go span { font-size: 34px; } .chips span { font-size: 21px; padding: 7px 11px; } .plain { font-size: 22px; } legend { margin-bottom: 6px; }
 }
-@media (pointer: coarse) and (max-width: 600px) { .keys :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; } }
 @media (max-width: 1100px) and (orientation: portrait) {
   :root { --u: 1.24vw; } .screen { background: linear-gradient(0deg, #121016e6 0, #121016a8 55%, transparent 88%); justify-content: safe flex-end; } #logo, #overTitle { width: 82vw; } .right { right: var(--r); top: calc(max(2.6vh, env(safe-area-inset-top)) + var(--u) * 36); } .meter { bottom: auto; top: calc(max(2.6vh, env(safe-area-inset-top)) + var(--u) * 19); } .meter .label { font-size: calc(var(--u) * 4); } .big canvas { width: 74vw; } .tip { bottom: 32%; }
 }
@@ -186,7 +185,6 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 @media (min-height: 471px) and (orientation: landscape) { /* small iPads and short windows: the logo gives way so that Play stays in view */
   #logo { width: min(46vw, 78vh, 640px, max(150px, (100vh - 262px) * 1.59)); width: min(46vw, 78dvh, 640px, max(150px, (100dvh - 262px) * 1.59)); }
 }
-@media (pointer: coarse) and (max-height: 470px) { .keys :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; } }
 
 /* ---------------------------------------------------------------- controller. body.joy: one is being used */
 .bt { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border: 0.13em solid var(--ink); border-radius: 50%; font: 400 17px/1 var(--fat); font-style: normal; color: #fff; -webkit-text-stroke: 0; box-shadow: inset 0 -0.14em 0 #0003; vertical-align: middle; flex: none; } .bt.A { background: #3c9a3f; } .bt.B { background: #cf2f34; } .bt.X { background: #2769c4; } .bt.Y { background: #e0a512; } .bt.shape { background: #23222b; } .bt.word { width: auto; padding: 0 0.5em 0.06em; border-radius: 0.5em; background: var(--paper); color: var(--ink); font-family: var(--text); font-weight: 600; white-space: nowrap; }
@@ -200,3 +198,29 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 @media (max-width: 600px) and (orientation: portrait) { #tipoff .bt { right: calc(100% + 5px); } .joy .tip.teach { font-size: calc(var(--u) * 3.3); } .tip.teach .bt { margin-left: 0.8em; } .does { grid-template-columns: auto; gap: 9px; } .does p .bt { min-width: 5.9em; } .does .bt:not(.word) { min-width: 1.5em; margin: 0 2.2em; } .does p:nth-child(odd) { order: -1; } }
 @media (max-height: 470px) and (orientation: landscape) { .joy .held { grid-template-columns: auto auto; align-items: center; gap: 26px; } .does { font-size: 21px; gap: 7px 30px; } .does .bt { font-size: 14px; } .joy #tipoff { margin-left: 66px; } }
 @media (prefers-reduced-motion: reduce) { #ring { transition: none; } }
+
+/* ---------------------------------------------------------------- controls with your thumbs: the buttons as they look in the game */
+.taps, .hand #help :is(.keys, ul) { display: none; } .hand .taps { display: grid; grid-template-columns: auto auto; gap: 26px 54px; font: 600 22px/1.2 var(--text); }
+.taps p { display: flex; align-items: center; gap: 16px; } .taps b { display: block; font: 400 1.4em/1.05 var(--hand); color: var(--gold); }
+.taps i { flex: none; width: 3.8em; height: 3.8em; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 50%; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; font: 400 1em/1 var(--hand); background: #8a8a86; }
+.taps .shoot { background: var(--red); } .taps .trick { background: var(--blue); } .taps .pass { background: #1f7a4d; } .taps .gb { background: var(--amber); } .taps .shoot.guard { background: #6a3fb5; } .taps .trick.guard { background: #e07b16; } .taps .pass.guard { background: #3b4250; }
+@media (max-width: 700px) and (orientation: portrait) { .hand .taps { grid-template-columns: auto; gap: 12px; font-size: 18px; } }
+@media (max-height: 470px) and (orientation: landscape) { .hand .taps { gap: 7px 40px; font-size: 16px; } .hand .taps p { gap: 13px; } .hand .taps i { width: 2.9em; height: 2.9em; } .hand #help { gap: 9px; } .hand #help .go { width: 150px; height: 52px; } .hand #help .go canvas { width: 170px; height: 76px; left: -10px; top: -6px; } .hand #help .go span { font-size: 32px; } }
+
+/* ---------------------------------------------------------------- menu and final score: words on the left, players on the right */
+@media (min-height: 471px) and (orientation: landscape) {
+  #menu { background: linear-gradient(90deg, #121016e6 0, #121016b0 36%, transparent 62%); } #menu .row { max-width: 46vw; gap: 16px 26px; } #menu .actions { max-width: 54vw; }
+  #over { background: linear-gradient(90deg, #121016ec 0, #121016c8 27%, transparent 46%); }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  #menu { grid-template-columns: auto; justify-content: start; align-content: safe center; gap: 13px; background: linear-gradient(90deg, #121016ec 0, #121016c0 40%, transparent 62%); } #menu > h1 { align-self: auto; justify-self: start; } #logo { width: min(56vh, (100vh - 245px) * 1.59); width: min(56dvh, (100dvh - 245px) * 1.59); }
+  #menu .row { max-width: 440px; gap: 9px 22px; } #menu .chips span { font-size: 22px; padding: 6px 12px 7px; } #menu legend { font-size: 15px; margin-bottom: 5px; }
+  #menu .actions { max-width: none; display: grid; grid-template-columns: repeat(4, auto); gap: 0 20px; } #menu .go { grid-row: span 2; width: 150px; height: 56px; margin-right: 4px; } #menu .go canvas { width: 170px; height: 80px; left: -10px; top: -6px; } #menu .go span { font-size: 34px; }
+  #menu .plain { font-size: 22px; white-space: nowrap; padding: 5px 2px; text-align: left; } #menu .hush { grid-column: span 2; } #menu .plain[data-act=newrun]:not([hidden]) ~ .plain[data-act=gold]:not([hidden]) ~ .hush { grid-column: auto; width: 112px; font-size: 13px; }
+}
+
+@media (max-width: 760px) and (max-height: 470px) and (orientation: landscape) { #menu .row { max-width: 370px; gap: 8px 14px; } #menu .chips span { font-size: 18px; padding: 6px 9px 7px; } #menu .chips label { margin-right: 3px; } #menu .plain { font-size: 19px; } #menu .actions { gap: 0 14px; } #menu .go { width: 128px; height: 52px; } #menu .go canvas { width: 146px; height: 74px; } #menu .hush { font-size: 14px; } #myrun div { font-size: 17px; flex-wrap: nowrap; white-space: nowrap; } .hand .taps { font-size: 14px; gap: 6px 26px; } }
+
+/* ---------------------------------------------------------------- a phone held upright */
+#turn { position: fixed; inset: 0; z-index: 5; display: grid; align-content: center; justify-items: center; gap: 26px; padding: 30px; text-align: center; background: #121016f8; color: var(--paper); font: 600 19px/1.35 var(--text); } #turn[hidden] { display: none; }
+#turn canvas { width: 210px; height: 132px; } #turn svg { width: 200px; } #turn h2 { font: 400 min(12vw, 50px)/1 var(--hand); color: var(--gold); } #turn p { max-width: 17em; } #turn .lock { font-size: 17px; opacity: 0.85; }
