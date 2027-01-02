@@ -37,7 +37,7 @@ A controller works in the menus too: A picks, B goes back and Start plays. Flick
 
 One on one, press Play and pick any two of the nine: tap a face for yourself, then one for your opponent, or let Random find you one. To change either, tap them on the court and then a new face. The game remembers the pair. Three on three works the same way: tap three for yourself, then three for them. Tap somebody you just picked to take them back. Blue is always you and red is always them. On the menu, choose one of three levels, and a game to 11 or 21.
 
-**Courts:** play on the block at noon or at night, at the beach, on a rooftop at sunset or between painted tower blocks. Pick one in the menu. A street run moves from court to court, from noon to night.
+**Courts:** play on the block at noon or at night, at the beach, on a rooftop at sunset or at Choi Hung, the rainbow estate in Hong Kong. Pick one in the menu. A street run moves from court to court, from noon to night.
 
 **Street run:** pick who you are, then beat five players one on one, first to 7. They get harder on the way, and everybody you beat joins your crew. For the final, pick two of them and play the last three, first to 11. Lose and you try that game again. The run is saved in your browser, so you can stop and go on later. Win it all for a gold ball to play with and a crown on the menu.
 
