@@ -19,15 +19,20 @@
   }
 
   class Stage {
-    constructor(canvas, { low = false } = {}) { this.beside = this.lean = 1; this.phone = matchMedia('(pointer: coarse)').matches;
-      this.low = low; const R = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.CustomToneMapping; R.toneMappingExposure = SH.LOOK.exposure;
-      this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(40, 1, 0.1, 400); this.W = SH.buildWorld(this.scene, R, low); this.scene.add(this.W.ball);
+    constructor(canvas, { low = false, court } = {}) { this.beside = this.lean = 1; this.phone = matchMedia('(pointer: coarse)').matches;
+      this.low = low; const R = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.CustomToneMapping;
+      this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(40, 1, 0.1, 400); this.W = SH.buildWorld(this.scene, R, low, court); this.scene.add(this.W.ball);
       this.bodies = {}; this.recruit(['tempo', 'breeze']);
       const spots = [[-5.6, -3.75], [-4.45, -4.15], [-2.1, -4.1], [-6.9, -4.2], [1.75, -4.1], [2.85, -3.85], [5.1, -4.05], [6.4, -3.75]]; this.fans = SH.models.crowd.map((m, i) => { if (!m) return null; const b = new SH.Body(m); b.edge.value = 0; this.scene.add(b.group); return new SH.Fan(b, spots[i][0], spots[i][1], i); }).filter(Boolean);
       this.dust = new Particles(this.scene, 160, false); this.sparks = new Particles(this.scene, 260, true); this.decals();
       this.mode = 'menu'; this.focus = V(0, 0, 6); this.pos = V(0, 2.6, 13); this.look = V(0, 1.5, 3); this.fwd = { x: 0, z: -1 }; this.fov = 40; this.shake = 0; this.kick = 0; this.time = 0; this.timeScale = 1; this.slow = 0; this.slowTo = 1; this.stop = 0; this.off = V(); this.drawn = V(); this.rimA = 0; this.rimV = 0; this.q = new T.Quaternion(); this.tmp = V(); this.tmp2 = V(); this.scale = 1; this.level = 0; this.ms = 16; this.limit = 21; this.wait = 8000; this.sure = this.slowFor = this.calmFor = 0; this.cut = true;
-      const d = this.W.sunDir.clone().normalize(), r = V().crossVectors(V(0, 1, 0), d).normalize(); this.sunR = r; this.sunU = V().crossVectors(d, r); this.sunD = d; this.resize(); addEventListener('resize', () => { this.resize(); if (this.view) { this.cam.updateProjectionMatrix(); this.renderer.render(this.scene, this.cam); } }); // resizing wipes the picture, and a paused game would not draw a new one
+      this.face(); this.resize(); addEventListener('resize', () => { this.resize(); if (this.view) { this.cam.updateProjectionMatrix(); this.renderer.render(this.scene, this.cam); } }); // resizing wipes the picture, and a paused game would not draw a new one
     }
+    // Which way the light falls, for the shadows.
+    face() { const d = this.W.sunDir.clone().normalize(), r = V().crossVectors(V(0, 1, 0), d).normalize(); this.sunR = r; this.sunU = V().crossVectors(d, r); this.sunD = d; }
+    get court() { return this.W.id; }
+    // Everybody moves to another court.
+    async move(id) { if (id === this.W.id) return; this.W.move(id); this.face(); await this.warm(); }
     // Bring players on to the court. The others arrive when a three-on-three is picked.
     recruit(ids) { for (const k of ids) if (!this.bodies[k]) { const b = this.bodies[k] = new SH.Body(SH.models[k]); b.size = SH.STATS[k].size; b.group.visible = false; this.scene.add(b.group); } }
     // Build the graphics programs together, off to the side, instead of one by one in the first picture.

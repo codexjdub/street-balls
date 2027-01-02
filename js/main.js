@@ -2,7 +2,7 @@
 (function () {
   const SH = window.SH, STEP = SH.config.step, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll('#versus ' + s)], Q = new URLSearchParams(location.search);
   const screens = ['menu', 'versus', 'crew', 'pause', 'over', 'help'], load = $('#load'), bar = $('#load b'), wait = () => new Promise(r => setTimeout(r, 20));
-  const saved = (() => { try { return JSON.parse((localStorage.getItem('street-hoops') || '{}').replace(/"brick"/g, '"breeze"')) || {}; } catch (e) { return {}; } })(), set = Object.assign({ size: '1', who: 'tempo', foe: 'breeze', us: ['tempo', 'sky', 'moose'], them: ['dime', 'rain', 'breeze'], level: 'rookie', target: '11', music: true, sound: true, fps: false, buzz: true, gold: true, crowns: 0 }, saved), save = () => { try { localStorage.setItem('street-hoops', JSON.stringify(set)); } catch (e) { /* private window */ } };
+  const saved = (() => { try { return JSON.parse((localStorage.getItem('street-hoops') || '{}').replace(/"brick"/g, '"breeze"')) || {}; } catch (e) { return {}; } })(), set = Object.assign({ size: '1', who: 'tempo', foe: 'breeze', us: ['tempo', 'sky', 'moose'], them: ['dime', 'rain', 'breeze'], level: 'rookie', target: '11', court: 'block', music: true, sound: true, fps: false, buzz: true, gold: true, crowns: 0 }, saved), save = () => { try { localStorage.setItem('street-hoops', JSON.stringify(set)); } catch (e) { /* private window */ } };
   let stage, hud, sound, input, game, ai = [], squads = null, mine = -1, pressed = false, stale = false, steer = -1, human = -1, mode = 'load', acc = 0, last = 0, wiped = false, helpFrom = 'menu', shownAt = 0;
 
   const show = name => { for (const s of screens) $('#' + s).hidden = s !== name; const f = name && $('#' + name).querySelector('.go'); if (f) f.focus({ preventScroll: true }); shownAt = performance.now(); };
@@ -10,18 +10,21 @@
   let shown = 0, spent = 0; const count = ms => { if (ms > 1000) { shown = spent = 0; return; } shown++; spent += ms; if (spent >= 500) { $('#fps').textContent = `${Math.round(shown * 1000 / spent)} FPS`; shown = spent = 0; } }; // pictures a second, over the last half second
 
   function demo() { // two computer players keep the menu alive
-    menu(); game = new SH.Game({ seed: Date.now() & 0xffff, target: 99 }); ai = [new SH.AI(0, 'legend', 7), new SH.AI(1, 'baller', 8)]; squads = null; mine = human = -1; input.trio = false; stage.mode = 'menu'; stage.show(game, -1); mode = 'menu'; input.playing = false; $('#hud').hidden = $('#touch').hidden = true; $('#fx').classList.remove('gb'); document.body.classList.remove('full'); show('menu');
+    kind = 'pick'; menu(); game = new SH.Game({ seed: Date.now() & 0xffff, target: 99 }); ai = [new SH.AI(0, 'legend', 7), new SH.AI(1, 'baller', 8)]; squads = null; mine = human = -1; input.trio = false; stage.mode = 'menu'; stage.show(game, -1); mode = 'menu'; input.playing = false; $('#hud').hidden = $('#touch').hidden = true; $('#fx').classList.remove('gb'); document.body.classList.remove('full'); show('menu');
   }
   // The menu shows what goes with the game that is picked: the level and the score to play to, or how far your street run has come.
   const running = () => set.size === 'run';
   function menu() {
-    const on = running(), r = set.run, box = $('#myrun'); for (const k of ['level', 'target']) $(`fieldset:has([name=${k}])`).hidden = on; box.hidden = !on; $('#play span').textContent = on && r ? 'Go on' : 'Play'; $('[data-act=newrun]').hidden = !on || !r;
+    paint(); const on = running(), r = set.run, box = $('#myrun'); $('#courts').hidden = on; for (const k of ['level', 'target']) $(`fieldset:has([name=${k}])`).hidden = on; box.hidden = !on; $('#play span').textContent = on && r ? 'Go on' : 'Play'; $('[data-act=newrun]').hidden = !on || !r;
     $('[data-act=gold]').hidden = !set.crowns; $('[data-act=gold]').textContent = `Gold ball ${set.gold ? 'on' : 'off'}`; $('#menu .crown').hidden = !set.crowns; stage.gild(set.crowns && set.gold);
     box.firstElementChild.textContent = r ? 'Your run' : 'Six games'; box.lastElementChild.replaceChildren(...(r ? [...[r.who, ...SH.run.crew(r)].map((k, i) => face(k, i ? '' : 'you')), `Game ${r.won + 1} of ${SH.run.GAMES}`] : ['Win five alone, then the final with your crew']));
   }
+  // The court that goes with the game that is picked. Getting another one ready takes a moment, so the loading screen comes up.
+  const where = () => running() ? SH.run.COURTS[set.run && kind !== 'new' ? set.run.won : 0] : set.court; let moving = null;
+  const paint = () => stage.court === where() ? Promise.resolve() : moving = moving || (async () => { load.classList.remove('done'); load.firstElementChild.textContent = 'Painting the court'; bar.style.transform = 'scaleX(0.5)'; try { await wait(); await wait(); while (stage.court !== where()) await stage.move(where()); } catch (e) { console.error(e); } finally { moving = null; load.classList.add('done'); } })();
   function face(k, cls = '') { const s = document.createElement('span'); s.className = 'face ' + cls; s.style.backgroundPositionX = `${FACES.indexOf(k) / (FACES.length - 1) * 100}%`; s.setAttribute('role', 'img'); s.setAttribute('aria-label', SH.STATS[k].name); return s; }
   // Who plays the next game, how hard and how long. The street run decides that by itself.
-  const bout = () => running() ? SH.run.game(kind === 'new' ? SH.run.fresh(draft) : set.run) : { players: set.size === '3' ? [...set.us, ...set.them] : [set.who, set.foe], target: +set.target, level: set.level };
+  const bout = () => running() ? SH.run.game(kind === 'new' ? SH.run.fresh(draft) : set.run) : { players: set.size === '3' ? [...set.us, ...set.them] : [set.who, set.foe], target: +set.target, level: set.level, court: set.court };
   function start() {
     const now = bout(); if (now.players.length > 2) return start3(now); squads = null; mine = 0; input.trio = false;
     const seed = Q.has('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0; human = 0; game = new SH.Game({ players: now.players, target: now.target, seed, first: 0 }); ai = [null, new SH.AI(1, now.level, seed + 1)]; if (Q.has('auto')) ai[0] = new SH.AI(0, Q.get('auto') || 'baller', 5);
@@ -38,7 +41,7 @@
   const FACES = ['tempo', 'sky', 'moose', 'wonder', 'dime', 'rain', 'breeze', 'ghost', 'echo'], NOTE = { moose: 'Boards and blocks', tempo: 'Handles', sky: 'Flies', breeze: 'Clutch: late shots', dime: 'Passing, steals', rain: 'Shoots 2s', wonder: 'Spark: fast meter', ghost: 'Speed', echo: 'Sharp eyes: steals' };
   if (!SH.STATS[set.who]) set.who = 'tempo'; if (!SH.STATS[set.foe] || set.foe === set.who) set.foe = set.who === 'breeze' ? 'tempo' : 'breeze';
   { const six = [].concat(set.us, set.them); if (six.length !== 6 || set.us.length !== 3 || new Set(six).size !== 6 || !six.every(k => FACES.includes(k))) { set.us = ['tempo', 'sky', 'moose']; set.them = ['dime', 'rain', 'breeze']; } delete set.team; delete set.rest; }
-  set.run = SH.run.check(set.run); set.crowns = +set.crowns || 0;
+  if (!SH.COURTS[set.court]) set.court = 'block'; set.run = SH.run.check(set.run); set.crowns = +set.crowns || 0;
   // The others only load when somebody wants them. here: who is ready to be seen.
   const here = new Set(['tempo', 'breeze']), coming = {}; const call = k => coming[k] = coming[k] || (async () => { try { await SH.want([k]); stage.recruit([k]); await stage.warm(); here.add(k); } catch (e) { coming[k] = null; throw e; } })();
   let squad = null; const recruit = () => squad = squad || (async () => {
@@ -57,7 +60,7 @@
   let kind = 'pick', draft = 'tempo', drawn = '';
   const picks = () => bout().players, choose = now => { if (kind === 'new') draft = now[0]; else if (kind === 'two') set.run.mates = now.slice(1, 3); else if (now.length > 2) { set.us = now.slice(0, 3); set.them = now.slice(3); } else [set.who, set.foe] = now; save(); }; let turn = 0, fresh = new Set(), walk = true, aimed = false;
   async function versus(what) {
-    const from = mode; kind = !running() ? 'pick' : what || (set.run ? 'road' : 'new'); if (kind === 'new' && what !== 'new') draft = set.who;
+    const from = mode; kind = !running() ? 'pick' : what || (set.run ? 'road' : 'new'); await paint(); if (kind === 'new' && what !== 'new') draft = set.who;
     const trio = picks().length > 2; if (trio) try { await recruit(); } catch (e) { console.error(e); if (from !== 'menu') demo(); return; } else if (kind === 'road' && !await ready([...picks(), ...SH.run.crew(set.run)])) { if (from !== 'menu') demo(); return; }
     turn = 0; fresh.clear(); if (kind === 'two') { turn = 1; for (const i of [0, 3, 4, 5]) fresh.add(i); } walk = true; aimed = false; squads = null; ai = []; human = mine = -1; input.trio = false; mode = 'versus'; $('#hud').hidden = $('#touch').hidden = true; show('versus'); for (const b of $$('.side')) b.hidden = trio; for (const b of $$('.crew')) b.hidden = !trio; $('#anyone').hidden = kind !== 'pick'; $('#versus .faces').hidden = kind === 'road'; $('.path').hidden = kind !== 'road'; if (kind === 'road') pave(); game = null; faceOff(); if (input.kind === 'pad' && kind !== 'road') $('#versus .faces .you:not([hidden])').focus({ preventScroll: true });
     if (trio) { stage.render(0.016, 1, 0.016); await wait(); load.classList.add('done'); }
@@ -74,7 +77,7 @@
     if (!game || on.some((k, i) => game.p[i].id !== k)) game = stage.lineup(on);
     const next = running() && bout(), against = next && `${LEVEL[next.level]}, first to ${next.target}`, n = kind === 'road' ? set.run.won : 0, free = i => kind === 'pick' || kind === 'two' && (i === 1 || i === 2);
     $$('.crew b').forEach((b, i) => { b.textContent = running() ? ['Your three', 'The final three'][i] : ['You', 'Them'][i]; }); $$('.tag b')[1].textContent = running() ? `Game ${n + 1}` : 'Them';
-    $('#versus h2').textContent = trouble ? 'Try that again' : kind === 'road' ? trio ? 'The final' : 'Street run' : kind === 'two' ? 'Pick your two' : kind === 'new' ? 'Pick your player' : trio ? `Pick ${turn < 3 ? 'your' : 'their'} three` : turn ? 'Pick your opponent' : 'Pick your player'; $$(trio ? '.crew button' : '.side').forEach((b, i) => { b.classList.toggle('on', i === turn && kind !== 'road'); b.disabled = !free(i); b.querySelector('.name').textContent = SH.STATS[now[i]].name; b.querySelector('small').textContent = !here.has(now[i]) ? 'On the way' : next && !trio && i ? against : n && !trio ? `${['One', 'Two', 'Three', 'Four'][n - 1]} in your crew` : NOTE[now[i]]; });
+    $('#versus h2').textContent = trouble ? 'Try that again' : kind === 'road' ? trio ? 'The final' : `Street run: ${SH.COURTS[where()].name}` : kind === 'two' ? 'Pick your two' : kind === 'new' ? 'Pick your player' : trio ? `Pick ${turn < 3 ? 'your' : 'their'} three` : turn ? 'Pick your opponent' : 'Pick your player'; $$(trio ? '.crew button' : '.side').forEach((b, i) => { b.classList.toggle('on', i === turn && kind !== 'road'); b.disabled = !free(i); b.querySelector('.name').textContent = SH.STATS[now[i]].name; b.querySelector('small').textContent = !here.has(now[i]) ? 'On the way' : next && !trio && i ? against : n && !trio ? `${['One', 'Two', 'Three', 'Four'][n - 1]} in your crew` : NOTE[now[i]]; });
     const team = kind === 'two' && SH.run.crew(set.run); for (const b of $('#versus .faces').children) { const i = now.indexOf(b.dataset.id); b.hidden = !!team && !team.includes(b.dataset.id); b.className = i < 0 ? '' : whose(i); b.classList.toggle('soon', i >= 0 && !here.has(b.dataset.id)); b.setAttribute('aria-label', SH.STATS[b.dataset.id].name + (i < 0 ? '' : trio ? `, on ${i < 3 ? 'your' : 'their'} side` : i ? ', your opponent' : ', you')); } place();
   }
   function choice(k) {
@@ -143,7 +146,8 @@
     music() { set.music = !set.music; sound.setMusic(set.music); labels(); save(); }, sound() { set.sound = !set.sound; sound.mute(!set.sound); labels(); save(); }, fps() { set.fps = !set.fps; labels(); save(); }, buzz() { set.buzz = !set.buzz; labels(); save(); if (set.buzz) input.buzz(260, 1, 0.6); },
   };
   function wire() {
-    for (const k of ['size', 'level', 'target']) for (const i of document.querySelectorAll(`input[name=${k}]`)) { i.checked = i.value === String(set[k]); i.addEventListener('change', () => { set[k] = i.value; save(); menu(); sound.start(); sound.spray(0.18); }); }
+    for (const [id, c] of Object.entries(SH.COURTS)) { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'); i.type = 'radio'; i.name = 'court'; i.value = id; s.textContent = c.name; l.append(i, s); $('#courts').append(l); }
+    for (const k of ['size', 'level', 'target', 'court']) for (const i of document.querySelectorAll(`input[name=${k}]`)) { i.checked = i.value === String(set[k]); i.addEventListener('change', () => { set[k] = i.value; save(); menu(); sound.start(); sound.spray(0.18); }); }
     $('#play').addEventListener('click', () => { sound.start(); sound.spray(0.5); versus(); }); for (const e of ['pointerdown', 'click']) $('#pauseBtn').addEventListener(e, () => pause(true)); /* at the touch itself: phones send no click while the other thumb is on the stick */ $('#pauseBtn').addEventListener('touchstart', e => e.preventDefault(), { passive: false }); /* and none afterwards, which would land on the pause screen */ for (const b of document.querySelectorAll('[data-act]')) b.addEventListener('click', () => { sound.start(); sound.click(); acts[b.dataset.act](); });
     addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
     $('#versus .faces').append(...FACES.map((k, i) => { const b = document.createElement('button'), s = document.createElement('span'); b.dataset.id = k; s.style.backgroundPositionX = `${i / (FACES.length - 1) * 100}%`; b.append(s); b.addEventListener('click', () => { sound.start(); sound.spray(0.18); choice(k); }); return b; }));
@@ -189,9 +193,10 @@
     const tick = async k => { bar.style.transform = `scaleX(${k})`; await wait(); };
     await SH.want(['tempo', 'breeze', 'crowd']);
     await Promise.all(['"Bowlby One"', '"Sedgwick Ave Display"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f.includes('px') ? f : `40px ${f}`))); await tick(0.88);
-    stage = new SH.Stage($('#game'), { low: SH.lite }); await stage.warm(); await tick(0.95); hud = new SH.Hud(); sound = new SH.Sound(); stage.onStep = (i, v, x) => { if (human >= 0 && mode === 'play') sound.foot(v * (i === human ? 1 : game.trio ? 0.35 : 0.6), x); }; sound.on = set.sound; sound.music = set.music; input = new SH.Input(); SH.screen.playing = () => input.playing; input.bind($('#touch')); wire(); labels(); demo();
+    stage = new SH.Stage($('#game'), { low: SH.lite, court: where() }); await stage.warm(); await tick(0.95); hud = new SH.Hud(); sound = new SH.Sound(); stage.onStep = (i, v, x) => { if (human >= 0 && mode === 'play') sound.foot(v * (i === human ? 1 : game.trio ? 0.35 : 0.6), x); }; sound.on = set.sound; sound.music = set.music; input = new SH.Input(); SH.screen.playing = () => input.playing; input.bind($('#touch')); wire(); labels(); demo();
     if (Q.has('play')) $(`[name=size][value="${Q.get('play') === '3' ? 3 : 1}"]`).checked = true;
-    if (Q.get('play') === '3') { set.size = '3'; await recruit(); load.classList.add('done'); start(); } else if (Q.has('play')) { set.size = '1'; await Promise.all(picks().map(k => here.has(k) || call(k))); start(); } stage.render(0.016, 1, 0.016); await tick(1); load.classList.add('done'); last = performance.now(); requestAnimationFrame(frame); SH.app = { get game() { return game; }, get mode() { return mode; }, stage, hud, sound, input, start, step, versus, get human() { return human; }, get squads() { return squads; } }; window.done = 1;
+    if (Q.has('play')) { set.size = Q.get('play') === '3' ? '3' : '1'; await paint(); }
+    if (Q.get('play') === '3') { await recruit(); load.classList.add('done'); start(); } else if (Q.has('play')) { await Promise.all(picks().map(k => here.has(k) || call(k))); start(); } stage.render(0.016, 1, 0.016); await tick(1); load.classList.add('done'); last = performance.now(); requestAnimationFrame(frame); SH.app = { get game() { return game; }, get mode() { return mode; }, stage, hud, sound, input, start, step, versus, get human() { return human; }, get squads() { return squads; } }; window.done = 1;
   }
   boot().catch(e => { console.error(e); load.innerHTML = '<span>The court would not load</span><p>This game needs a browser with 3D graphics (WebGL) turned on. Try a current version of Chrome, Edge, Firefox or Safari.</p>'; });
 })();

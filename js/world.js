@@ -1,12 +1,15 @@
 // The court and everything around it. All of it is drawn in code at load:
 // textures are painted on canvases, buildings and props are simple solids.
+// This file has the tools and today's block at noon. The other courts are in js/courts.js.
 (function () {
   const SH = window.SH, T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rand = (a, b) => a + (b - a) * rnd();
 
   // ------------------------------------------------------------- canvas kit
-  const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); if (f) f(c.getContext('2d', { willReadFrequently: false }), c.width, c.height); return c; };
-  const texture = (c, rx, ry, srgb = true) => { const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rx) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); } return t; };
+  // What one court painted, so that it can be let go when the next one comes: phones only have room for so many canvases. share() keeps one for all courts.
+  const drawn = new Set(), worn = []; let painting = false; const share = c => { drawn.delete(c); return c; };
+  const canvas = (w, h, f) => { const c = document.createElement('canvas'); if (painting) drawn.add(c); c.width = Math.ceil(w); c.height = Math.ceil(h); if (f) f(c.getContext('2d', { willReadFrequently: false }), c.width, c.height); return c; };
+  const texture = (c, rx, ry, srgb = true) => { const t = new T.CanvasTexture(c); if (painting) worn.push(t); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rx) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); } return t; };
   // Tiling noise, as grey.
   const tile = (n, octaves, contrast) => canvas(n, n, x => {
     const im = x.createImageData(n, n), a = new Float32Array(n * n);
@@ -73,7 +76,7 @@
         y.save(); y.beginPath(); y.rect(X(-7.6), Z(-1.6), 15.2 * k, 18 * k); y.clip(); y.fillStyle = P.out; y.fillRect(0, 0, N, N); const disc = (a, b, r) => { y.beginPath(); y.arc(X(a), Z(b), r * k, 0, 7); };
         y.fillStyle = P.in; disc(0, 0, 6.5); y.fill(); y.fillStyle = P.key; y.fillRect(X(-2.45), Z(-1.6), 4.9 * k, 5.9 * k); disc(0, 4.3, 1.8); y.fill();
         y.strokeStyle = P.line; y.lineWidth = 0.075 * k; y.strokeRect(X(-2.45), Z(-1.55), 4.9 * k, 5.85 * k); for (const q of [[0, 4.3, 1.8], [0, 0, 6.5], [0, 0, 1.25]]) { disc(...q); y.stroke(); } y.strokeRect(X(-7.5), Z(-1.55), 15 * k, 16 * k);
-        y.globalAlpha = 0.92; y.translate(X(0), Z(9.6)); y.scale(1, 0.92); piece(y, 'HOOPS', 0, 0, 0, { deep: '#1b3a36', halo: '#efe9db', ink: '#17302c', fill: ['#efe9db', '#d9a33a', '#a5493a'] }, 5.6 * k); y.restore();
+        y.globalAlpha = 0.92; y.translate(X(0), Z(9.6)); y.scale(1, 0.92); piece(y, 'HOOPS', 0, 0, 0, P.word, 5.6 * k); y.restore();
       });
       { const y = paint.getContext('2d'); y.globalCompositeOperation = 'source-atop'; y.save(); y.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 90; i++) { const X0 = rand(0, N), Y0 = rand(0, N), L = rand(60, 260) * f, r = rand(0, 3.1); y.strokeStyle = `rgba(${rnd() < 0.5 ? '255,244,224' : '30,22,18'},${rand(0.03, 0.08)})`; y.lineWidth = rand(8, 40) * f; y.beginPath(); y.moveTo(X0, Y0); y.lineTo(X0 + Math.cos(r) * L, Y0 + Math.sin(r) * L); y.stroke(); } y.restore(); }
       scuff(paint, (y, q) => { const spot = (a, b, r, k) => { const X1 = (a + W / 2) / W * q, Y1 = (b + 5) / W * q, R1 = r / W * q, g = y.createRadialGradient(X1, Y1, 0, X1, Y1, R1); g.addColorStop(0, `rgba(255,255,255,${k})`); g.addColorStop(1, 'rgba(255,255,255,0)'); y.fillStyle = g; y.fillRect(0, 0, q, q); }; spot(0, 0.9, 2.6, 0.95); spot(0, 4.3, 1.7, 0.6); spot(0, 6.9, 2.4, 0.7); spot(-5, 4.2, 1.8, 0.5); spot(5, 4.2, 1.8, 0.5); spot(0, 9.6, 2.6, 0.35); }, f); x.drawImage(paint, 0, 0);
@@ -82,8 +85,9 @@
       for (const [a, b, d, n] of [[-7.4, 7.2, 0.3, 44], [7.3, 3.1, 2.7, 40], [-3.2, -1.4, 1.2, 26], [3.4, 12.6, -2.2, 34], [-6.6, 12.9, -0.4, 26], [6.9, 9.4, 3.4, 22]]) crack(X(a), Z(b), d, n, 3.4);
       over(x, cloudT, N, N, 1.7 * f, 'multiply', 0.13); over(x, grit, N, N, 1, 'overlay', 0.13); for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(25,22,22,${rand(0.2, 0.45)})`; x.beginPath(); x.arc(rand(0, N), rand(0, N), rand(2, 4.5) * f, 0, 7); x.fill(); }
     });
+    if (P.pool) { const x = c.getContext('2d'), g = x.createRadialGradient(X(0), Z(4.5), 4 * k, X(0), Z(4.5), 12 * k); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#c4c4d0'); g.addColorStop(1, '#4a4c66'); x.globalCompositeOperation = 'multiply'; x.fillStyle = g; x.fillRect(0, 0, N, N); } // the floodlights reach this far
     const G = new T.Group(); add(G, new T.PlaneGeometry(W, W), new T.MeshStandardMaterial({ map: texture(c), roughness: 0.86, bumpMap: texture(grit, 30, 30, false), bumpScale: 0.6, envMapIntensity: 0.7 }), 0, 0, W / 2 - 5, { rx: -Math.PI / 2, cast: false });
-    add(G, new T.PlaneGeometry(120, 80), std(P.side, 0.95), 0, -0.015, -10, { rx: -Math.PI / 2, cast: false }); return G;
+    { const [w, d, z] = P.around || [120, 80, -10]; add(G, new T.PlaneGeometry(w, d), std(P.side, 0.95), 0, -0.015, z, { rx: -Math.PI / 2, cast: false }); } return G;
   }
 
   const bricks = (w, h, base, mortar, bw, bh) => canvas(w, h, x => { x.fillStyle = mortar; x.fillRect(0, 0, w, h); const c = new T.Color(base); for (let r = 0; r * bh < h; r++) for (let q = -1; q * bw < w; q++) { const k = c.clone().offsetHSL(rand(-0.012, 0.012), rand(-0.08, 0.06), rand(-0.05, 0.045) + (rnd() < 0.06 ? -0.09 : 0)); x.fillStyle = '#' + k.getHexString(); x.fillRect(q * bw + (r % 2) * bw / 2 + 1, r * bh + 1, bw - 2, bh - 2); } over(x, cloudT, w, h, 2.4, 'soft-light', 0.7); over(x, grit, w, h, 1, 'overlay', 0.3); });
@@ -97,13 +101,15 @@
 
   function tenement(o) {
     const px = 60, w = o.w * px, h = o.h * px, b = bricks(w, h, o.brick, o.mortar, 18, 7), x = b.getContext('2d'), cw = o.cw * px, fh = 3.1 * px, cols = Math.floor(w / cw), mx = (w - cols * cw) / 2;
+    const night = o.lit && canvas(w, h, q => { q.fillStyle = '#000'; q.fillRect(0, 0, w, h); }), L = night && night.getContext('2d'); // lit: how many of the windows have a light on
     for (let r = 0; r * fh < h - fh * 0.6; r++) for (let c = 0; c < cols; c++) {
       const X = mx + c * cw + cw * 0.24, Y = h - (r + 1) * fh + fh * 0.12, W = cw * 0.52, H = fh * 0.6; x.fillStyle = o.stone; x.fillRect(X - 8, Y - 17, W + 16, 17); x.fillRect(X - 8, Y + H, W + 16, 10); x.fillStyle = '#0007'; x.fillRect(X - 8, Y + H + 10, W + 16, 6);
       const g = x.createLinearGradient(X, Y, X + W * 0.6, Y + H), l = rnd(); g.addColorStop(0, l < 0.3 ? o.sky1 : '#2a3138'); g.addColorStop(0.5, '#1b2026'); g.addColorStop(1, l < 0.55 ? o.sky1 : '#12161a'); x.fillStyle = g; x.fillRect(X, Y, W, H);
       if (rnd() < 0.45) { x.fillStyle = ['#d8ccb0', '#b9a88a', '#8c9aa6'][rnd() * 3 | 0]; x.fillRect(X, Y, W, H * rand(0.2, 0.6)); } x.fillStyle = '#0009'; x.fillRect(X, Y, W, 6); x.strokeStyle = o.frame; x.lineWidth = 5; x.strokeRect(X, Y, W, H); x.beginPath(); x.moveTo(X, Y + H * 0.5); x.lineTo(X + W, Y + H * 0.5); x.stroke();
+      if (L && rnd() < o.lit) { const q = L.createLinearGradient(0, Y, 0, Y + H); q.addColorStop(0, ['#ffd58a', '#ffb763', '#fff0c8', '#a9d4ff', '#ff9a5c'][rnd() * 5 | 0]); q.addColorStop(1, '#5a3a1c'); L.fillStyle = q; L.fillRect(X + 3, Y + 3, W - 6, H - 6); L.fillStyle = '#000'; L.fillRect(X, Y + H * 0.5 - 2, W, 5); if (rnd() < 0.4) { L.fillStyle = '#0009'; L.fillRect(X, Y, W, H * rand(0.2, 0.55)); } }
       if (rnd() < 0.18) { x.fillStyle = '#9a9c98'; x.fillRect(X + 7, Y + H * 0.62, W - 14, H * 0.38); x.fillStyle = '#5d605e'; for (let i = 0; i < 6; i++) x.fillRect(X + 10, Y + H * 0.66 + i * 7, W - 20, 3); }
     }
-    over(x, cloudT, w, h, 3, 'soft-light', 0.5); const G = new T.Group(), d = o.d || 8, zf = d / 2; slab(G, o.w, o.h, d - 0.04, std(o.brick), 0, o.h / 2, 0); add(G, new T.PlaneGeometry(o.w, o.h), new T.MeshStandardMaterial({ map: texture(b), roughness: 0.9 }), 0, o.h / 2, zf, { cast: false });
+    over(x, cloudT, w, h, 3, 'soft-light', 0.5); const G = new T.Group(), d = o.d || 8, zf = d / 2; slab(G, o.w, o.h, d - 0.04, std(o.brick), 0, o.h / 2, 0); add(G, new T.PlaneGeometry(o.w, o.h), new T.MeshStandardMaterial(Object.assign({ map: texture(b), roughness: 0.9 }, night && { emissive: '#ffffff', emissiveMap: texture(night), emissiveIntensity: 1.5 })), 0, o.h / 2, zf, { cast: false });
     for (const [y, h2, e] of [[o.h, 0.5, 0.55], [o.h - 0.6, 0.18, 0.25]]) slab(G, o.w + e, h2, e * 2, std(o.cornice), 0, y, zf - 0.1);
     const I = std('#2b2422'); for (const e of o.escape || []) for (let f = 1; f * 3.1 < o.h - 1; f++) { const y = f * 3.1 + 0.25; slab(G, 3.4, 0.07, 1, I, e, y, zf + 0.5); for (const q of [0.45, 0.9]) slab(G, 3.4, 0.035, 0.035, I, e, y + q, zf + 1); for (let i = 0; i <= 17; i++) slab(G, 0.024, 0.9, 0.024, I, e - 1.7 + i * 0.2, y + 0.45, zf + 1); const s = f % 2 ? 1 : -1; slab(G, 0.05, 3.9, 0.3, I, e + 0.2 * s, y - 1.55, zf + 0.55, { rz: 0.72 * s }); slab(G, 0.05, 3.9, 0.03, I, e + 0.5 * s, y - 1.35, zf + 0.8, { rz: 0.72 * s }); }
     return G;
@@ -111,14 +117,14 @@
 
   let linkMap;
   function fence(x0, x1, h, col) {
-    linkMap = linkMap || canvas(128, 128, x => { x.lineWidth = 11; x.strokeStyle = '#cfd2d2'; x.beginPath(); x.moveTo(-8, -8); x.lineTo(136, 136); x.moveTo(136, -8); x.lineTo(-8, 136); x.stroke(); x.lineWidth = 3; x.strokeStyle = '#7c8080'; x.beginPath(); x.moveTo(-4, -12); x.lineTo(140, 132); x.moveTo(140, -4); x.lineTo(-4, 140); x.stroke(); });
+    linkMap = linkMap || share(canvas(128, 128, x => { x.lineWidth = 11; x.strokeStyle = '#cfd2d2'; x.beginPath(); x.moveTo(-8, -8); x.lineTo(136, 136); x.moveTo(136, -8); x.lineTo(-8, 136); x.stroke(); x.lineWidth = 3; x.strokeStyle = '#7c8080'; x.beginPath(); x.moveTo(-4, -12); x.lineTo(140, 132); x.moveTo(140, -4); x.lineTo(-4, 140); x.stroke(); }));
     const G = new T.Group(), M = std(col, 0.42, 0.75), w = x1 - x0; add(G, new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: texture(linkMap, w / 0.13, h / 0.13), alphaTest: 0.36, side: T.DoubleSide, metalness: 0.5, roughness: 0.5, color: col, alphaToCoverage: true }), (x0 + x1) / 2, h / 2, 0);
     for (let x = x0; x <= x1 + 0.1; x += 3) add(G, new T.CylinderGeometry(0.045, 0.045, h + 0.1, 10), M, x, h / 2, 0); for (const y of [0.06, h * 0.5, h]) add(G, new T.CylinderGeometry(0.028, 0.028, w, 8), M, (x0 + x1) / 2, y, 0, { rz: Math.PI / 2 }); return G;
   }
 
   let leafMap;
   function tree(h, leaf, dens) {
-    leafMap = leafMap || texture(canvas(128, 128, x => { for (let i = 0; i < 9; i++) { x.save(); x.translate(rand(30, 98), rand(30, 98)); x.rotate(rand(0, 6.3)); x.fillStyle = ['#fff', '#dfe8c8', '#c2d0a4'][i % 3]; x.beginPath(); x.ellipse(0, 0, 24, 10, 0, 0, 7); x.fill(); x.restore(); } }));
+    leafMap = leafMap || texture(share(canvas(128, 128, x => { for (let i = 0; i < 9; i++) { x.save(); x.translate(rand(30, 98), rand(30, 98)); x.rotate(rand(0, 6.3)); x.fillStyle = ['#fff', '#dfe8c8', '#c2d0a4'][i % 3]; x.beginPath(); x.ellipse(0, 0, 24, 10, 0, 0, 7); x.fill(); x.restore(); } })));
     const G = new T.Group(), bark = std('#5a4a3c', 1), ends = [];
     const grow = (p, d, l, r, n) => { const e = p.clone().addScaledVector(d, l); tube(G, p, e, r, bark, r * 0.68); if (n < 2) ends.push(e); if (n) for (let i = 0; i < 3; i++) grow(e, d.clone().add(V(rand(-0.75, 0.75), rand(-0.15, 0.45), rand(-0.75, 0.75))).normalize(), l * 0.72, r * 0.62, n - 1); }; grow(V(), V(0.04, 1, 0).normalize(), h * 0.36, 0.17, 3);
     const N = ends.length * dens, lm = new T.InstancedMesh(new T.PlaneGeometry(0.42, 0.42), new T.MeshStandardMaterial({ map: leafMap, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.75, color: leaf }), N), q = new T.Object3D(), col = new T.Color();
@@ -130,7 +136,7 @@
   function hoop(P) {
     const G = new T.Group(), pole = std(P.pole, 0.5, 0.5), rimM = std(P.rim, 0.42, 0.45); tube(G, V(0, 0, -1.9), V(0, 2.7, -1.9), 0.1, pole); add(G, new T.TubeGeometry(new T.CatmullRomCurve3([V(0, 2.6, -1.9), V(0, 3.1, -1.85), V(0, 3.42, -1.5), V(0, 3.5, -1.0), V(0, 3.5, -0.45)]), 24, 0.1, 12), pole); tube(G, V(0, 2.7, -1.88), V(0, 3.12, -0.46), 0.045, pole);
     const bw = 1.84, bh = 1.16, sh = new T.Shape(); sh.moveTo(-bw / 2, -bh / 2); sh.lineTo(bw / 2, -bh / 2); sh.lineTo(bw / 2, bh * 0.12); sh.absarc(0, -bh * 0.42, bw * 0.625, 0.62, Math.PI - 0.62, false); sh.lineTo(-bw / 2, -bh / 2);
-    const face = canvas(1024, 768, (x, w, h) => { x.fillStyle = P.board; x.fillRect(0, 0, w, h); over(x, cloudT, w, h, 1.6, 'soft-light', 0.6); x.strokeStyle = P.mark; x.lineWidth = 20; x.strokeRect(w / 2 - 170, h / 2 + 10, 340, 262); x.globalAlpha = 0.8; for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(110,60,30,${rand(0.05, 0.35)})`; x.fillRect(rand(0, w), rand(0, h), rand(2, 5), rand(8, 70)); } x.globalAlpha = 1; tag(x, 'Eastside', 90, h - 120, 120, '#1b1b22', -0.12); tag(x, 'kings', 585, 262, 112, P.mark, 0.08); });
+    const face = canvas(1024, 768, (x, w, h) => { x.fillStyle = P.board; x.fillRect(0, 0, w, h); over(x, cloudT, w, h, 1.6, 'soft-light', 0.6); x.strokeStyle = P.mark; x.lineWidth = 20; x.strokeRect(w / 2 - 170, h / 2 + 10, 340, 262); x.globalAlpha = 0.8; for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(110,60,30,${rand(0.05, 0.35)})`; x.fillRect(rand(0, w), rand(0, h), rand(2, 5), rand(8, 70)); } x.globalAlpha = 1; tag(x, P.says[0], 90, h - 120, 120, '#1b1b22', -0.12); tag(x, P.says[1], 585, 262, 112, P.mark, 0.08); });
     const t = texture(face); t.repeat.set(1 / 2.0, 1 / 1.5); t.offset.set(0.5, 0.44); const board = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 30 }), [new T.MeshStandardMaterial({ map: t, roughness: 0.6, metalness: 0.15 }), std(P.mark, 0.6, 0.4)]); board.position.set(0, 3.42, -0.44); board.castShadow = board.receiveShadow = true;
     const rim = new T.Group(); add(rim, new T.TorusGeometry(0.232, 0.0125, 10, 48), rimM, 0, 0, 0.4, { rx: Math.PI / 2 }); add(rim, new T.TorusGeometry(0.236, 0.008, 8, 48), rimM, 0, -0.03, 0.4, { rx: Math.PI / 2 }); for (const s of [-1, 1]) tube(rim, V(0.13 * s, -0.08, 0), V(0.12 * s, -0.01, 0.21), 0.012, rimM); slab(rim, 0.34, 0.16, 0.03, rimM, 0, -0.03, 0.01);
     const R = merge(rim), out = merge(G); R.position.set(0, 3.05, -0.4); out.add(board, R); return { group: out, rim: R };
@@ -165,22 +171,19 @@
   }
   function crate(c) { const G = new T.Group(), m = std(c, 0.6), b = (...a) => slab(G, a[0], a[1], a[2], m, a[3], a[4], a[5]), s = 0.36, h = 0.3; for (const [X, Z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b(0.035, h, 0.035, X * s / 2, h / 2, Z * s / 2); for (const y of [0.02, 0.11, 0.2, 0.285]) for (const q of [-1, 1]) { b(s, 0.032, 0.02, 0, y, q * s / 2); b(0.02, 0.032, s, q * s / 2, y, 0); } for (let i = -2; i <= 2; i++) for (const q of [-1, 1]) { b(0.018, h, 0.018, i * 0.07, h / 2, q * s / 2); b(0.018, h, 0.018, q * s / 2, h / 2, i * 0.07); } b(s, 0.02, s, 0, 0.01, 0); return G; }
   function tank(c, c2) { const G = new T.Group(), cy = (a, b, h, y, k) => add(G, new T.CylinderGeometry(a, b, h, 24), std(k, 0.95), 0, y, 0); cy(1.3, 1.3, 2.2, 3, c); for (const y of [2.1, 2.7, 3.3, 3.9]) cy(1.32, 1.32, 0.05, y, c2); cy(0.03, 1.45, 1, 4.6, c2); for (const [a, b] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) slab(G, 0.14, 2, 0.14, std(c2, 0.95), a, 1, b); return G; }
-  const sky = P => canvas(2048, 1024, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); P.sky.forEach(([a, c]) => g.addColorStop(a, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < P.clouds; i++) { const cx = rand(0, w), cy = rand(h * 0.04, h * 0.6), s = rand(60, 190); for (let k = 0; k < 26; k++) { const X = cx + rand(-1, 1) * s * 1.7, Y = cy + rand(-0.5, 0.25) * s * 0.5 * (1 - Math.abs((X - cx) / (s * 1.8))), r = rand(0.12, 0.36) * s, q = x.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, '#ffffff55'); q.addColorStop(1, '#ffffff00'); x.fillStyle = q; x.fillRect(X - r, Y - r, 2 * r, 2 * r); } } });
+  const sky = P => canvas(2048, 1024, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); P.sky.forEach(([a, c]) => g.addColorStop(a, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < (P.stars || 0); i++) { const q = rand(0.6, 1.8); x.fillStyle = `rgba(255,255,255,${rand(0.15, 0.8)})`; x.fillRect(rand(0, w), rand(0, h * 0.7), q, q); } const puff = P.puff || '#ffffff'; for (let i = 0; i < P.clouds; i++) { const cx = rand(0, w), cy = rand(h * 0.04, h * 0.6), s = rand(60, 190); for (let k = 0; k < 26; k++) { const X = cx + rand(-1, 1) * s * 1.7, Y = cy + rand(-0.5, 0.25) * s * 0.5 * (1 - Math.abs((X - cx) / (s * 1.8))), r = rand(0.12, 0.36) * s, q = x.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, puff + '55'); q.addColorStop(1, puff + '00'); x.fillStyle = q; x.fillRect(X - r, Y - r, 2 * r, 2 * r); } } });
 
   // ------------------------------------------------------------- the block
-  const LOOK = SH.LOOK = {
+  // Every court: its name on the menu, its light and colours, and build(S, root, low), which puts up what stands around it.
+  // What goes into S is merged into a few big pieces; root is for what has to stay as it is.
+  const noon = { name: 'Block',
     sun: [-3.6, 8, 8.2], sunColor: '#ffeccb', sunPower: 4.4, sky: [[0, '#3f78b4'], [0.45, '#86b2d4'], [0.75, '#d6e0dc'], [1, '#e9e2cf']], clouds: 9, haze: '#cfd6d2', near: 22, far: 120, exposure: 1.12,
-    ground: { asphalt: '#8d857a', out: '#5f877a', in: '#b3654f', key: '#d9b063', line: '#e6dfd0', side: '#8d857a' }, hoop: { pole: '#3c4348', board: '#cfcabb', mark: '#a8322a', rim: '#c8401f' },
+    ground: { asphalt: '#8d857a', out: '#5f877a', in: '#b3654f', key: '#d9b063', line: '#e6dfd0', side: '#8d857a', word: { deep: '#1b3a36', halo: '#efe9db', ink: '#17302c', fill: ['#efe9db', '#d9a33a', '#a5493a'] } }, hoop: { pole: '#3c4348', board: '#cfcabb', mark: '#a8322a', rim: '#c8401f', says: ['Eastside', 'kings'] }, build: block,
   };
   const warm = { cloud: '#f3ead6', cloud2: '#f3ead6', deep: '#1b2f6b', halo: '#ffffff', ink: '#15131c', fill: ['#ffe14a', '#ff8a2b', '#e2283a'] }, cool = { cloud: '#1e6f73', cloud2: '#7fd0c4', deep: '#5b1330', halo: '#f7f2e6', ink: '#15131c', fill: ['#ffffff', '#7fd4e8', '#2a62c4'] };
 
-  SH.buildWorld = function (scene, renderer, low) {
-    kit(); seed = 11; const P = LOOK, skyMap = texture(sky(P)), dome = new T.Mesh(new T.SphereGeometry(150, 32, 20, 0, Math.PI * 2, 0, 1.72), new T.MeshBasicMaterial({ map: skyMap, side: T.BackSide, fog: false })); dome.renderOrder = 2; scene.add(dome); /* last, so only what shows gets painted */ scene.fog = new T.Fog(P.haze, P.near, P.far);
-    { const es = new T.Scene(), g = new T.Mesh(new T.CircleGeometry(140, 24), new T.MeshBasicMaterial({ color: new T.Color(P.ground.asphalt).multiplyScalar(0.95) })), s = new T.Mesh(new T.SphereGeometry(9, 12, 8), new T.MeshBasicMaterial({ color: new T.Color(P.sunColor).multiplyScalar(9) })); g.rotation.x = -1.57; g.position.y = -1.5; s.position.set(...P.sun).normalize().multiplyScalar(100); es.add(dome.clone(), g, s); const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.02).texture; pm.dispose(); }
-    const sun = new T.DirectionalLight(P.sunColor, P.sunPower); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 8.5, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.024; sun.shadow.radius = 2; scene.add(sun, sun.target, new T.HemisphereLight(P.sky[2][1], P.ground.in, 1.12));
-    const floor = ground(P.ground, low ? 2048 : 3072); floor.traverse(o => { o.renderOrder = 1; }); scene.add(floor);
-
-    const S = new T.Group(), wall = mural({ calm: '#a9a3a6', w: 26, h: 4.7, brick: '#8a4a36', mortar: '#a08c7a', cap: '#9a917f', paint: (x, w, h, px) => {
+  function block(S, root, low) {
+    const P = noon; const wall = mural({ calm: '#a9a3a6', w: 26, h: 4.7, brick: '#8a4a36', mortar: '#a08c7a', cap: '#9a917f', paint: (x, w, h, px) => {
       x.fillStyle = '#c98a34'; x.fillRect(0, h * 0.12, w, h * 0.88); x.fillStyle = '#27605f'; x.beginPath(); x.moveTo(0, h * 0.55); for (let i = 0; i <= 40; i++) x.lineTo(w * i / 40, h * (0.62 + 0.14 * Math.sin(i * 0.55))); x.lineTo(w, h); x.lineTo(0, h); x.fill(); x.fillStyle = '#b23a2c'; for (let i = 0; i < 9; i++) { x.beginPath(); x.arc(w * (i + 0.5) / 9, h * (0.35 + 0.12 * Math.sin(i * 2)), px * 0.5, 0, 7); x.fill(); }
       piece(x, 'STREET', w * 0.5 - px * 4.7, h * 0.45, 0, warm, px * 7); piece(x, 'HOOPS', w * 0.5 + px * 4.6, h * 0.45, 0, cool, px * 5.8); piece(x, 'BREEZE', w * 0.93, h * 0.5, 0, warm, px * 3); piece(x, 'TEMPO', w * 0.085, h * 0.5, 0, cool, px * 3.4);
       tag(x, 'one time', w * 0.5 - px * 0.75, h * 0.3, h * 0.13, '#f6efe0', -0.12); tag(x, 'king of the court', w * 0.5 + px * 2.2, h * 0.9, h * 0.12, '#f6efe0', -0.04); tag(x, 'Breeze 44', w * 0.03, h * 0.92, h * 0.15, '#f6efe0', -0.08); tag(x, 'one love', w * 0.93, h * 0.9, h * 0.13, '#ffe14a', -0.1);
@@ -191,8 +194,28 @@
     house({ w: 26, h: 12.4, cw: 2.4, brick: '#9a5a42', escape: [-6, 4] }, 19, 1, -Math.PI / 2); house({ w: 16, h: 17, cw: 2.6, brick: '#a88a68', escape: [2] }, 27, -20, -0.5); house({ w: 26, h: 11.4, cw: 2.4, brick: '#a87a58', escape: [-5, 5] }, -19, 1, Math.PI / 2); house({ w: 12, h: 24, cw: 2.6, brick: '#9a8672' }, 3, -48); house({ w: 12, h: 20, cw: 2.6, brick: '#a07860' }, 21, -40);
     const t1 = tank('#7d5a40', '#4b372a'); t1.position.set(-13.6, 13.6, -16); t1.scale.setScalar(0.95); const t2 = tank('#6f5746', '#43342a'); t2.position.set(-3.4, 10.4, -19); t2.scale.setScalar(0.8); S.add(t1, t2);
     for (const [x, z, h, d] of [[-8.6, -8, 7.6, 24], [7.4, -8.2, 8.2, 26], [11.6, 2, 6.6, 18], [-11.4, 4.5, 7, 18]]) { const t = tree(h, '#a9c46a', low ? d >> 1 : d); t.position.set(x, 0, z); S.add(t); }
+  }
+
+  // Take down the court that stands there and put up another one.
+  function raise(W, id) {
+    const { scene, renderer, low } = W, P = COURTS[id]; if (W.root) strike(W); kit(); seed = 11; painting = true; const root = W.root = new T.Group(), skyMap = texture(sky(P)), dome = new T.Mesh(new T.SphereGeometry(150, 32, 20, 0, Math.PI * 2, 0, 1.72), new T.MeshBasicMaterial({ map: skyMap, side: T.BackSide, fog: false })); dome.renderOrder = 2; root.add(dome); /* last, so only what shows gets painted */ scene.fog = new T.Fog(P.haze, P.near, P.far);
+    { const es = new T.Scene(), g = new T.Mesh(new T.CircleGeometry(140, 24), new T.MeshBasicMaterial({ color: new T.Color(P.ground.asphalt).multiplyScalar(0.95) })), s = new T.Mesh(new T.SphereGeometry(9, 12, 8), new T.MeshBasicMaterial({ color: new T.Color(P.sunColor).multiplyScalar(9) })); g.rotation.x = -1.57; g.position.y = -1.5; s.position.set(...P.sun).normalize().multiplyScalar(100); es.add(dome.clone(), g, s); const pm = new T.PMREMGenerator(renderer); W.env = pm.fromScene(es, 0.02); scene.environment = W.env.texture; pm.dispose(); }
+    const sun = new T.DirectionalLight(P.sunColor, P.sunPower); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 8.5, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.024; sun.shadow.radius = 2; root.add(sun, sun.target, new T.HemisphereLight(P.sky[2][1], ...(P.bounce || [P.ground.in, 1.12])));
+    const floor = ground(P.ground, low ? 2048 : 3072); floor.traverse(o => { o.renderOrder = 1; }); root.add(floor);
+
+    const S = new T.Group(); P.build(S, root, low);
     const bx = boombox(); bx.position.set(3.95, 0.3, -4.1); bx.rotation.y = -0.35; const c1 = crate('#2f5fa8'); c1.position.set(3.95, 0, -4.15); c1.rotation.y = 0.2; const c2 = crate('#b5392c'); c2.position.set(-3.25, 0, -4.2); c2.rotation.y = 0.5; S.add(bx, c1, c2);
-    scene.add(merge(S)); const h = hoop(P.hoop); scene.add(h.group);
-    return { sun, rim: h.rim, net: new Net(scene), ball: basketball(SH.config.ballR), goldBall, sunDir: V(...P.sun) };
+    root.add(merge(S)); const h = hoop(P.hoop); root.add(h.group); scene.add(root); painting = false;
+    { const used = new Set(worn.map(t => t.image)); for (const c of drawn) if (!used.has(c)) { c.width = c.height = 0; drawn.delete(c); } } // sketches
+    renderer.toneMappingExposure = P.exposure; return Object.assign(W, { id, sun, rim: h.rim, sunDir: V(...P.sun) });
+  }
+  function strike(W) {
+    W.scene.remove(W.root); W.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) for (const m of [].concat(o.material)) m.dispose(); }); W.sun.dispose(); W.env.dispose(); for (const t of worn) t.dispose(); worn.length = 0; for (const c of drawn) c.width = c.height = 0; drawn.clear(); W.root = null;
+  }
+
+  const COURTS = SH.COURTS = { block: noon };
+  SH.kit = { V, rnd, rand, canvas, texture, share, over, clouds: () => cloudT, piece, tag, std, add, slab, tube, mural, tenement, fence, tree, tank, warm, cool };
+  SH.buildWorld = function (scene, renderer, low, id) {
+    const W = raise({ scene, renderer, low }, COURTS[id] ? id : 'block'); return Object.assign(W, { net: new Net(scene), ball: basketball(SH.config.ballR), goldBall, move: to => raise(W, to) });
   };
 })();

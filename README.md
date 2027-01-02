@@ -37,6 +37,8 @@ A controller works in the menus too: A picks, B goes back and Start plays. Flick
 
 One on one, press Play and pick any two of the nine: tap a face for yourself, then one for your opponent, or let Random find you one. To change either, tap them on the court and then a new face. The game remembers the pair. Three on three works the same way: tap three for yourself, then three for them. Tap somebody you just picked to take them back. Blue is always you and red is always them. On the menu, choose one of three levels, and a game to 11 or 21.
 
+**Courts:** play on the block at noon or at night, at the beach, on a rooftop at sunset or between painted tower blocks. Pick one in the menu. A street run moves from court to court, from noon to night.
+
 **Street run:** pick who you are, then beat five players one on one, first to 7. They get harder on the way, and everybody you beat joins your crew. For the final, pick two of them and play the last three, first to 11. Lose and you try that game again. The run is saved in your browser, so you can stop and go on later. Win it all for a gold ball to play with and a crown on the menu.
 
 ## Work on it
@@ -51,7 +53,8 @@ One on one, press Play and pick any two of the nine: tap a face for yourself, th
 | `js/motion.js`, `js/animate.js` | Picks the recorded movement that fits the moment and fits it to the ball, the court and the other player |
 | `js/party.js` | Each player's own celebration and losing reaction, and how teammates cheer |
 | `js/moves.js` | Street-style dribbling and tricks, each player's own jump shot, and the lay-up |
-| `js/world.js`, `js/stage.js` | The court, cameras, slow motion and effects |
+| `js/world.js`, `js/courts.js` | The five courts, and the tools they are made with |
+| `js/stage.js` | Cameras, slow motion and effects |
 | `js/hud.js`, `js/audio.js`, `js/input.js`, `js/main.js` | Scoreboard, sound, controls, menus |
 | `js/screen.js` | Keeps the whole game in view when a phone or tablet browser zooms the page |
 | `tools/people/` | Dresses people from the Rocketbox library and fits them to the game's skeleton |

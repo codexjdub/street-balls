@@ -209,17 +209,17 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 
 /* ---------------------------------------------------------------- menu and final score: words on the left, players on the right */
 @media (min-height: 471px) and (orientation: landscape) {
-  #menu { background: linear-gradient(90deg, #121016e6 0, #121016b0 36%, transparent 62%); } #menu .row { max-width: 46vw; gap: 16px 26px; } #menu .actions { max-width: 54vw; }
+  #menu { background: linear-gradient(90deg, #121016e6 0, #121016b0 36%, transparent 62%); } #menu .row { max-width: 46vw; gap: 16px 26px; } #menu #logo { width: min(46vw, 640px, max(150px, (100vh - 424px) * 1.59)); width: min(46vw, 640px, max(150px, (100dvh - 424px) * 1.59)); } #menu .actions { max-width: 54vw; }
   #over { background: linear-gradient(90deg, #121016ec 0, #121016c8 27%, transparent 46%); }
 }
 @media (max-height: 470px) and (orientation: landscape) {
   #menu { grid-template-columns: auto; justify-content: start; align-content: safe center; gap: 13px; background: linear-gradient(90deg, #121016ec 0, #121016c0 40%, transparent 62%); } #menu > h1 { align-self: auto; justify-self: start; } #logo { width: min(56vh, (100vh - 245px) * 1.59); width: min(56dvh, (100dvh - 245px) * 1.59); }
-  #menu .row { max-width: 440px; gap: 9px 22px; } #menu .chips span { font-size: 22px; padding: 6px 12px 7px; } #menu legend { font-size: 15px; margin-bottom: 5px; }
+  #menu .row { max-width: 540px; gap: 9px 18px; } #menu .chips span { font-size: 22px; padding: 6px 12px 7px; } #menu legend { float: left; width: 46px; font-size: 15px; line-height: 35px; margin: 0; } #menu fieldset:has([name=size]), #courts { width: 100%; } /* the names stand in front of the rows: there is no height to spare */
   #menu .actions { max-width: none; display: grid; grid-template-columns: repeat(4, auto); gap: 0 20px; } #menu .go { grid-row: span 2; width: 150px; height: 56px; margin-right: 4px; } #menu .go canvas { width: 170px; height: 80px; left: -10px; top: -6px; } #menu .go span { font-size: 34px; }
   #menu .plain { font-size: 22px; white-space: nowrap; padding: 5px 2px; text-align: left; } #menu .hush { grid-column: span 2; } #menu .plain[data-act=newrun]:not([hidden]) ~ .plain[data-act=gold]:not([hidden]) ~ .hush { grid-column: auto; width: 112px; font-size: 13px; }
 }
 
-@media (max-width: 760px) and (max-height: 470px) and (orientation: landscape) { #menu .row { max-width: 370px; gap: 8px 14px; } #menu .chips span { font-size: 18px; padding: 6px 9px 7px; } #menu .chips label { margin-right: 3px; } #menu .plain { font-size: 19px; } #menu .actions { gap: 0 14px; } #menu .go { width: 128px; height: 52px; } #menu .go canvas { width: 146px; height: 74px; } #menu .hush { font-size: 14px; } #myrun div { font-size: 17px; flex-wrap: nowrap; white-space: nowrap; } .hand .taps { font-size: 14px; gap: 6px 26px; } }
+@media (max-width: 760px) and (max-height: 470px) and (orientation: landscape) { #menu .row { max-width: 440px; gap: 8px 12px; } #menu .chips span { font-size: 18px; padding: 6px 9px 7px; } #menu legend { width: 42px; font-size: 14px; line-height: 31px; } #menu .chips label { margin-right: 3px; } #menu .plain { font-size: 19px; } #menu .actions { gap: 0 14px; } #menu .go { width: 128px; height: 52px; } #menu .go canvas { width: 146px; height: 74px; } #menu .hush { font-size: 14px; } #myrun div { font-size: 17px; flex-wrap: nowrap; white-space: nowrap; } .hand .taps { font-size: 14px; gap: 6px 26px; } }
 
 /* ---------------------------------------------------------------- a phone held upright */
 #turn { position: fixed; inset: 0; z-index: 5; display: grid; align-content: center; justify-items: center; gap: 26px; padding: 30px; text-align: center; background: #121016f8; color: var(--paper); font: 600 19px/1.35 var(--text); } #turn[hidden] { display: none; }

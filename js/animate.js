@@ -211,12 +211,13 @@
       if (MV.own(p)) MV.trick(this, p, t, yaw); else if (has && live && p.state === 'move') MV.stance(this, p, t, ball, sp);
       const cam = show && g.lens ? wrap(atan2(g.lens.x - p.x, g.lens.z - p.z) - yaw) : 0; if (show) SH.party.body(this, show.A, cam);
       this.ease('body', P.id, half, t, made || show ? null : dv); this.ease('legs', P.id, half, t, made || show ? null : dv);
+      if (made || p.state === 'follow' && this.from === 'dunk') { const u = smooth(0.02, 0.22, p.y); if (u > 0) for (const q of ['L', 'R']) this.toes(q, 112, u, a.sig === 'split' ? 25 : 40); } // while one pose turns into the next as well
 
       // 2. Feet that are down stay where they are.
       const flat = !made && p.y <= 0.001; for (let i = 0; i < N; i++) this.preV[i] = dt ? (i < O.aLt || i >= O.lLt ? (t[i] - this.pre[i]) / dt : this.preV[i]) : 0; for (let i = 0; i < N; i++) if (i < O.aLt || i >= O.lLt) this.pre[i] = t[i];
       if (p.y <= 0 && this.wasY > 0.02 && this.high > 0.5 && this.wasMade) this.sinkV -= min(1.5, 0.45 + this.fallV * 0.3); else if (p.y <= 0 && this.wasY > 0.02 && this.from === 'jumper' && (p.state === 'follow' || p.state === 'move')) this.sinkV -= 3.1; if (p.y > 0) { this.fallV = dt ? max(0, (this.wasY - p.y) / dt) : this.fallV || 0; this.high = max(this.high || 0, p.y); this.wasMade = this.wasMade || made; } else { this.high = 0; this.wasMade = false; } this.wasY = p.y;
       { const n = max(1, Math.ceil(dt / 0.012)), d = dt / n; for (let i = 0; i < n; i++) { this.sinkV += (-this.sink * 170 - this.sinkV * 17) * d; this.sink += this.sinkV * d; } } if (this.fresh) this.sink = this.sinkV = this.drop = 0;
-      const hip0 = t[O.pel + 1]; if (flat) t[O.pel + 1] += clamp(this.sink, -0.24, 0.05); if (p.state === 'steal') this.steal(p, ball); this.feet(p, t, yaw, flat, dt);
+      const hip0 = t[O.pel + 1]; if (flat) t[O.pel + 1] += clamp(this.sink, -0.24, 0.05); if (p.state === 'steal') this.steal(p, ball); this.plain = flat && p.state === 'move' && !show; /* not a celebration: those cross their feet on purpose */ this.feet(p, t, yaw, flat, dt);
 
       // 3. Eyes and hands.
       const star = show && show.key === 'mate' && g.p[g.scorer], look = star ? this.v2.set(...this.toLocal(star.x, star.y + 1.6, star.z)) : has ? this.v2.set(...this.toLocal(0, 2.6, 0)) : ball, gaze = p.state === 'fall' || show && !star ? 0 : a.kind === 'spin' ? 0.25 : p.state === 'stumble' ? 0.3 : 0.8;
@@ -298,17 +299,26 @@
         // Standing on the wrong spot, or turned on the spot: take a small step.
         const calm = hypot(p.vx, p.vz) < 0.6; if (f.on && f.step === undefined && calm && down && (this.ft[1 - i].step === undefined || this.ft[1 - i].step[0] > 0.7) && (f.age = (f.age || 0) + dt) > 0.1 && (hypot(f.x - wx, f.z - wz) > 0.11 || abs(wrap(ty - f.yaw)) > 0.4)) f.step = [0, f.x, f.z, f.yaw];
         if (!f.on) { f.step = undefined; f.age = 0; } else if (f.step !== undefined) { const u = f.step; u[0] = min(1, u[0] + dt / 0.22); if (!u[4]) { const e = smooth(0.08, 0.8, u[0]); f.x = lerp(u[1], wx, e); f.z = lerp(u[2], wz, e); f.yaw = u[3] + wrap(ty - u[3]) * e; u[4] = e >= 1; } f.lift = sin(PI * u[0] ** 0.8) * 0.075; if (u[0] >= 1) { f.step = undefined; f.age = 0; f.lift = 0; } } else f.lift = 0;
-        const err = f.off = f.on ? hypot(f.x - wx, f.z - wz) : 0; const over = f.on && p.state === 'move' && this.ft[1 - i].on && (i ? -1 : 1) * (((f.x - p.x) * cy - (f.z - p.z) * sy) * s[H] + ((f.x - p.x) * sy + (f.z - p.z) * cy) * s[H + 2] - s[E] * s[H] - s[E + 2] * s[H + 2]) < -0.02; if (f.on && (!down || err > 0.42 || over && err > 0.1)) { f.on = false; f.wait = down; f.v = [0, 0, 0, 0]; f.ox = clamp(f.x - wx, -0.5, 0.5); f.oz = clamp(f.z - wz, -0.5, 0.5); f.oy = f.y0 - at[1]; f.oyaw = wrap(f.yaw - ty); f.up = 0; f.hop = min(0.085, 0.02 + 0.22 * hypot(f.ox, f.oz)); }
+        const err = f.off = f.on ? hypot(f.x - wx, f.z - wz) : 0; const over = f.on && p.state === 'move' && this.ft[1 - i].on && (i ? -1 : 1) * (((f.x - p.x) * cy - (f.z - p.z) * sy) * s[H] + ((f.x - p.x) * sy + (f.z - p.z) * cy) * s[H + 2] - s[E] * s[H] - s[E + 2] * s[H + 2]) < -0.02; const mine = (i ? -1 : 1) * (((f.x - p.x) * cy - (f.z - p.z) * sy) * s[H] / this.S + ((f.x - p.x) * sy + (f.z - p.z) * cy) * s[H + 2] / this.S - s[E] * s[H] - s[E + 2] * s[H + 2]), lost = f.on && this.plain && mine < -0.06 && err > 0.14; // left behind on the other foot's side: the body has turned away from it
+        if (f.on && (!down || err > 0.42 || over && err > 0.1 || lost)) { f.on = false; f.wait = down; f.v = [0, 0, 0, 0]; f.ox = clamp(f.x - wx, -0.5, 0.5); f.oz = clamp(f.z - wz, -0.5, 0.5); f.oy = f.y0 - at[1]; f.oyaw = wrap(f.yaw - ty); f.up = 0; f.hop = min(0.085, 0.02 + 0.22 * hypot(f.ox, f.oz)); }
         if (!f.on) f.up = (f.up || 0) + dt; const hop = f.on || !f.hop ? 0 : f.hop * sin(PI * min(1, f.up / 0.2)); // a foot let go picks up instead of scraping
         let x, y, z, turn; if (f.on) { f.y0 += (0.012 - f.y0) * damp(22, dt); const e = wrap(ty - f.yaw); if (abs(e) > 0.45) f.yaw += (e - Math.sign(e) * 0.45) * damp(20, dt); x = f.x; z = f.z; y = f.y0 + (f.lift || 0); turn = wrap(f.yaw - ty); } else { x = wx + f.ox; z = wz + f.oz; y = at[1] + f.oy + hop; turn = f.oyaw; }
-        const dx = (x - p.x) / Z, dz = (z - p.z) / Z; at[0] = dx * cy - dz * sy; at[2] = dx * sy + dz * cy; at[1] = flat || p.state === 'fall' ? max(f.on || p.state === 'fall' ? 0.008 : 0.012 + 0.036 * min(1, f.up / 0.045), y) : y; turnXZ(s, d, cos(turn), sin(turn));
+        const dx = (x - p.x) / Z, dz = (z - p.z) / Z; at[0] = dx * cy - dz * sy; at[2] = dx * sy + dz * cy;
+        if (!f.on && this.plain) { const k = i ? -1 : 1, in_ = 0.05 * w - k * ((at[0] - s[E]) * s[H] + (at[2] - s[E + 2]) * s[H + 2]); if (in_ > 0) { const e = in_ * smooth(0, 0.09, f.up); at[0] += k * e * s[H]; at[2] += k * e * s[H + 2]; } } // a foot on its way goes round the other one, not through it
+        at[1] = flat || p.state === 'fall' ? max(f.on || p.state === 'fall' ? 0.008 : 0.012 + 0.036 * min(1, f.up / 0.045), y) : y; turnXZ(s, d, cos(turn), sin(turn));
         this.ankle(s, q, at); if (s[O[`l${q}t`] + 1] < 0.1 && p.y < 0.01) { s[O[`l${q}t`] + 1] = 0.1; } // heels do not sink in
         // Too far for the leg: come up on the toes first, then let the hips sink a little.
         const sd = i ? -1 : 1, jx = s[E] + sd * 0.1 * w * s[H], jy = s[E + 1] - 0.045 + sd * 0.1 * w * s[H + 1], jz = s[E + 2] + sd * 0.1 * w * s[H + 2], o = O[`l${q}t`], far = () => hypot(s[o] - jx, s[o + 1] - jy, s[o + 2] - jz) - 0.932;
         if (f.on) { let m = far(); if (m > 0) { const n = hypot(s[d], s[d + 1], s[d + 2]) || 1, pitch = Math.asin(clamp(s[d + 1] / n, -1, 1)), h = hypot(s[d], s[d + 2]) || 1, bx = s[d] / h, bz = s[d + 2] / h; let a = pitch; for (let k = 0; k < 6 && m > 0 && a > -1.05; k++) { a -= 0.16; s[d] = bx * cos(a); s[d + 1] = sin(a); s[d + 2] = bz * cos(a); this.ankle(s, q, at); m = far(); } } if (m > 0) { const fx = hypot(s[o] - jx, s[o + 2] - jz), low = jy - s[o + 1] - sqrt(max(0.02, 0.868 - fx * fx)); need = max(need, low); if (fx > 0.84 || low - this.drop > 0.03) { f.on = false; f.wait = true; f.v = [0, 0, 0, 0]; f.ox = f.x - wx; f.oz = f.z - wz; f.oy = 0; f.oyaw = wrap(f.yaw - ty); f.up = 0; f.hop = min(0.085, 0.02 + 0.22 * hypot(f.ox, f.oz)); } } }
       });
       if (p.state !== 'fall') { const h = hypot(s[H], s[H + 2]) || 1, x = -s[H + 2] / h, z = s[H] / h; for (const q of ['L', 'R']) { const k = O[`l${q}p`], e = 0.2 - s[k] * x - s[k + 2] * z; if (e > 0) { s[k] += x * e; s[k + 2] += z * e; } } } // knees never bend backwards
+      if (this.plain) for (const [q, d] of [['L', 1], ['R', -1]]) this.knee(s, q, d, w);
       this.drop += (clamp(need, 0, 0.22) - this.drop) * damp(need > this.drop ? 48 : 9, dt); s[E + 1] -= this.drop;
+    }
+    // A knee stays over its own foot or outside it. Which way it bends, seen from the front: turn that outwards until it does.
+    knee(s, q, d, w) {
+      const E = O.pel, H = O.hip, o = O[`l${q}t`], k = O[`l${q}p`], ax = [0, 1, 2].map(i => s[o + i] - s[E + i] - d * 0.1 * w * s[H + i]), l = hypot(...ax) || 1, dot = (ax[0] * s[k] + ax[1] * s[k + 1] + ax[2] * s[k + 2]) / l, v = [0, 1, 2].map(i => s[k + i] - ax[i] / l * dot), n = hypot(...v) || 1, side = d * (v[0] * s[H] + v[1] * s[H + 1] + v[2] * s[H + 2]) / n, more = 0.06 - side;
+      if (more > 0) for (let i = 0; i < 3; i++) s[k + i] += d * more * n * 1.1 * s[H + i];
     }
     // The recorded backs lean away behind the hips, which reads as a belly stuck out. Take most of that away, and lean into a run with the ball (ahead): turn the
     // chest and arms forward about the hips, and move the hips back under them. The head keeps looking where it did.

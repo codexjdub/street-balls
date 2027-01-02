@@ -14,3 +14,8 @@ test('a saved run goes on where it was, and a broken one is left behind', () => 
   assert.deepEqual(run.check({ who: 'tempo', won: 5, mates: ['rain', 'moose'] }).mates, ['breeze', 'echo']); assert.deepEqual(run.check({ who: 'tempo', won: 5 }).mates, ['breeze', 'echo']);
   for (const bad of [null, undefined, 7, 'x', {}, { who: 'brick', won: 1 }, { who: 'sky' }, { who: 'sky', won: 6 }, { who: 'sky', won: -1 }, { who: 'sky', won: 1.5 }]) assert.equal(run.check(bad), null);
 });
+
+test('a run moves from court to court, from noon to night', () => {
+  const R = run, r = R.fresh('tempo'), seen = []; for (let i = 0; i < R.GAMES; i++) { seen.push(R.game(r).court); R.win(r); }
+  assert.deepEqual(seen, R.COURTS); assert.equal(R.COURTS.length, R.GAMES); assert.equal(new Set(seen).size, 5); assert.equal(seen[0], 'block'); assert.equal(seen.at(-1), 'night');
+});
