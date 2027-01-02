@@ -57,7 +57,7 @@ One on one, press Play and pick any two of the nine: tap a face for yourself, th
 | `tools/people/` | Dresses people from the Rocketbox library and fits them to the game's skeleton |
 | `tools/motion.js`, `tools/motion-clips.js` | The converter for the recorded movement |
 | `tools/faces.js` | Takes the players' faces for the screen where you pick who plays |
-| `assets/models/`, `assets/motion.js`, `assets/faces.jpg` | What the tools write. Do not edit by hand. Phones load the lighter `assets/models/lite/` |
+| `assets/models/`, `assets/motion.js`, `assets/sounds.js`, `assets/faces.jpg` | What the tools write. Do not edit by hand. Phones load the lighter `assets/models/lite/` |
 
 Run the tests of the rules and the movement (Node 20 or newer):
 
@@ -91,10 +91,16 @@ Rebuild the movement after changing `tools/motion-clips.js`, which lists the rec
 node tools/motion.js path/to/cmu-mocap/data
 ```
 
+Rebuild the recorded sounds after changing the list in `tools/sounds.js`. It needs ffmpeg and a folder with the recordings:
+
+```bash
+node tools/sounds.js path/to/recordings
+```
+
 Handy while testing: `index.html?play&auto=legend` lets the computer play your side, and `&seed=5` repeats the same game. `index.html?play=3` starts a three on three.
 
 ## Credits
 
-The players and fans are made from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars, copyright (c) 2020 Microsoft (MIT), with their clothes cut and coloured for this game. Court, art and sound are original and made in code. Most of the players' movement comes from recordings of real people: the data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.
+The players and fans are made from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars, copyright (c) 2020 Microsoft (MIT), with their clothes cut and coloured for this game. Court and art are original and made in code. So are the music and most of the sounds. The people, chains, slaps and footsteps you hear are free recordings (CC0), listed in [assets/sounds.CREDITS.txt](assets/sounds.CREDITS.txt). Most of the players' movement comes from recordings of real people: the data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.
 
 Graphics use [three.js](https://threejs.org) (MIT). Fonts are Sedgwick Ave Display, Bowlby One and Barlow Condensed (SIL Open Font License). Licence texts sit next to each file.

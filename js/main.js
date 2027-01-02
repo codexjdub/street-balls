@@ -162,7 +162,7 @@
 
   function step() {
     stage.keep(); const inputs = squads ? orders() : ai.map(a => a && a.think(game, STEP)); if (!squads && human >= 0 && !ai[human]) inputs[human] = input.read(stage.fwd); game.update(STEP, inputs); if (squads) human = stage.human = hud.me = game.ctrl[mine];
-    for (const e of game.drain()) { stage.on(e); if (human >= 0) { hud.on(e); sound.event(e, e.who >= 0 && game.p[e.who].team === mine); feel(e); } if (e.type === 'swap') wiped = false; if (e.type === 'over' && human >= 0) finish(); }
+    for (const e of game.drain()) { stage.on(e); if (human >= 0) { hud.on(e); sound.event(e, e.who >= 0 && game.p[e.who].team === mine, e.x !== undefined ? e.x : e.who >= 0 ? game.p[e.who].x : 0); feel(e); } if (e.type === 'swap') wiped = false; if (e.type === 'over' && human >= 0) finish(); }
     if (human >= 0 && game.phase === 'scored' && game.winner < 0 && !wiped && game.phaseT > game.rest - 0.34) { wiped = true; hud.wipe(game.p[game.next].team); sound.spray(0.5); }
   }
   function orders() {
@@ -189,7 +189,7 @@
     const tick = async k => { bar.style.transform = `scaleX(${k})`; await wait(); };
     await SH.want(['tempo', 'breeze', 'crowd']);
     await Promise.all(['"Bowlby One"', '"Sedgwick Ave Display"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f.includes('px') ? f : `40px ${f}`))); await tick(0.88);
-    stage = new SH.Stage($('#game'), { low: SH.lite }); await stage.warm(); await tick(0.95); hud = new SH.Hud(); sound = new SH.Sound(); sound.on = set.sound; sound.music = set.music; input = new SH.Input(); SH.screen.playing = () => input.playing; input.bind($('#touch')); wire(); labels(); demo();
+    stage = new SH.Stage($('#game'), { low: SH.lite }); await stage.warm(); await tick(0.95); hud = new SH.Hud(); sound = new SH.Sound(); stage.onStep = (i, v, x) => { if (human >= 0 && mode === 'play') sound.foot(v * (i === human ? 1 : game.trio ? 0.35 : 0.6), x); }; sound.on = set.sound; sound.music = set.music; input = new SH.Input(); SH.screen.playing = () => input.playing; input.bind($('#touch')); wire(); labels(); demo();
     if (Q.has('play')) $(`[name=size][value="${Q.get('play') === '3' ? 3 : 1}"]`).checked = true;
     if (Q.get('play') === '3') { set.size = '3'; await recruit(); load.classList.add('done'); start(); } else if (Q.has('play')) { set.size = '1'; await Promise.all(picks().map(k => here.has(k) || call(k))); start(); } stage.render(0.016, 1, 0.016); await tick(1); load.classList.add('done'); last = performance.now(); requestAnimationFrame(frame); SH.app = { get game() { return game; }, get mode() { return mode; }, stage, hud, sound, input, start, step, versus, get human() { return human; }, get squads() { return squads; } }; window.done = 1;
   }

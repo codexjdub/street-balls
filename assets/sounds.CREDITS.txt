@@ -1,0 +1,14 @@
+The recordings in sounds.js are all CC0 1.0 (public domain): free to use, change and share.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+They were taken from the npm package game-sound-effects 0.2.6 (https://github.com/ChrisWu132/game-sfx),
+which collects them from these packs on https://opengameart.org and https://kenney.nl:
+
+roar1, roar2      "Crowd shouting/speaking ambience", OpenGameArt: crowd_shouting_0
+claps             "Applause in a large hall or church", OpenGameArt: applause-clapping-church-crowd-immersive
+chain1-3          "80 CC0 RPG SFX", OpenGameArt: chain_01, chain_03, chain_02
+slap              "Sound effects pack" by Owlish Media, OpenGameArt: slap2
+clap1, clap2      "58 random sound effects", OpenGameArt: Hand_Clap_01, Hand_Clap_02
+foot0-4           "Impact Sounds" by Kenney: footstep_concrete_000 to 004
+
+Every other sound, and the music, is made by js/audio.js while you play.
