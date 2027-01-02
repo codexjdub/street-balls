@@ -116,7 +116,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font: 600 17px/1 var(
 @media (orientation: portrait) { .tip.teach { top: max(24%, calc(max(2.6vh, env(safe-area-inset-top)) + var(--u) * 32.4)); } }
 .mate.lob::after { content: attr(data-lob); font: 600 0.62em/1 var(--text); -webkit-text-stroke: 0; background: var(--gold); color: var(--ink); padding: 0.16em 0.42em 0.22em; border-radius: 0.25em; margin-top: 0.22em; } .mate.lob { display: grid; } .mate[hidden] { display: none; }
 @media (orientation: landscape) { .right { transition: margin-top 0.2s; } #hud:has(.tip.teach.on) .right { margin-top: calc(var(--u) * 5.6); } }
-@media (pointer: coarse) and (orientation: landscape) { .pads { transform-origin: 100% 100%; right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); } body.trio .pad.shoot { bottom: 0; } body.trio .pad.pass { right: 6px; bottom: 104px; } body.trio .pad.gb { right: 92px; bottom: 90px; } }
+@media (pointer: coarse) and (orientation: landscape) { .pads { transform-origin: 100% 100%; right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); } .pad.shoot { bottom: 0; } body.trio .pad.pass { right: 6px; bottom: 104px; } .pad.gb, body.trio .pad.gb { right: 92px; bottom: 90px; } }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 430px) { :root { --u: clamp(4.5px, 1.24vh, 5.6px); } .pads { scale: 0.86; } }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 380px) { .pads { scale: 0.8; } }
 .pad { transition: opacity 0.15s, background-color 0.15s; } .pad.see { opacity: 0.42; }

@@ -2,19 +2,28 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
 const { Game, config: C } = require('../js/game.js'); const code = fs.readFileSync(path.join(__dirname, '../js/input.js'), 'utf8');
 
-function setup({ id = 'Xbox Wireless Controller Extended Gamepad', coarse = false, trio = false } = {}) {
+function setup({ id = 'Xbox Wireless Controller Extended Gamepad', coarse = false } = {}) {
   const make = (index, id, mapping = 'standard') => ({ index, id, mapping, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0 })) });
   const w = { t: 0, pads: [make(0, id)], heard: [], on: {} }, listen = (n, f) => { (w.on[n] = w.on[n] || []).push(f); };
   const window = { SH: {} }; vm.runInNewContext(code, { window, navigator: { getGamepads: () => w.pads }, matchMedia: () => ({ matches: coarse }), addEventListener: listen, performance: { now: () => w.t }, Math, Object, console });
-  const I = w.input = new window.SH.Input(); I.trio = trio; I.joy = (a, held) => { w.heard.push(held ? a + '+' : a); if (w.then) w.then(a); };
+  const I = w.input = new window.SH.Input(); I.joy = (a, held) => { w.heard.push(held ? a + '+' : a); if (w.then) w.then(a); };
   w.make = make; w.set = (i, v, p = 0) => { w.pads[p].buttons[i].value = v; }; w.tick = (n = 1) => { for (let i = 0; i < n; i++) { w.t += 16; I.poll(); } return w; }; w.read = () => I.read({ x: 0, z: -1 }); w.said = () => w.heard.splice(0).join(' '); return w; // facing up the screen
 }
 const play = o => { const w = setup(o); w.input.playing = true; w.input.clear(); w.tick(); return w; }, used = o => { const w = play(o); w.set(8, 1); w.tick(); w.set(8, 0); w.tick(); w.read(); return w; }; // used: already picked up
 
-test('controller: A passes, B does tricks, X shoots, Y breaks the game, and alone A does tricks too', () => {
-  const does = (w, i) => { w.set(i, 1); w.tick(); const o = w.read(); w.set(i, 0); w.tick(); w.read(); return ['shoot', 'pass', 'trick', 'gb', 'turbo'].filter(k => o[k]).join(); };
-  const three = play({ trio: true }); assert.deepEqual([0, 1, 2, 3, 7, 5].map(i => does(three, i)), ['pass', 'trick', 'shoot', 'gb', 'turbo', 'turbo']);
-  const one = play(); assert.deepEqual([0, 1, 2, 3].map(i => does(one, i)), ['trick', 'trick', 'shoot', 'gb']);
+test('controller: A does tricks, B passes, X shoots and Y breaks the game', () => {
+  const w = play(), does = i => { w.set(i, 1); w.tick(); const o = w.read(); w.set(i, 0); w.tick(); w.read(); return ['shoot', 'pass', 'trick', 'gb', 'turbo'].filter(k => o[k]).join(); };
+  assert.deepEqual([0, 1, 2, 3, 7, 5].map(does), ['trick', 'pass', 'shoot', 'gb', 'turbo', 'turbo']);
+});
+
+test('keyboard: C or L passes and V or Q breaks the game', () => {
+  const w = play(), e = code => ({ code, preventDefault() {} }), does = code => { w.on.keydown.forEach(f => f(e(code))); const o = w.read(); w.on.keyup.forEach(f => f(e(code))); w.read(); return ['shoot', 'pass', 'trick', 'gb'].filter(k => o[k]).join(); };
+  assert.deepEqual(['KeyC', 'KeyL', 'KeyV', 'KeyQ', 'KeyX', 'KeyZ', 'KeyJ', 'KeyK'].map(does), ['pass', 'pass', 'gb', 'gb', 'shoot', 'trick', 'shoot', 'trick']);
+});
+
+test('one on one, the pass button changes nothing', () => {
+  const run = pass => { const g = new Game({ seed: 4 }), o = []; for (let i = 0; i < 1500; i++) { const a = { x: Math.sin(i / 40), z: Math.cos(i / 55), shoot: i % 170 > 130 }; if (pass) a.pass = i % 20 < 8; g.update(C.step, [a, { x: -a.x, z: 0.2, pass: a.pass }]); o.push(g.ball.x, g.ball.y, ...g.p.map(p => p.state), g.side[0].score); } return o; };
+  assert.deepEqual(run(true), run(false));
 });
 test('controller: the button that starts or resumes a game does nothing in it until it is pressed again', () => {
   const w = setup(); w.then = a => { if (a === 'ok') { w.input.playing = true; w.input.clear(); } }; w.set(0, 1); w.tick(30); assert.equal(w.said(), 'ok'); assert.equal(w.read().trick, false);

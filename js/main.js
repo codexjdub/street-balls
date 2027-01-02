@@ -10,7 +10,7 @@
   let shown = 0, spent = 0; const count = ms => { if (ms > 1000) { shown = spent = 0; return; } shown++; spent += ms; if (spent >= 500) { $('#fps').textContent = `${Math.round(shown * 1000 / spent)} FPS`; shown = spent = 0; } }; // pictures a second, over the last half second
 
   function demo() { // two computer players keep the menu alive
-    kind = 'pick'; menu(); game = new SH.Game({ seed: Date.now() & 0xffff, target: 99 }); ai = [new SH.AI(0, 'legend', 7), new SH.AI(1, 'baller', 8)]; squads = null; mine = human = -1; input.trio = false; stage.mode = 'menu'; stage.show(game, -1); mode = 'menu'; input.playing = false; $('#hud').hidden = $('#touch').hidden = true; $('#fx').classList.remove('gb'); document.body.classList.remove('full'); show('menu');
+    kind = 'pick'; menu(); game = new SH.Game({ seed: Date.now() & 0xffff, target: 99 }); ai = [new SH.AI(0, 'legend', 7), new SH.AI(1, 'baller', 8)]; squads = null; mine = human = -1; stage.mode = 'menu'; stage.show(game, -1); mode = 'menu'; input.playing = false; $('#hud').hidden = $('#touch').hidden = true; $('#fx').classList.remove('gb'); document.body.classList.remove('full'); show('menu');
   }
   // The menu shows what goes with the game that is picked: the level and the score to play to, or how far your street run has come.
   const running = () => set.size === 'run';
@@ -26,7 +26,7 @@
   // Who plays the next game, how hard and how long. The street run decides that by itself.
   const bout = () => running() ? SH.run.game(kind === 'new' ? SH.run.fresh(draft) : set.run) : { players: set.size === '3' ? [...set.us, ...set.them] : [set.who, set.foe], target: +set.target, level: set.level, court: set.court };
   function start() {
-    const now = bout(); if (now.players.length > 2) return start3(now); squads = null; mine = 0; input.trio = false;
+    const now = bout(); if (now.players.length > 2) return start3(now); squads = null; mine = 0;
     const seed = Q.has('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0; human = 0; game = new SH.Game({ players: now.players, target: now.target, seed, first: 0 }); ai = [null, new SH.AI(1, now.level, seed + 1)]; if (Q.has('auto')) ai[0] = new SH.AI(0, Q.get('auto') || 'baller', 5);
     begin();
   }
@@ -36,7 +36,7 @@
   // Three on three. You steer whoever has the ball; the rest of both sides run themselves.
   function start3({ players, target, level }) {
     const us = players.slice(0, 3), mates = { rookie: 'baller', baller: 'baller', legend: 'legend' }, seed = Q.has('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;
-    game = new SH.Game({ players: [...us, ...SH.against(us, players.slice(3))], target, seed, first: 0 }); squads = [new SH.Team(0, mates[level], seed + 3), new SH.Team(1, level, seed + 7)]; ai = []; mine = 0; human = game.ctrl[0]; pressed = false; input.trio = true; begin();
+    game = new SH.Game({ players: [...us, ...SH.against(us, players.slice(3))], target, seed, first: 0 }); squads = [new SH.Team(0, mates[level], seed + 3), new SH.Team(1, level, seed + 7)]; ai = []; mine = 0; human = game.ctrl[0]; pressed = false; begin();
   }
   const FACES = ['tempo', 'sky', 'moose', 'wonder', 'dime', 'rain', 'breeze', 'ghost', 'echo'], NOTE = { moose: 'Boards and blocks', tempo: 'Handles', sky: 'Flies', breeze: 'Clutch: late shots', dime: 'Passing, steals', rain: 'Shoots 2s', wonder: 'Spark: fast meter', ghost: 'Speed', echo: 'Sharp eyes: steals' };
   if (!SH.STATS[set.who]) set.who = 'tempo'; if (!SH.STATS[set.foe] || set.foe === set.who) set.foe = set.who === 'breeze' ? 'tempo' : 'breeze';
@@ -62,7 +62,7 @@
   async function versus(what) {
     const from = mode; kind = !running() ? 'pick' : what || (set.run ? 'road' : 'new'); await paint(); if (kind === 'new' && what !== 'new') draft = set.who;
     const trio = picks().length > 2; if (trio) try { await recruit(); } catch (e) { console.error(e); if (from !== 'menu') demo(); return; } else if (kind === 'road' && !await ready([...picks(), ...SH.run.crew(set.run)])) { if (from !== 'menu') demo(); return; }
-    turn = 0; fresh.clear(); if (kind === 'two') { turn = 1; for (const i of [0, 3, 4, 5]) fresh.add(i); } walk = true; aimed = false; squads = null; ai = []; human = mine = -1; input.trio = false; mode = 'versus'; $('#hud').hidden = $('#touch').hidden = true; show('versus'); for (const b of $$('.side')) b.hidden = trio; for (const b of $$('.crew')) b.hidden = !trio; $('#anyone').hidden = kind !== 'pick'; $('#versus .faces').hidden = kind === 'road'; $('.path').hidden = kind !== 'road'; if (kind === 'road') pave(); game = null; faceOff(); if (input.kind === 'pad' && kind !== 'road') $('#versus .faces .you:not([hidden])').focus({ preventScroll: true });
+    turn = 0; fresh.clear(); if (kind === 'two') { turn = 1; for (const i of [0, 3, 4, 5]) fresh.add(i); } walk = true; aimed = false; squads = null; ai = []; human = mine = -1; mode = 'versus'; $('#hud').hidden = $('#touch').hidden = true; show('versus'); for (const b of $$('.side')) b.hidden = trio; for (const b of $$('.crew')) b.hidden = !trio; $('#anyone').hidden = kind !== 'pick'; $('#versus .faces').hidden = kind === 'road'; $('.path').hidden = kind !== 'road'; if (kind === 'road') pave(); game = null; faceOff(); if (input.kind === 'pad' && kind !== 'road') $('#versus .faces .you:not([hidden])').focus({ preventScroll: true });
     if (trio) { stage.render(0.016, 1, 0.016); await wait(); load.classList.add('done'); }
   }
   const LEVEL = { rookie: 'Rookie', baller: 'Baller', legend: 'Legend' };
@@ -101,7 +101,7 @@
   // You won a game of the street run: whoever you beat joins you. After the final it is the crown instead.
   function joined(r, k) {
     const g = game, [a, b] = [0, 1].map(t => `${g.trio ? ['You', 'Them'][t] : g.p[t].stats.name} ${g.side[t].score}`), next = k && SH.run.game(r), who = k ? [r.who, k, ...SH.run.crew(r).filter(q => q !== k)] : [r.who, ...r.mates];
-    mode = 'crew'; squads = null; ai = []; human = mine = -1; input.playing = false; input.trio = false; input.clear(); $('#hud').hidden = $('#touch').hidden = true; $('#fx').classList.remove('gb'); document.body.classList.remove('full'); stage.gild(set.crowns && set.gold);
+    mode = 'crew'; squads = null; ai = []; human = mine = -1; input.playing = false; input.clear(); $('#hud').hidden = $('#touch').hidden = true; $('#fx').classList.remove('gb'); document.body.classList.remove('full'); stage.gild(set.crowns && set.gold);
     hud.title($('#crew .title'), k ? `${SH.STATS[k].name}’s in` : 'Champs'); $('#crew .crown').hidden = !!k; $('#crew .news').textContent = k ? `${SH.STATS[k].name} joins your crew` : 'You won the street run'; $('#crew .go span').textContent = k ? 'Next' : 'Menu';
     $('#crew .more').textContent = `${a}, ${b}. ${!k ? 'The gold ball is yours. Switch it on or off in the menu.' : next.players.length > 2 ? 'Next: the final' : `Next: ${SH.STATS[next.players[1]].name}, ${LEVEL[next.level]}`}`; game = stage.crew(who.filter(q => here.has(q)), !k); show('crew'); stage.cheer('up', 6);
     if (k) for (const q of next.players) if (!here.has(q)) call(q).catch(() => {}); // on their way while you look
